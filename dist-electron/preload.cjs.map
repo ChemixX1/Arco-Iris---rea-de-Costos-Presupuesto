@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../electron/preload.ts"],
+  "sourcesContent": ["import { contextBridge, ipcRenderer } from 'electron';\n\ncontextBridge.exposeInMainWorld('electronAPI', {\n  platform: process.platform,\n  setTitleBar: (opts: { color: string; symbolColor: string }) =>\n    ipcRenderer.invoke('window:set-titlebar', opts),\n});\n"],
+  "mappings": ";;;AAAA,sBAA2C;AAE3C,8BAAc,kBAAkB,eAAe;AAAA,EAC7C,UAAU,QAAQ;AAAA,EAClB,aAAa,CAAC,SACZ,4BAAY,OAAO,uBAAuB,IAAI;AAClD,CAAC;",
+  "names": []
+}
