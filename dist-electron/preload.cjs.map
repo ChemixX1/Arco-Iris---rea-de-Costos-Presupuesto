@@ -1,7 +1,7 @@
 {
   "version": 3,
   "sources": ["../electron/preload.ts"],
-  "sourcesContent": ["import { contextBridge, ipcRenderer } from 'electron';\n\ncontextBridge.exposeInMainWorld('electronAPI', {\n  platform: process.platform,\n  setTitleBar: (opts: { color: string; symbolColor: string }) =>\n    ipcRenderer.invoke('window:set-titlebar', opts),\n});\n"],
-  "mappings": ";;;AAAA,sBAA2C;AAE3C,8BAAc,kBAAkB,eAAe;AAAA,EAC7C,UAAU,QAAQ;AAAA,EAClB,aAAa,CAAC,SACZ,4BAAY,OAAO,uBAAuB,IAAI;AAClD,CAAC;",
+  "sourcesContent": ["import { contextBridge, ipcRenderer } from 'electron';\n\ncontextBridge.exposeInMainWorld('electronAPI', {\n  platform: process.platform,\n  minimize: () => ipcRenderer.invoke('window:minimize'),\n  toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize') as Promise<boolean>,\n  isMaximized: () => ipcRenderer.invoke('window:is-maximized') as Promise<boolean>,\n  close: () => ipcRenderer.invoke('window:close'),\n  onMaximizedChanged: (callback: (maximized: boolean) => void) => {\n    const handler = (_event: Electron.IpcRendererEvent, maximized: boolean) => callback(maximized);\n    ipcRenderer.on('window:maximized-changed', handler);\n    return () => {\n      ipcRenderer.removeListener('window:maximized-changed', handler);\n    };\n  },\n  setTitleBar: (opts: { color: string; symbolColor: string }) =>\n    ipcRenderer.invoke('window:set-titlebar', opts),\n});\n"],
+  "mappings": ";;;AAAA,sBAA2C;AAE3C,8BAAc,kBAAkB,eAAe;AAAA,EAC7C,UAAU,QAAQ;AAAA,EAClB,UAAU,MAAM,4BAAY,OAAO,iBAAiB;AAAA,EACpD,gBAAgB,MAAM,4BAAY,OAAO,wBAAwB;AAAA,EACjE,aAAa,MAAM,4BAAY,OAAO,qBAAqB;AAAA,EAC3D,OAAO,MAAM,4BAAY,OAAO,cAAc;AAAA,EAC9C,oBAAoB,CAAC,aAA2C;AAC9D,UAAM,UAAU,CAAC,QAAmC,cAAuB,SAAS,SAAS;AAC7F,gCAAY,GAAG,4BAA4B,OAAO;AAClD,WAAO,MAAM;AACX,kCAAY,eAAe,4BAA4B,OAAO;AAAA,IAChE;AAAA,EACF;AAAA,EACA,aAAa,CAAC,SACZ,4BAAY,OAAO,uBAAuB,IAAI;AAClD,CAAC;",
   "names": []
 }

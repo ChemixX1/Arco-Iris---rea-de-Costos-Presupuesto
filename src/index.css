@@ -26,3 +26,49 @@
 .app-no-drag {
   -webkit-app-region: no-drag;
 }
+
+/* Efecto zoom suave y orgánico acelerado por GPU para contenedores de usuario y contraseña */
+.input-pill-zoom {
+  transform: translate3d(0, 0, 0) scale(1);
+  box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.35);
+  border-color: rgba(0, 0, 0, 0.07);
+  transition:
+    transform 440ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 440ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, box-shadow;
+  backface-visibility: hidden;
+}
+
+.input-pill-zoom:hover {
+  transform: translate3d(0, 0, 0) scale(1.02);
+  box-shadow: 0px 4px 11px rgba(0, 0, 0, 0.31);
+}
+
+.input-pill-zoom:focus-within {
+  transform: translate3d(0, 0, 0) scale(1.026);
+  box-shadow: 0px 5px 14px rgba(0, 0, 0, 0.32);
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+/* Efecto zoom natural sin cambio de color para el botón INGRESAR */
+.btn-ingresar-zoom {
+  transform: translate3d(0, 0, 0) scale(1);
+  box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.38);
+  transition:
+    transform 400ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, box-shadow;
+  backface-visibility: hidden;
+}
+
+.btn-ingresar-zoom:hover {
+  transform: translate3d(0, 0, 0) scale(1.042);
+  box-shadow: 0px 4px 11px rgba(0, 0, 0, 0.35);
+}
+
+.btn-ingresar-zoom:active {
+  transform: translate3d(0, 0, 0) scale(0.985);
+  box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.38);
+  transition-duration: 140ms;
+}

@@ -1,165 +1,322 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Lock, RotateCcw, User, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Check, Eye, EyeOff, Lock, User } from 'lucide-react';
+import '@fontsource/outfit/700.css';
+import '@fontsource/outfit/800.css';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
+import { WindowControls } from './WindowControls';
+import { RIGHT_ORGANIC_PANEL_PATH } from '../assets/jaggedPanelPath';
+import { playIntroSound } from '../utils/introAudio';
+import oceanBg from '../assets/login-ocean-bg.jpg';
 
-interface LoginViewProps {
-  onReplayIntro: () => void;
-}
+const EASE_SILK: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-export function LoginView({ onReplayIntro }: LoginViewProps) {
-  const [username, setUsername] = useState('');
+export function LoginView() {
+  const [stage, setStage] = useState<'intro' | 'login'>('intro');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [remember, setRemember] = useState(true);
   const [submittedNotice, setSubmittedNotice] = useState(false);
 
+  const isLogin = stage === 'login';
+
   useEffect(() => {
+    // Durante la intro, barra superior integrada en blanco puro (#FFFFFF)
     window.electronAPI?.setTitleBar({
-      color: '#F8FAFC',
-      symbolColor: '#475569',
+      color: '#FFFFFF',
+      symbolColor: '#CBD5E1',
     });
+
+    const stopSound = playIntroSound();
+
+    // Inicia la transición continua de la Intro hacia el Login a los 3.15s
+    const morphTimer = window.setTimeout(() => {
+      setStage('login');
+    }, 3150);
+
+    // Sincroniza los íconos de ventana de Windows cuando se descubre el océano
+    const titleBarTimer = window.setTimeout(() => {
+      window.electronAPI?.setTitleBar({
+        color: '#00000000',
+        symbolColor: '#FFFFFF',
+      });
+    }, 3500);
+
+    return () => {
+      window.clearTimeout(morphTimer);
+      window.clearTimeout(titleBarTimer);
+      stopSound();
+    };
   }, []);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !password.trim()) return;
+    if (!email.trim() || !password.trim()) return;
     setSubmittedNotice(true);
-    window.setTimeout(() => setSubmittedNotice(false), 3200);
+    window.setTimeout(() => setSubmittedNotice(false), 3000);
   };
 
   return (
-    <motion.div
-      className="relative flex min-h-screen w-full flex-col items-center justify-center bg-[#F8FAFC] px-6 py-10 text-slate-800"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+    <div
+      className="relative flex h-screen w-screen items-center justify-center overflow-hidden select-none"
+      style={{
+        backgroundImage: `url(${oceanBg})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+      }}
     >
-      {/* Sutil acento superior institucional */}
-      <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[3px]"
-        style={{
-          background:
-            'linear-gradient(90deg, #7E7E7E 0%, #B7B7B7 14%, #CF151D 28%, #FBA11B 48%, #FCE66E 64%, #33C2DD 80%, #172F87 100%)',
-        }}
+      {/* Controles de ventana personalizados sin sombreado de fondo al pasar el cursor */}
+      <WindowControls tone={isLogin ? 'login' : 'intro'} />
+      {/* Viñeta sutil sobre el marco exterior del océano */}
+      <div className="pointer-events-none absolute inset-0 bg-[#02182B]/14" />
+
+      {/* Velo blanco exterior: mantiene el marco 100% #FFFFFF puro durante la intro y descubre suavemente el océano */}
+      <motion.div
+        className="pointer-events-none absolute inset-0 z-10 bg-[#FFFFFF]"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: isLogin ? 0 : 1 }}
+        transition={{ duration: 1.1, ease: EASE_SILK }}
       />
 
+      {/* Contenedor principal ampliado; su sombra negra X:0 Y:2 emerge suavemente al pasar al Login */}
       <motion.div
-        className="w-full max-w-[420px] rounded-2xl border border-slate-200/90 bg-white px-9 py-10 shadow-[0_12px_40px_-12px_rgba(19,32,53,0.08)]"
-        initial={{ opacity: 0, y: 14, scale: 0.99 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ delay: 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-20 h-[92%] max-h-[960px] min-h-[580px] w-[96%] max-w-[1640px] overflow-hidden"
+        initial={{
+          boxShadow: '0px 2px 26px rgba(0, 0, 0, 0), 0px 2px 6px rgba(0, 0, 0, 0)',
+        }}
+        animate={{
+          boxShadow: isLogin
+            ? '0px 2px 26px rgba(0, 0, 0, 0.76), 0px 2px 6px rgba(0, 0, 0, 0.58)'
+            : '0px 2px 26px rgba(0, 0, 0, 0), 0px 2px 6px rgba(0, 0, 0, 0)',
+        }}
+        transition={{ duration: 1.15, ease: EASE_SILK }}
       >
-        {/* Logo corporativo HD */}
-        <div className="mb-7 flex flex-col items-center">
-          <ArcoIrisLogo className="h-auto w-52 select-none" />
-          <div className="mt-5 text-center">
-            <h1 className="text-lg font-semibold tracking-tight text-[#132035]">
-              Iniciar sesión
-            </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Ingrese sus credenciales para acceder a la plataforma
-            </p>
-          </div>
-        </div>
+        {/* Capa fotográfica interior alineada con el fondo exterior (predecodificada desde el inicio sin parpadeo) */}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `url(${oceanBg})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundAttachment: 'fixed',
+          }}
+        />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="username"
-              className="mb-1.5 block text-xs font-medium text-slate-700"
-            >
-              Usuario o correo corporativo
-            </label>
-            <div className="relative">
-              <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                id="username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="usuario@arcoiris.com"
-                autoComplete="username"
-                required
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#132035] focus:bg-white focus:ring-3 focus:ring-[#132035]/10"
-              />
-            </div>
-          </div>
+        {/* Sutil degradado inferior sobre el agua para máximo contraste del logo */}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[40%]"
+          style={{
+            background:
+              'linear-gradient(0deg, rgba(3, 25, 46, 0.44) 0%, rgba(3, 25, 46, 0.12) 58%, rgba(3, 25, 46, 0) 100%)',
+          }}
+        />
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1.5 block text-xs font-medium text-slate-700"
+        {/* PANEL BLANCO ORGÁNICO CONTINUO: durante la intro cubre el 100% en blanco puro (x: -70%) y al pasar al Login se repliega con su propio borde orgánico hacia la derecha (x: 0%) */}
+        <motion.svg
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
+          initial={{
+            x: '-70%',
+            filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
+          }}
+          animate={{
+            x: isLogin ? '0%' : '-70%',
+            filter: isLogin
+              ? 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.48))'
+              : 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
+          }}
+          transition={{
+            x: { duration: 1.25, ease: EASE_SILK },
+            filter: { duration: 0.9, delay: isLogin ? 0.12 : 0, ease: EASE_SILK },
+          }}
+        >
+          <path d={RIGHT_ORGANIC_PANEL_PATH} fill="#FFFFFF" />
+        </motion.svg>
+
+        {/* UN ÚNICO LOGO CONTINUO: inicia centrado en blanco puro y viaja suavemente hacia el agua en el Login */}
+        <motion.div
+          className="pointer-events-none absolute z-30 flex items-center justify-center"
+          initial={{
+            left: '50%',
+            top: '50%',
+            x: '-50%',
+            y: '-50%',
+            width: 'min(72vw, 520px)',
+            filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
+          }}
+          animate={
+            isLogin
+              ? {
+                  left: '30%',
+                  top: '79%',
+                  x: '-50%',
+                  y: '-50%',
+                  width: 'min(33vw, 385px)',
+                  filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))',
+                }
+              : {
+                  left: '50%',
+                  top: '50%',
+                  x: '-50%',
+                  y: '-50%',
+                  width: 'min(72vw, 520px)',
+                  filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
+                }
+          }
+          transition={{
+            duration: 1.22,
+            ease: EASE_SILK,
+          }}
+        >
+          <ArcoIrisLogo
+            animated
+            variant={isLogin ? 'onDark' : 'default'}
+            className="block h-auto w-full"
+          />
+        </motion.div>
+
+        {/* LADO DERECHO: Columna centrada del formulario con entrada escalonada suave */}
+        <motion.div
+          className={`relative z-[25] ml-auto flex h-full w-[34.5%] min-w-[330px] flex-col items-center justify-center px-8 ${
+            isLogin ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: isLogin ? 1 : 0 }}
+          transition={{ duration: 0.4, delay: isLogin ? 0.36 : 0 }}
+        >
+          <motion.h1
+            className="mb-9 text-center text-[33px] font-extrabold uppercase tracking-[0.06em] text-[#000000]"
+            style={{
+              fontFamily: "'Outfit', system-ui, sans-serif",
+            }}
+            initial={{ opacity: 0, y: 16 }}
+            animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+            transition={{ duration: 0.65, delay: 0.42, ease: EASE_SILK }}
+          >
+            BIENVENIDO
+          </motion.h1>
+
+          <form
+            onSubmit={handleSubmit}
+            className="flex w-full max-w-[325px] flex-col items-center space-y-5"
+          >
+            {/* Contenedor de usuario en BLANCO con zoom leve y natural en hover/focus y sombra negra X:0 Y:2 */}
+            <motion.div
+              className="w-full"
+              initial={{ opacity: 0, y: 15 }}
+              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
+              transition={{ duration: 0.65, delay: 0.50, ease: EASE_SILK }}
             >
-              Contraseña
-            </label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                required
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#132035] focus:bg-white focus:ring-3 focus:ring-[#132035]/10"
-              />
+              <div className="input-pill-zoom flex h-[53px] w-full items-center rounded-full border bg-[#FFFFFF] px-5">
+                <User className="h-[19px] w-[19px] shrink-0 text-neutral-600" strokeWidth={2.1} />
+                <input
+                  type="text"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Usuario o correo"
+                  autoComplete="username"
+                  required
+                  className="w-full bg-transparent pl-3.5 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
+                />
+              </div>
+            </motion.div>
+
+            {/* Contenedor de contraseña en BLANCO con zoom leve y natural en hover/focus y sombra negra X:0 Y:2 */}
+            <motion.div
+              className="w-full"
+              initial={{ opacity: 0, y: 15 }}
+              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
+              transition={{ duration: 0.65, delay: 0.58, ease: EASE_SILK }}
+            >
+              <div className="input-pill-zoom flex h-[53px] w-full items-center rounded-full border bg-[#FFFFFF] px-5">
+                <Lock className="h-[18px] w-[18px] shrink-0 text-neutral-600" strokeWidth={2.1} />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Contraseña"
+                  autoComplete="current-password"
+                  required
+                  className="w-full bg-transparent pl-3.5 pr-2 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
+                />
+                {password.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="cursor-pointer text-neutral-400 transition hover:text-black"
+                    tabIndex={-1}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                )}
+              </div>
+            </motion.div>
+
+            {/* Opción de recordar alineada a la IZQUIERDA y SIN subrayado en "este equipo." */}
+            <motion.div
+              className="flex w-full items-center justify-start gap-2.5 pl-1.5 pt-0.5"
+              initial={{ opacity: 0, y: 12 }}
+              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              transition={{ duration: 0.6, delay: 0.66, ease: EASE_SILK }}
+            >
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:text-slate-600"
-                tabIndex={-1}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                role="checkbox"
+                aria-checked={remember}
+                onClick={() => setRemember((v) => !v)}
+                className={`flex h-[20px] w-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] transition ${
+                  remember ? 'bg-[#1FD8C8]' : 'bg-neutral-200'
+                }`}
+                style={{
+                  boxShadow: '0px 2px 3px rgba(0, 0, 0, 0.32)',
+                }}
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {remember && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
               </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-0.5">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 select-none">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 accent-[#132035]"
-              />
-              Recordar sesión
-            </label>
-            <span className="text-xs text-slate-400">Área Costos &amp; Presupuesto</span>
-          </div>
-
-          <button
-            type="submit"
-            className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#132035] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#1c2f4d] active:scale-[0.99]"
-          >
-            <span>Ingresar</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-
-          {submittedNotice && (
-            <motion.div
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              <span>Vista de acceso validada (módulo principal pendiente de etapa siguiente).</span>
+              <span
+                onClick={() => setRemember((v) => !v)}
+                className="cursor-pointer text-[12px] leading-tight text-neutral-700"
+              >
+                Recordar contraseña en{' '}
+                <span className="font-semibold text-[#17B8AC]">este equipo.</span>
+              </span>
             </motion.div>
-          )}
-        </form>
-      </motion.div>
 
-      {/* Control discreto para volver a reproducir y verificar la intro y el sonido */}
-      <button
-        type="button"
-        onClick={onReplayIntro}
-        className="app-no-drag mt-6 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-500 shadow-2xs transition hover:border-slate-300 hover:text-[#132035]"
-      >
-        <RotateCcw className="h-3.5 w-3.5" />
-        <span>Repetir intro</span>
-      </button>
-    </motion.div>
+            {/* Botón centrado INGRESAR con efecto de zoom natural y sombra negra X:0 Y:2 */}
+            <motion.div
+              className="flex w-full justify-center pt-2.5"
+              initial={{ opacity: 0, y: 14 }}
+              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+              transition={{ duration: 0.65, delay: 0.74, ease: EASE_SILK }}
+            >
+              <button
+                type="submit"
+                className="btn-ingresar-zoom flex h-[45px] w-[168px] cursor-pointer items-center justify-center rounded-full bg-[#1EE0CF] text-[13.5px] font-bold uppercase tracking-[0.07em] text-white"
+              >
+                INGRESAR
+              </button>
+            </motion.div>
+
+            {submittedNotice && (
+              <motion.p
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="pt-1 text-center text-[11.5px] font-medium text-[#0F9D92]"
+              >
+                Acceso validado en interfaz.
+              </motion.p>
+            )}
+          </form>
+        </motion.div>
+      </motion.div>
+    </div>
   );
 }

@@ -1,0 +1,5 @@
+{
+  "terminal.integrated.env.windows": {
+    "PATH": "C:\\Program Files\\nodejs;C:\\Users\\LENOVO\\AppData\\Roaming\\npm;${env:PATH}"
+  }
+}

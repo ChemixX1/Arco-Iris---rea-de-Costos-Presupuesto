@@ -4,16 +4,25 @@ import { LOGO_VECTOR_DATA } from '../assets/logoVectorData';
 
 interface ArcoIrisLogoProps {
   animated?: boolean;
+  variant?: 'default' | 'onDark';
   className?: string;
 }
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const EASE_SWEEP: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-export function ArcoIrisLogo({ animated = false, className = '' }: ArcoIrisLogoProps) {
+const ON_DARK_GREY_FILLS = ['#C2CCD6', '#DCE3EC', '#F4F7FA'] as const;
+
+export function ArcoIrisLogo({
+  animated = false,
+  variant = 'default',
+  className = '',
+}: ArcoIrisLogoProps) {
   const uid = useId().replace(/:/g, '');
   const rainbowClipId = `rainbow-clip-${uid}`;
   const sheenGradId = `rainbow-sheen-${uid}`;
+  const mainTextColor = variant === 'onDark' ? '#FFFFFF' : '#132035';
+  const subTextColor = variant === 'onDark' ? '#F1F5F9' : '#787878';
 
   if (!animated) {
     return (
@@ -46,8 +55,12 @@ export function ArcoIrisLogo({ animated = false, className = '' }: ArcoIrisLogoP
         </defs>
 
         <g>
-          {LOGO_VECTOR_DATA.greyBars.map((bar) => (
-            <path key={bar.id} d={bar.d} fill={bar.fill} />
+          {LOGO_VECTOR_DATA.greyBars.map((bar, idx) => (
+            <path
+              key={bar.id}
+              d={bar.d}
+              fill={variant === 'onDark' ? ON_DARK_GREY_FILLS[idx] : bar.fill}
+            />
           ))}
         </g>
 
@@ -57,13 +70,13 @@ export function ArcoIrisLogo({ animated = false, className = '' }: ArcoIrisLogoP
           ))}
         </g>
 
-        <g fill="#132035">
+        <g fill={mainTextColor}>
           {LOGO_VECTOR_DATA.arcoIrisLetters.map((letter, idx) => (
             <path key={idx} d={letter.d} />
           ))}
         </g>
 
-        <g fill="#787878">
+        <g fill={subTextColor}>
           {LOGO_VECTOR_DATA.maquiserviciosLetters.map((letter, idx) => (
             <path key={idx} d={letter.d} />
           ))}
@@ -118,7 +131,8 @@ export function ArcoIrisLogo({ animated = false, className = '' }: ArcoIrisLogoP
           <motion.path
             key={bar.id}
             d={bar.d}
-            fill={bar.fill}
+            fill={variant === 'onDark' ? ON_DARK_GREY_FILLS[index] : bar.fill}
+            style={{ transition: 'fill 0.95s cubic-bezier(0.22, 1, 0.36, 1)' }}
             initial={{ opacity: 0, x: -10, y: 12 }}
             animate={{ opacity: 1, x: 0, y: 0 }}
             transition={{
@@ -164,7 +178,10 @@ export function ArcoIrisLogo({ animated = false, className = '' }: ArcoIrisLogoP
       </motion.g>
 
       {/* 3. Tipografía principal: ARCO IRIS */}
-      <g fill="#132035">
+      <g
+        fill={mainTextColor}
+        style={{ transition: 'fill 0.95s cubic-bezier(0.22, 1, 0.36, 1)' }}
+      >
         {LOGO_VECTOR_DATA.arcoIrisLetters.map((letter, index) => (
           <motion.path
             key={index}
@@ -181,7 +198,10 @@ export function ArcoIrisLogo({ animated = false, className = '' }: ArcoIrisLogoP
       </g>
 
       {/* 4. Subtítulo corporativo: MAQUISERVICIOS */}
-      <g fill="#787878">
+      <g
+        fill={subTextColor}
+        style={{ transition: 'fill 0.95s cubic-bezier(0.22, 1, 0.36, 1)' }}
+      >
         {LOGO_VECTOR_DATA.maquiserviciosLetters.map((letter, index) => (
           <motion.path
             key={index}
