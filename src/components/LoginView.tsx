@@ -3,6 +3,9 @@ import { motion } from 'framer-motion';
 import { Check, Eye, EyeOff, Lock, User } from 'lucide-react';
 import '@fontsource/outfit/700.css';
 import '@fontsource/outfit/800.css';
+import '@fontsource/montserrat/400.css';
+import '@fontsource/montserrat/500.css';
+import '@fontsource/montserrat/600.css';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { RIGHT_ORGANIC_PANEL_PATH } from '../assets/jaggedPanelPath';
@@ -11,17 +14,56 @@ import oceanBg from '../assets/login-ocean-bg.jpg';
 
 const EASE_SILK: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-export function LoginView() {
-  const [stage, setStage] = useState<'intro' | 'login'>('intro');
+const STORAGE_KEY = 'arco_iris_remembered_credentials_v1';
+const VALID_USER = '77101000';
+const VALID_PASS = 'Djose.2021!!';
+
+export interface AuthenticatedUser {
+  username: string;
+  displayName: string;
+  role: string;
+  area: string;
+}
+
+interface LoginViewProps {
+  skipIntro?: boolean;
+  onLoginSuccess: (user: AuthenticatedUser) => void;
+}
+
+export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps) {
+  const [stage, setStage] = useState<'intro' | 'login'>(skipIntro ? 'login' : 'intro');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [submittedNotice, setSubmittedNotice] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isLogin = stage === 'login';
 
   useEffect(() => {
+    try {
+      const savedRaw = window.localStorage.getItem(STORAGE_KEY);
+      if (savedRaw) {
+        const parsed = JSON.parse(savedRaw) as { username?: string; password?: string };
+        if (parsed.username) setEmail(parsed.username);
+        if (parsed.password) setPassword(parsed.password);
+        setRemember(true);
+      }
+    } catch {
+      // Ignorar errores de almacenamiento local
+    }
+  }, []);
+
+  useEffect(() => {
+    if (skipIntro) {
+      setStage('login');
+      window.electronAPI?.setTitleBar({
+        color: '#00000000',
+        symbolColor: '#FFFFFF',
+      });
+      return;
+    }
+
     // Durante la intro, barra superior integrada en blanco puro (#FFFFFF)
     window.electronAPI?.setTitleBar({
       color: '#FFFFFF',
@@ -48,13 +90,38 @@ export function LoginView() {
       window.clearTimeout(titleBarTimer);
       stopSound();
     };
-  }, []);
+  }, [skipIntro]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) return;
-    setSubmittedNotice(true);
-    window.setTimeout(() => setSubmittedNotice(false), 3000);
+    const cleanUser = email.trim();
+    if (!cleanUser || !password) return;
+
+    if (cleanUser === VALID_USER && password === VALID_PASS) {
+      setErrorMessage(null);
+      try {
+        if (remember) {
+          window.localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ username: cleanUser, password })
+          );
+        } else {
+          window.localStorage.removeItem(STORAGE_KEY);
+        }
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
+
+      onLoginSuccess({
+        username: VALID_USER,
+        displayName: 'José (77101000)',
+        role: 'Costos & Presupuesto',
+        area: 'Área Costos & Presupuesto',
+      });
+      return;
+    }
+
+    setErrorMessage('Usuario o contraseña incorrectos.');
   };
 
   return (
@@ -215,11 +282,14 @@ export function LoginView() {
                 <input
                   type="text"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
                   placeholder="Usuario o correo"
                   autoComplete="username"
                   required
-                  className="w-full bg-transparent pl-3.5 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
+                  className="input-montserrat w-full bg-transparent pl-3.5 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
                 />
               </div>
             </motion.div>
@@ -236,11 +306,14 @@ export function LoginView() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
                   placeholder="Contraseña"
                   autoComplete="current-password"
                   required
-                  className="w-full bg-transparent pl-3.5 pr-2 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
+                  className="input-montserrat w-full bg-transparent pl-3.5 pr-2 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
                 />
                 {password.length > 0 && (
                   <button
@@ -305,13 +378,13 @@ export function LoginView() {
               </button>
             </motion.div>
 
-            {submittedNotice && (
+            {errorMessage && (
               <motion.p
                 initial={{ opacity: 0, y: 3 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="pt-1 text-center text-[11.5px] font-medium text-[#0F9D92]"
+                className="pt-1 text-center text-[11.5px] font-semibold text-[#DC2626]"
               >
-                Acceso validado en interfaz.
+                {errorMessage}
               </motion.p>
             )}
           </form>
