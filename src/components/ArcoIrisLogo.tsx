@@ -5,6 +5,7 @@ import { LOGO_VECTOR_DATA } from '../assets/logoVectorData';
 interface ArcoIrisLogoProps {
   animated?: boolean;
   variant?: 'default' | 'onDark';
+  compact?: boolean;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ const ON_DARK_GREY_FILLS = ['#C2CCD6', '#DCE3EC', '#F4F7FA'] as const;
 export function ArcoIrisLogo({
   animated = false,
   variant = 'default',
+  compact = false,
   className = '',
 }: ArcoIrisLogoProps) {
   const uid = useId().replace(/:/g, '');
@@ -23,12 +25,13 @@ export function ArcoIrisLogo({
   const sheenGradId = `rainbow-sheen-${uid}`;
   const mainTextColor = variant === 'onDark' ? '#FFFFFF' : '#132035';
   const subTextColor = variant === 'onDark' ? '#F1F5F9' : '#787878';
+  const svgViewBox = compact ? '132 86 382 94' : LOGO_VECTOR_DATA.viewBox;
 
   if (!animated) {
     return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        viewBox={LOGO_VECTOR_DATA.viewBox}
+        viewBox={svgViewBox}
         className={className}
         aria-label="Arco Iris Maquiservicios"
         shapeRendering="geometricPrecision"
@@ -70,17 +73,21 @@ export function ArcoIrisLogo({
           ))}
         </g>
 
-        <g fill={mainTextColor}>
-          {LOGO_VECTOR_DATA.arcoIrisLetters.map((letter, idx) => (
-            <path key={idx} d={letter.d} />
-          ))}
-        </g>
+        {!compact && (
+          <>
+            <g fill={mainTextColor}>
+              {LOGO_VECTOR_DATA.arcoIrisLetters.map((letter, idx) => (
+                <path key={idx} d={letter.d} />
+              ))}
+            </g>
 
-        <g fill={subTextColor}>
-          {LOGO_VECTOR_DATA.maquiserviciosLetters.map((letter, idx) => (
-            <path key={idx} d={letter.d} />
-          ))}
-        </g>
+            <g fill={subTextColor}>
+              {LOGO_VECTOR_DATA.maquiserviciosLetters.map((letter, idx) => (
+                <path key={idx} d={letter.d} />
+              ))}
+            </g>
+          </>
+        )}
       </svg>
     );
   }

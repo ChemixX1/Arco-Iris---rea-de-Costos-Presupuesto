@@ -1,6 +1,24 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { QuotesAPI } from '../src/quotes';
+
+const quotes: QuotesAPI = {
+  async process(file, options, onReading) {
+    // Solo un File elegido o arrastrado por el usuario proporciona una ruta nativa.
+    const source = webUtils.getPathForFile(file);
+    const notify = () => onReading();
+    ipcRenderer.once('quotes:reading', notify);
+    try {
+      await ipcRenderer.invoke('quotes:process', source, options);
+    } finally {
+      ipcRenderer.removeListener('quotes:reading', notify);
+    }
+  },
+  history: () => ipcRenderer.invoke('quotes:history'),
+  open: (id) => ipcRenderer.invoke('quotes:open', id),
+};
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  quotes,
   platform: process.platform,
   minimize: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize') as Promise<boolean>,

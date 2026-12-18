@@ -92,6 +92,25 @@
   background: rgba(255, 255, 255, 0.26);
 }
 
+/* Scrollbar claro minimalista para paneles del Menú de Inicio en tema blanco */
+.light-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.light-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.light-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
+  border-radius: 9999px;
+}
+
+.light-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
 /* Tipografía Montserrat para los campos de usuario y contraseña del Login */
 .input-montserrat,
 .input-montserrat::placeholder {

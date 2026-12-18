@@ -10,6 +10,7 @@
     "start": "node scripts/start.mjs"
   },
   "dependencies": {
+    "@fontsource/anta": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
     "@fontsource/outfit": "^5.3.1",
     "framer-motion": "^12.38.0",

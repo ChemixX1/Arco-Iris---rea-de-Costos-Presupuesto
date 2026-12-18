@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
+import { registerQuotes } from './quotes';
 
 // Garantiza reproducción automática del sonido de intro sin bloqueo de gesto de usuario en Chromium
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -83,6 +84,7 @@ ipcMain.handle('window:set-titlebar', () => {
 });
 
 app.whenReady().then(() => {
+  registerQuotes(() => mainWindow);
   createMainWindow();
 
   app.on('activate', () => {

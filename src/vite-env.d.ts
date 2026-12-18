@@ -2,6 +2,7 @@
 
 interface Window {
   electronAPI?: {
+    quotes: import('./quotes').QuotesAPI;
     platform: string;
     minimize: () => Promise<void>;
     toggleMaximize: () => Promise<boolean>;

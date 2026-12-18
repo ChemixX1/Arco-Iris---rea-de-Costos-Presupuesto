@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 interface WindowControlsProps {
-  tone: 'intro' | 'login';
+  tone: 'intro' | 'login' | 'light';
 }
 
 export function WindowControls({ tone }: WindowControlsProps) {
@@ -20,7 +20,9 @@ export function WindowControls({ tone }: WindowControlsProps) {
   const iconColorClass =
     tone === 'login'
       ? 'text-white/85 hover:text-white'
-      : 'text-slate-300 hover:text-slate-500';
+      : tone === 'light'
+        ? 'text-neutral-500 hover:text-black'
+        : 'text-slate-300 hover:text-slate-500';
 
   return (
     <div className="app-no-drag fixed top-0 right-0 z-50 flex h-9 items-center select-none">

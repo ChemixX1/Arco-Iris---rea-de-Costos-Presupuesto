@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Eye, EyeOff, Lock, User } from 'lucide-react';
+import '@fontsource/anta/400.css';
 import '@fontsource/outfit/700.css';
 import '@fontsource/outfit/800.css';
 import '@fontsource/montserrat/400.css';
 import '@fontsource/montserrat/500.css';
 import '@fontsource/montserrat/600.css';
+import '@fontsource/montserrat/700.css';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { RIGHT_ORGANIC_PANEL_PATH } from '../assets/jaggedPanelPath';
@@ -17,6 +19,10 @@ const EASE_SILK: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const STORAGE_KEY = 'arco_iris_remembered_credentials_v1';
 const VALID_USER = '77101000';
 const VALID_PASS = 'Djose.2021!!';
+
+const USER_DISPLAY_NAMES: Record<string, string> = {
+  [VALID_USER]: 'José Manuel',
+};
 
 export interface AuthenticatedUser {
   username: string;
@@ -39,6 +45,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isLogin = stage === 'login';
+  const recognizedName = USER_DISPLAY_NAMES[email.trim()] ?? null;
 
   useEffect(() => {
     try {
@@ -254,17 +261,39 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
           animate={{ opacity: isLogin ? 1 : 0 }}
           transition={{ duration: 0.4, delay: isLogin ? 0.36 : 0 }}
         >
-          <motion.h1
-            className="mb-9 text-center text-[33px] font-extrabold uppercase tracking-[0.06em] text-[#000000]"
-            style={{
-              fontFamily: "'Outfit', system-ui, sans-serif",
-            }}
+          <motion.div
+            className="mb-8 flex flex-col items-center text-center"
             initial={{ opacity: 0, y: 16 }}
             animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
             transition={{ duration: 0.65, delay: 0.42, ease: EASE_SILK }}
           >
-            BIENVENIDO
-          </motion.h1>
+            <h1
+              className="text-center text-[23px] font-normal uppercase leading-tight text-[#000000]"
+              style={{
+                fontFamily: "'Anta', system-ui, sans-serif",
+              }}
+            >
+              BIENVENIDO
+            </h1>
+
+            <AnimatePresence initial={false}>
+              {recognizedName && (
+                <motion.p
+                  key={recognizedName}
+                  initial={{ opacity: 0, y: -4, height: 0, marginTop: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto', marginTop: 2 }}
+                  exit={{ opacity: 0, y: -4, height: 0, marginTop: 0 }}
+                  transition={{ duration: 0.35, ease: EASE_SILK }}
+                  className="overflow-hidden whitespace-nowrap py-0.5 text-center text-[34px] font-bold leading-tight text-[#00B4D8]"
+                  style={{
+                    fontFamily: "'Montserrat', system-ui, sans-serif",
+                  }}
+                >
+                  {recognizedName}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </motion.div>
 
           <form
             onSubmit={handleSubmit}
