@@ -11,21 +11,30 @@ const reports = path.join(root, 'Revision');
 const versions = path.join(reports, 'Historial');
 const reportPattern = /\.(pdf|xlsx|xlsm)\.html$/i;
 
-async function pythonPath() {
+export async function pythonPath(preferRuntime = false) {
   // Mismo orden de búsqueda que Revisar.cmd.
   const venv = path.join(root, '.venv', 'Scripts', 'python.exe');
-  if (existsSync(venv)) return venv;
+  if (!preferRuntime && existsSync(venv)) return venv;
   const runtime = path.join(app.getPath('home'), '.cache', 'codex-runtimes', 'codex-primary-runtime', 'selected-framework');
   if (existsSync(runtime)) {
     const prefix = (await readFile(runtime, 'utf8')).trim();
     const python = path.join(prefix, 'dependencies', 'python', 'python.exe');
     if (existsSync(python)) return python;
   }
-  return 'python';
+  return existsSync(venv) ? venv : 'python';
 }
 
 function argumentsFor(source: string, options: QuoteOptions) {
   const args = ['-B', '-X', 'utf8', '-u', 'cotizaciones.py'];
+  const mode = options.mode === 'completar' ? 'completar' : 'crear';
+  args.push(`--modo=${mode}`);
+  if (options.erpCode?.trim()) args.push(`--codigo=${options.erpCode.trim()}`);
+  if (mode === 'crear') {
+    if (options.requester?.trim()) args.push(`--solicitante=${options.requester.trim()}`);
+    if (options.paymentCondition?.trim()) args.push(`--pago=${options.paymentCondition.trim()}`);
+    if (options.overheadPct?.trim()) args.push(`--gastos=${options.overheadPct.trim().replace(',', '.')}`);
+    if (options.profitPct?.trim()) args.push(`--utilidad=${options.profitPct.trim().replace(',', '.')}`);
+  }
   if (options.rate) {
     args.push(`--tc=${options.rate}`);
     if (options.roundRate) args.push('--decima');
@@ -81,7 +90,15 @@ async function processQuote(source: string, options: QuoteOptions, reading: () =
   }
 }
 
-async function reportInfo(file: string) {
+function extractErpCode(html: string, fileName: string) {
+  const headerBlock = html.match(/<div class="titulo">[\s\S]*?<\/div>/i)?.[0] ?? html.slice(0, 4096);
+  const raw =
+    headerBlock.match(/\bCS-\d+-(\d{1,6})\b/i)?.[1] ??
+    fileName.match(/\bCS-\d+-(\d{1,6})\b/i)?.[1];
+  return raw ? raw.padStart(6, '0') : undefined;
+}
+
+async function reportInfo(file: string, sourceName: string) {
   // Solo se lee la cabecera del informe local como texto. No se ejecuta su HTML.
   let html = '';
   for await (const chunk of createReadStream(file, { encoding: 'utf8', end: 2097151 })) {
@@ -89,6 +106,7 @@ async function reportInfo(file: string) {
     if (html.includes('id="conteo"') && html.includes('class="lista"')) break;
   }
   return {
+    code: extractErpCode(html, sourceName),
     items: html.match(/id="conteo">(\d+) partidas/)?.[1],
     total: html.match(/Total sin IGV<\/th>\s*<td[^>]*>[^<]*<\/td>\s*<td data-label="Cálculo">([\d,.-]+)</)?.[1],
   };
@@ -109,8 +127,9 @@ async function history() {
       const date = saved ? Number(saved[1]) : Math.floor(info.mtimeMs);
       const key = `${date}-${name.toLowerCase()}`;
       if (results.has(key)) continue;
-      const summary = await reportInfo(file).catch(() => ({}));
-      results.set(key, { id: path.relative(reports, file), name: name.slice(0, -5), date, ...summary });
+      const sourceName = name.slice(0, -5);
+      const summary = await reportInfo(file, sourceName).catch(() => ({}));
+      results.set(key, { id: path.relative(reports, file), name: sourceName, date, ...summary });
     }
   }
   return [...results.values()].sort((a, b) => b.date - a.date);

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+  <defs>
+    <linearGradient id="paper" x1="4" y1="0" x2="13" y2="16" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff937c"/>
+      <stop offset=".48" stop-color="#f94236"/>
+      <stop offset="1" stop-color="#c61427"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="13" y1="2" x2="11" y2="5" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffdbbd"/>
+      <stop offset="1" stop-color="#ff8a71"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="1" y1="9" x2="8" y2="15" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#eb2323"/>
+      <stop offset="1" stop-color="#880622"/>
+    </linearGradient>
+  </defs>
+  <path d="M2.45 2.6A2.6 2.6 0 0 1 5.05 0h5.51l5.19 5.19v9.31a1.5 1.5 0 0 1-1.5 1.5h-9.2a2.6 2.6 0 0 1-2.6-2.6Z" fill="url(#paper)"/>
+  <path d="M10.56 3.74h3.74l1.45 1.45v4.24l-4.8-4.8Z" fill="#9b0b1d" opacity=".28"/>
+  <path d="M10.56 0v3.74a1.45 1.45 0 0 0 1.45 1.45h3.74Z" fill="url(#fold)"/>
+  <path d="M8.21 2.1c1.47.03-.7 5.03-2.35 5.98-1.45.84-1.26-.68.94-1.33 1.97-.58 5.76-.9 5.83.25.04.77-2.09.31-3.66-1.55-1.16-1.37-1.61-3.37-.76-3.35Z" stroke="white" stroke-width=".65" stroke-linejoin="round"/>
+  <rect x=".25" y="9" width="11.5" height="5.7" rx="1.4" fill="url(#badge)"/>
+  <path fill="white" fill-rule="evenodd" d="M1.6 10.32h1.55a1.1 1.1 0 0 1 0 2.2h-.72v.86H1.6Zm.83.68v.84h.6a.42.42 0 0 0 0-.84ZM4.75 10.32h1.28a1.53 1.53 0 0 1 0 3.06H4.75Zm.83.71v1.64h.41a.82.82 0 0 0 0-1.64ZM8 10.32h2.4v.71H8.83v.56h1.4v.69h-1.4v1.1H8Z"/>
+</svg>

@@ -1,5 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { QuotesAPI } from '../src/quotes';
+import type { FormatsAPI } from '../src/formats';
+
+const formats: FormatsAPI = {
+  read: file => ipcRenderer.invoke('formats:read', webUtils.getPathForFile(file)),
+  exportPair: request => ipcRenderer.invoke('formats:export', request),
+  open: kind => ipcRenderer.invoke('formats:open', kind),
+  clear: () => ipcRenderer.invoke('formats:clear'),
+};
 
 const quotes: QuotesAPI = {
   async process(file, options, onReading) {
@@ -18,6 +26,7 @@ const quotes: QuotesAPI = {
 };
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  formats,
   quotes,
   platform: process.platform,
   minimize: () => ipcRenderer.invoke('window:minimize'),

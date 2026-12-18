@@ -1,14 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
-import type { QuoteOptions } from '../../quotes';
+import type { QuoteModalOptions } from '../../quotes';
 
-export const defaults: QuoteOptions = {
+export const defaults: QuoteModalOptions = {
   rate: '', sheet: '', area: '', service: '', roundRate: false, squareMeters: false,
 };
 
 interface SettingsProps {
-  options: QuoteOptions;
-  onSave: (next: QuoteOptions) => void;
+  options: QuoteModalOptions;
+  onSave: (next: QuoteModalOptions) => void;
   disabled: boolean;
 }
 

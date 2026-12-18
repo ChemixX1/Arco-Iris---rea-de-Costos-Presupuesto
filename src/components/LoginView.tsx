@@ -21,7 +21,7 @@ const VALID_USER = '77101000';
 const VALID_PASS = 'Djose.2021!!';
 
 const USER_DISPLAY_NAMES: Record<string, string> = {
-  [VALID_USER]: 'José Manuel',
+  [VALID_USER]: 'Jose Manuel Mejia Medina',
 };
 
 export interface AuthenticatedUser {
@@ -121,7 +121,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
 
       onLoginSuccess({
         username: VALID_USER,
-        displayName: 'José (77101000)',
+        displayName: USER_DISPLAY_NAMES[VALID_USER],
         role: 'Costos & Presupuesto',
         area: 'Área Costos & Presupuesto',
       });

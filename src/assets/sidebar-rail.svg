@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 94 686" preserveAspectRatio="none">
+  <defs>
+    <mask id="upper" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="9" y="9" width="85" height="361">
+      <path d="M93.1937 9.39859V369.862C89.8823 363.296 84.1626 357.939 75.4325 353.446C66.7024 348.953 55.5639 346.016 43.8235 342.387C31.4809 338.585 20.9446 333.747 15.2249 327.699C11.0103 323.206 9.50513 318.195 9.50513 311.283V67.6327C9.50513 60.8934 12.5155 55.3638 19.4394 51.0437C26.3633 46.7237 36.5986 43.6133 49.2421 39.8116C61.5847 36.01 73.6262 32.554 81.7543 27.3699C87.1729 23.9139 90.7854 18.5571 93.1937 9.39859Z" fill="white"/>
+    </mask>
+    <filter id="blur" x="-13" y="-5" width="56" height="389" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <linearGradient id="shine" x1="1.3772" y1="9.39859" x2="28.4706" y2="9.39859" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9A87CF" stop-opacity="0.2"/>
+      <stop offset="0.08" stop-color="#6F6594" stop-opacity="0.08"/>
+      <stop offset="0.9" stop-color="#29263F" stop-opacity="0"/>
+      <stop offset="1" stop-color="#211F34" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+  <g mask="url(#upper)">
+    <g opacity=".32" filter="url(#blur)">
+      <path d="M28.4706 9.39859H1.3772V369.862H28.4706V9.39859Z" fill="url(#shine)"/>
+    </g>
+  </g>
+  <path d="M94 17V669C90.7158 657.123 85.0432 647.433 76.3849 639.307C67.7266 631.18 56.6799 625.867 45.036 619.303C32.795 612.427 22.3453 603.675 16.6727 592.735C12.4928 584.609 11 575.545 11 563.042V122.333C11 110.143 13.9856 100.141 20.8525 92.3269C27.7194 84.5129 37.8705 78.8869 50.4101 72.0105C62.6511 65.1342 74.5935 58.883 82.6547 49.5062C88.0288 43.255 91.6115 33.5657 94 17Z" fill="black" fill-opacity=".24" stroke-width="0.5" stroke="#595959" stroke-opacity="0.54"/>
+</svg>

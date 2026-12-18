@@ -2,6 +2,7 @@
 
 interface Window {
   electronAPI?: {
+    formats: import('./formats').FormatsAPI;
     quotes: import('./quotes').QuotesAPI;
     platform: string;
     minimize: () => Promise<void>;

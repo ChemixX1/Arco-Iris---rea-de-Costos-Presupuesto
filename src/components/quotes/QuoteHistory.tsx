@@ -46,8 +46,9 @@ export function QuoteHistory({ revision, open }: HistoryProps) {
   }, [revision]);
 
   const search = normalize(query.trim());
-  const rows = reports.filter(({ name }) =>
-    (filter === 'Todos' || (filter === 'PDF') === /\.pdf$/i.test(name)) && normalize(name).includes(search)
+  const rows = reports.filter(({ name, code }) =>
+    (filter === 'Todos' || (filter === 'PDF') === /\.pdf$/i.test(name)) &&
+    (normalize(name).includes(search) || (code ?? '').toLowerCase().includes(search))
   );
   const last = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
   const start = Math.min(page, last) * pageSize;
@@ -89,7 +90,7 @@ export function QuoteHistory({ revision, open }: HistoryProps) {
       ) : (
         <table aria-label="Informes de cotizaciones">
           <thead>
-            <tr><th>Archivo</th><th>Fecha y hora</th><th>Partidas</th><th>Total sin IGV</th><th>Informe</th></tr>
+            <tr><th>Archivo</th><th>Fecha y hora</th><th>Partidas</th><th>Código</th><th>Total sin IGV</th><th>Informe</th></tr>
           </thead>
           <tbody>
             {rows.slice(start, end).map(row => (
@@ -102,6 +103,7 @@ export function QuoteHistory({ revision, open }: HistoryProps) {
                 </td>
                 <td>{dateFormat.format(row.date)} <span className="qt-time">{timeFormat.format(row.date)}</span></td>
                 <td>{row.items ?? '—'}</td>
+                <td><span className="qt-erp-code">{row.code ?? '—'}</span></td>
                 <td>{row.total ? `S/ ${row.total}` : '—'}</td>
                 <td>
                   <button className="qt-open" aria-label={`Abrir informe de ${row.name} del ${dateFormat.format(row.date)} a las ${timeFormat.format(row.date)}`} onClick={() => open(row.id)}>

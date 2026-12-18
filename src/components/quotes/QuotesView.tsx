@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity, ArrowRight, ArrowUpRight, Check, CircleAlert, Files, FolderOpen,
   LoaderCircle, Plus, RotateCw, X,
 } from 'lucide-react';
 import '@fontsource/anta/400.css';
+import type { QuoteErpMode, QuoteOptions } from '../../quotes';
 import { FileArt } from './FileArt';
 import { QuoteHistory } from './QuoteHistory';
 import { defaults, QuoteSettings } from './QuoteSettings';
@@ -17,6 +19,16 @@ interface Entry {
 
 function fileSize(bytes: number) {
   return bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+function validPercent(raw: string) {
+  const clean = raw.trim().replace(',', '.');
+  if (!clean) return true;
+  return /^\d{1,3}(\.\d{1,4})?$/.test(clean) && Number(clean) >= 0 && Number(clean) <= 100;
+}
+
+function validErpCode(raw: string) {
+  return /^(?:\d{1,6}|CS-\d+-\d{1,6})$/i.test(raw.trim());
 }
 
 function FilePicker({ pdf, disabled, onSelect }: {
@@ -43,6 +55,9 @@ function FilePicker({ pdf, disabled, onSelect }: {
           event.target.value = '';
           if (files.length) onSelect(files, pdf);
         }} />
+      <svg className="qt-picker-border" aria-hidden="true">
+        <rect x="0.85" y="0.85" rx="14.15" ry="14.15" />
+      </svg>
       <FileArt pdf={pdf} />
       <span className="qt-select"><Plus size={17} /> {label}</span>
       <span className="qt-hint">{drag ? 'Suelta aquí' : pdf ? 'Arrastra archivos .pdf' : 'Arrastra archivos .xlsx o .xlsm'}</span>
@@ -70,11 +85,21 @@ const desktopMessage = 'Abre la aplicación de escritorio para procesar archivos
 export function QuotesView({ active }: { active: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const queueRef = useRef<HTMLUListElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+
+  const [mode, setMode] = useState<QuoteErpMode>('crear');
+  const [erpCode, setErpCode] = useState('');
+  const [requester, setRequester] = useState('');
+  const [paymentCondition, setPaymentCondition] = useState('');
+  const [overheadPct, setOverheadPct] = useState('');
+  const [profitPct, setProfitPct] = useState('');
+
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [options, setOptions] = useState(defaults);
+  const [modalOptions, setModalOptions] = useState(defaults);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
+
   const count = entries.length;
   const completed = entries.filter(item => item.state === 'done').length;
   const failures = entries.filter(item => item.state === 'error').length;
@@ -98,6 +123,7 @@ export function QuotesView({ active }: { active: boolean }) {
     if (running) return;
     const selected = success ? [] : [...entries];
     const rejected = new Set<string>();
+    let detectedCode = '';
     for (const file of files) {
       if (!(pdf ? /\.pdf$/i : /\.xls[mx]$/i).test(file.name) || file.name.startsWith('~$')) {
         rejected.add(pdf ? 'Selecciona archivos PDF.' : 'Selecciona libros XLSX o XLSM.');
@@ -105,9 +131,16 @@ export function QuotesView({ active }: { active: boolean }) {
         rejected.add('Ya hay un archivo con ese nombre. Quítalo para sustituirlo.');
       } else {
         selected.push({ file, state: 'pending' });
+        if (!detectedCode) {
+          const match = file.name.match(/\bCS-\d+-(\d{1,6})\b/i);
+          if (match?.[1]) detectedCode = match[1].padStart(6, '0');
+        }
       }
     }
-    if (selected.length) setEntries(selected);
+    if (selected.length) {
+      setEntries(selected);
+      if (!erpCode.trim() && detectedCode) setErpCode(detectedCode);
+    }
     setMessage([...rejected].join(' '));
   }
 
@@ -125,6 +158,32 @@ export function QuotesView({ active }: { active: boolean }) {
     const api = window.electronAPI?.quotes;
     if (!api) return setMessage(desktopMessage);
     if (!entries.length || running) return;
+
+    if (!erpCode.trim()) {
+      setMessage('Ingresa el código ERP (ej. 005631) para que el script sepa dónde subir.');
+      codeInputRef.current?.focus();
+      return;
+    }
+    if (!validErpCode(erpCode)) {
+      setMessage('Formato de código no válido. Usa 6 dígitos (ej. 005631) o CS-001-005631.');
+      codeInputRef.current?.focus();
+      return;
+    }
+    if (mode === 'crear' && (!validPercent(overheadPct) || !validPercent(profitPct))) {
+      setMessage('Gastos Generales y Utilidad deben ser porcentajes entre 0 y 100.');
+      return;
+    }
+
+    const fullOptions: QuoteOptions = {
+      ...modalOptions,
+      mode,
+      erpCode: erpCode.trim(),
+      requester: mode === 'crear' ? requester.trim() : '',
+      paymentCondition: mode === 'crear' ? paymentCondition.trim() : '',
+      overheadPct: mode === 'crear' ? overheadPct.trim() : '',
+      profitPct: mode === 'crear' ? profitPct.trim() : '',
+    };
+
     setMessage('');
     setRunning(true);
     const queue = entries.map<Entry>(item => item.state === 'done' ? item : { file: item.file, state: 'pending' });
@@ -135,7 +194,7 @@ export function QuotesView({ active }: { active: boolean }) {
         setEntries(prev => prev.map(item => item.file === file ? { file, state: next, error } : item));
       };
       try {
-        await api.process(file, options, () => update('reading'));
+        await api.process(file, fullOptions, () => update('reading'));
         update('done');
       } catch (error) {
         const detail = error instanceof Error ? error.message.replace(/^.*?Error: /, '') : '';
@@ -161,11 +220,153 @@ export function QuotesView({ active }: { active: boolean }) {
         </div>
       )}
 
+      {/* Switch superior: Crear / Completar con cápsula activa en negro y animación natural */}
+      <div className="qt-mode-row">
+        <div className="qt-mode-switch" role="group" aria-label="Modo de carga ERP">
+          {([
+            { id: 'crear', label: 'Crear' },
+            { id: 'completar', label: 'Completar' },
+          ] as const).map(item => {
+            const selected = mode === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={running}
+                aria-pressed={selected}
+                className={`qt-mode-btn${selected ? ' is-selected' : ''}`}
+                onClick={() => setMode(item.id)}
+              >
+                {selected && (
+                  <motion.span
+                    layoutId="qt-erp-mode-pill"
+                    className="qt-mode-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
+                  />
+                )}
+                <span className="qt-mode-label">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Contenedor horizontal superior a todo el ancho con subcontenedores de destino ERP */}
+      <motion.section
+        layout
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className={`qt-panel qt-erp-bar${mode === 'completar' ? ' is-completar' : ''}`}
+        aria-label="Datos de destino ERP"
+      >
+        <div className={`qt-erp-fields${mode === 'completar' ? ' is-single' : ''}`}>
+          {/* Subcontenedor principal obligatorio: Código ERP */}
+          <label className="qt-subbox qt-subbox-code">
+            <svg className="qt-subbox-stroke" aria-hidden="true">
+              <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
+            </svg>
+            <span className="qt-subbox-title">
+              Código <span className="qt-req-tag">Destino ERP</span>
+            </span>
+            <input
+              ref={codeInputRef}
+              type="text"
+              disabled={running}
+              maxLength={18}
+              placeholder="005631"
+              value={erpCode}
+              onChange={e => setErpCode(e.target.value)}
+            />
+          </label>
+
+          {/* Campos opcionales exclusivos del modo Crear */}
+          <AnimatePresence initial={false} mode="popLayout">
+            {mode === 'crear' && (
+              <motion.div
+                key="crear-extra-fields"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -8 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="qt-erp-extras"
+              >
+                <label className="qt-subbox">
+                  <svg className="qt-subbox-stroke" aria-hidden="true">
+                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
+                  </svg>
+                  <span className="qt-subbox-title">Solicitante</span>
+                  <input
+                    type="text"
+                    disabled={running}
+                    placeholder="Opcional"
+                    value={requester}
+                    onChange={e => setRequester(e.target.value)}
+                  />
+                </label>
+
+                <label className="qt-subbox">
+                  <svg className="qt-subbox-stroke" aria-hidden="true">
+                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
+                  </svg>
+                  <span className="qt-subbox-title">Condición de Pago</span>
+                  <input
+                    type="text"
+                    disabled={running}
+                    placeholder="Opcional"
+                    value={paymentCondition}
+                    onChange={e => setPaymentCondition(e.target.value)}
+                  />
+                </label>
+
+                <label className="qt-subbox qt-subbox-pct">
+                  <svg className="qt-subbox-stroke" aria-hidden="true">
+                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
+                  </svg>
+                  <span className="qt-subbox-title">Gastos Generales</span>
+                  <div className="qt-pct-wrap">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      disabled={running}
+                      maxLength={6}
+                      placeholder="0"
+                      aria-invalid={!validPercent(overheadPct)}
+                      value={overheadPct}
+                      onChange={e => setOverheadPct(e.target.value)}
+                    />
+                    <span>%</span>
+                  </div>
+                </label>
+
+                <label className="qt-subbox qt-subbox-pct">
+                  <svg className="qt-subbox-stroke" aria-hidden="true">
+                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
+                  </svg>
+                  <span className="qt-subbox-title">Utilidad</span>
+                  <div className="qt-pct-wrap">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      disabled={running}
+                      maxLength={6}
+                      placeholder="0"
+                      aria-invalid={!validPercent(profitPct)}
+                      value={profitPct}
+                      onChange={e => setProfitPct(e.target.value)}
+                    />
+                    <span>%</span>
+                  </div>
+                </label>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.section>
+
       <div className="qt-grid">
         <section className={`qt-panel qt-files${count ? ' has-files' : ''}`} aria-labelledby="qt-files-title">
           <div className="qt-row">
             <h2 id="qt-files-title"><Files />Archivos {count > 0 && <span className="qt-count">{count}</span>}</h2>
-            <QuoteSettings options={options} disabled={running} onSave={setOptions} />
+            <QuoteSettings options={modalOptions} disabled={running} onSave={setModalOptions} />
           </div>
           <div className="qt-pickers">
             <FilePicker pdf disabled={running} onSelect={selectFiles} />

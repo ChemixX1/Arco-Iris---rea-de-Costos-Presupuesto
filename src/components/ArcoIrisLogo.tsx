@@ -40,6 +40,11 @@ export function ArcoIrisLogo({
           <clipPath id={rainbowClipId}>
             <path d={LOGO_VECTOR_DATA.rainbowClipD} />
           </clipPath>
+          <linearGradient id={sheenGradId}>
+            <stop stopColor="white" stopOpacity="0" />
+            <stop offset=".5" stopColor="white" stopOpacity=".55" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </linearGradient>
           {LOGO_VECTOR_DATA.rainbowBands.map((band) => (
             <linearGradient
               key={band.id}
@@ -71,6 +76,7 @@ export function ArcoIrisLogo({
           {LOGO_VECTOR_DATA.rainbowBands.map((band) => (
             <path key={band.id} d={band.d} fill={`url(#${band.id}-${uid})`} />
           ))}
+          <rect className="rainbow-reflection" width="96" y="80" height="100" fill={`url(#${sheenGradId})`} />
         </g>
 
         {!compact && (

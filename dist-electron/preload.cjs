@@ -2,6 +2,12 @@
 
 // electron/preload.ts
 var import_electron = require("electron");
+var formats = {
+  read: (file) => import_electron.ipcRenderer.invoke("formats:read", import_electron.webUtils.getPathForFile(file)),
+  exportPair: (request) => import_electron.ipcRenderer.invoke("formats:export", request),
+  open: (kind) => import_electron.ipcRenderer.invoke("formats:open", kind),
+  clear: () => import_electron.ipcRenderer.invoke("formats:clear")
+};
 var quotes = {
   async process(file, options, onReading) {
     const source = import_electron.webUtils.getPathForFile(file);
@@ -17,6 +23,7 @@ var quotes = {
   open: (id) => import_electron.ipcRenderer.invoke("quotes:open", id)
 };
 import_electron.contextBridge.exposeInMainWorld("electronAPI", {
+  formats,
   quotes,
   platform: process.platform,
   minimize: () => import_electron.ipcRenderer.invoke("window:minimize"),

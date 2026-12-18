@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 
 interface WindowControlsProps {
   tone: 'intro' | 'login' | 'light';
+  tall?: boolean;
 }
 
-export function WindowControls({ tone }: WindowControlsProps) {
+export function WindowControls({ tone, tall = false }: WindowControlsProps) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -24,14 +25,16 @@ export function WindowControls({ tone }: WindowControlsProps) {
         ? 'text-neutral-500 hover:text-black'
         : 'text-slate-300 hover:text-slate-500';
 
+  const heightClass = tall ? 'h-[46px]' : 'h-9';
+
   return (
-    <div className="app-no-drag fixed top-0 right-0 z-50 flex h-9 items-center select-none">
+    <div className={`app-no-drag z-[100] flex shrink-0 ${tall ? 'relative' : 'fixed top-0 right-0'} ${heightClass} items-center select-none`}>
       {/* Minimizar - sin sombreado ni fondo en hover */}
       <button
         type="button"
         onClick={() => window.electronAPI?.minimize()}
         aria-label="Minimizar"
-        className={`flex h-9 w-11 cursor-pointer items-center justify-center bg-transparent shadow-none outline-none transition-colors duration-300 hover:bg-transparent focus:outline-none ${iconColorClass}`}
+        className={`flex ${heightClass} w-11 cursor-pointer items-center justify-center bg-transparent shadow-none outline-none transition-colors duration-300 hover:bg-transparent focus:outline-none ${iconColorClass}`}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
           <path d="M1 5H9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
@@ -43,7 +46,7 @@ export function WindowControls({ tone }: WindowControlsProps) {
         type="button"
         onClick={() => window.electronAPI?.toggleMaximize()}
         aria-label={maximized ? 'Restaurar' : 'Maximizar'}
-        className={`flex h-9 w-11 cursor-pointer items-center justify-center bg-transparent shadow-none outline-none transition-colors duration-300 hover:bg-transparent focus:outline-none ${iconColorClass}`}
+        className={`flex ${heightClass} w-11 cursor-pointer items-center justify-center bg-transparent shadow-none outline-none transition-colors duration-300 hover:bg-transparent focus:outline-none ${iconColorClass}`}
       >
         {maximized ? (
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
@@ -74,7 +77,7 @@ export function WindowControls({ tone }: WindowControlsProps) {
         type="button"
         onClick={() => window.electronAPI?.close()}
         aria-label="Cerrar"
-        className={`flex h-9 w-11 cursor-pointer items-center justify-center bg-transparent shadow-none outline-none transition-colors duration-300 hover:bg-transparent focus:outline-none ${iconColorClass}`}
+        className={`flex ${heightClass} w-11 cursor-pointer items-center justify-center bg-transparent shadow-none outline-none transition-colors duration-300 hover:bg-transparent focus:outline-none ${iconColorClass}`}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
           <path
