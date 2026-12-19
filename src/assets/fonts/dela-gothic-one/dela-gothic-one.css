@@ -1,0 +1,7 @@
+@font-face {
+  font-family: 'Dela Gothic One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./dela-gothic-one-latin.woff2') format('woff2');
+}

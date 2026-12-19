@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,144)">
+    <circle r="60" fill="#E8F5EE"/>
+    <path d="M-38,-14 C-18,-48 28,-48 44,-12 C52,6 42,28 24,38 L-18,38 C-38,28 -48,6 -38,-14 Z" fill="#008744"/>
+    <path d="M-22,-26 L18,38 M4,-38 L36,20" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-44,42 L46,42" stroke="#F37021" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <text x="192" y="246" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="37" letter-spacing="-0.5" fill="#0F2942">MIXERCON</text>
+  <text x="192" y="272" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="600" font-size="13.5" letter-spacing="2.5" fill="#008744">CONCRETO &amp; CEMENTO</text>
+</svg>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, Eye, EyeOff, Lock, User } from 'lucide-react';
 import '@fontsource/anta/400.css';
 import '@fontsource/outfit/700.css';
@@ -8,20 +8,31 @@ import '@fontsource/montserrat/400.css';
 import '@fontsource/montserrat/500.css';
 import '@fontsource/montserrat/600.css';
 import '@fontsource/montserrat/700.css';
+import '@fontsource/montserrat/700-italic.css';
+import '../assets/fonts/dela-gothic-one/dela-gothic-one.css';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { RIGHT_ORGANIC_PANEL_PATH } from '../assets/jaggedPanelPath';
 import { playIntroSound } from '../utils/introAudio';
-import oceanBg from '../assets/login-ocean-bg.jpg';
+import loginBg from '../assets/login-costa-bg.webp';
+
+const BACKGROUND_STYLE = {
+  backgroundImage: `url(${loginBg})`,
+  backgroundSize: 'cover',
+  backgroundPosition: 'left center',
+  backgroundAttachment: 'fixed',
+} as const;
 
 const EASE_SILK: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+const LOGO_TRAVEL_SECONDS = 1.85;
 
 const STORAGE_KEY = 'arco_iris_remembered_credentials_v1';
 const VALID_USER = '77101000';
 const VALID_PASS = 'Djose.2021!!';
 
 const USER_DISPLAY_NAMES: Record<string, string> = {
-  [VALID_USER]: 'Jose Manuel Mejia Medina',
+  [VALID_USER]: 'Jose Manuel Mejia',
 };
 
 export interface AuthenticatedUser {
@@ -43,6 +54,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
 
   const isLogin = stage === 'login';
   const recognizedName = USER_DISPLAY_NAMES[email.trim()] ?? null;
@@ -134,17 +146,12 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
   return (
     <div
       className="relative flex h-screen w-screen items-center justify-center overflow-hidden select-none"
-      style={{
-        backgroundImage: `url(${oceanBg})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundAttachment: 'fixed',
-      }}
+      style={BACKGROUND_STYLE}
     >
       {/* Controles de ventana personalizados sin sombreado de fondo al pasar el cursor */}
       <WindowControls tone={isLogin ? 'login' : 'intro'} />
-      {/* Viñeta sutil sobre el marco exterior del océano */}
-      <div className="pointer-events-none absolute inset-0 bg-[#02182B]/14" />
+      {/* Capa de negro puro al 5% sobre la fotografía */}
+      <div className="pointer-events-none absolute inset-0 bg-black/5" />
 
       {/* Velo blanco exterior: mantiene el marco 100% #FFFFFF puro durante la intro y descubre suavemente el océano */}
       <motion.div
@@ -168,24 +175,10 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
         transition={{ duration: 1.15, ease: EASE_SILK }}
       >
         {/* Capa fotográfica interior alineada con el fondo exterior (predecodificada desde el inicio sin parpadeo) */}
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `url(${oceanBg})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            backgroundAttachment: 'fixed',
-          }}
-        />
+        <div className="absolute inset-0" style={BACKGROUND_STYLE} />
 
-        {/* Sutil degradado inferior sobre el agua para máximo contraste del logo */}
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[40%]"
-          style={{
-            background:
-              'linear-gradient(0deg, rgba(3, 25, 46, 0.44) 0%, rgba(3, 25, 46, 0.12) 58%, rgba(3, 25, 46, 0) 100%)',
-          }}
-        />
+        {/* Capa de negro puro al 5% sobre la fotografía */}
+        <div className="pointer-events-none absolute inset-0 bg-black/5" />
 
         {/* PANEL BLANCO ORGÁNICO CONTINUO: durante la intro cubre el 100% en blanco puro (x: -70%) y al pasar al Login se repliega con su propio borde orgánico hacia la derecha (x: 0%) */}
         <motion.svg
@@ -210,25 +203,18 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
           <path d={RIGHT_ORGANIC_PANEL_PATH} fill="#FFFFFF" />
         </motion.svg>
 
-        {/* UN ÚNICO LOGO CONTINUO: inicia centrado en blanco puro y viaja suavemente hacia el agua en el Login */}
+        {/* El mismo SVG permanece visible al terminar el recorrido. */}
         <motion.div
-          className="pointer-events-none absolute z-30 flex items-center justify-center"
-          initial={{
-            left: '50%',
-            top: '50%',
-            x: '-50%',
-            y: '-50%',
-            width: 'min(72vw, 520px)',
-            filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
-          }}
+          className="pointer-events-none absolute z-30"
+          initial={false}
           animate={
             isLogin
               ? {
-                  left: '30%',
-                  top: '79%',
-                  x: '-50%',
-                  y: '-50%',
-                  width: 'min(33vw, 385px)',
+                  left: '8.5%',
+                  top: '96.5%',
+                  x: '0%',
+                  y: '-100%',
+                  width: 'min(31.5vw, 470px)',
                   filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))',
                 }
               : {
@@ -241,15 +227,26 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
                 }
           }
           transition={{
-            duration: 1.22,
-            ease: EASE_SILK,
+            duration: reduceMotion ? 0 : LOGO_TRAVEL_SECONDS,
+            ease: [0.37, 0.04, 0.22, 1],
           }}
         >
-          <ArcoIrisLogo
-            animated
-            variant={isLogin ? 'onDark' : 'default'}
-            className="block h-auto w-full"
-          />
+          <motion.div
+            initial={{ y: 0 }}
+            animate={isLogin && !reduceMotion ? { y: [0, -3, 0] } : { y: 0 }}
+            transition={{
+              delay: skipIntro ? 0 : LOGO_TRAVEL_SECONDS,
+              duration: 8,
+              ease: 'easeInOut',
+              repeat: Infinity,
+            }}
+          >
+            <ArcoIrisLogo
+              animated={!skipIntro && !reduceMotion}
+              variant={isLogin ? 'onDark' : 'default'}
+              className="block h-auto w-full"
+            />
+          </motion.div>
         </motion.div>
 
         {/* LADO DERECHO: Columna centrada del formulario con entrada escalonada suave */}
@@ -268,12 +265,13 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             transition={{ duration: 0.65, delay: 0.42, ease: EASE_SILK }}
           >
             <h1
-              className="text-center text-[23px] font-normal uppercase leading-tight text-[#000000]"
+              className="text-center text-[27px] uppercase leading-tight tracking-[0.06em] text-[#000000]"
               style={{
-                fontFamily: "'Anta', system-ui, sans-serif",
+                fontFamily: "'Dela Gothic One', 'Montserrat', system-ui, sans-serif",
+                fontWeight: 400,
               }}
             >
-              BIENVENIDO
+              Bienvenido
             </h1>
 
             <AnimatePresence initial={false}>
@@ -284,12 +282,13 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
                   animate={{ opacity: 1, y: 0, height: 'auto', marginTop: 2 }}
                   exit={{ opacity: 0, y: -4, height: 0, marginTop: 0 }}
                   transition={{ duration: 0.35, ease: EASE_SILK }}
-                  className="overflow-hidden whitespace-nowrap py-0.5 text-center text-[34px] font-bold leading-tight text-[#00B4D8]"
+                  className="overflow-hidden whitespace-nowrap py-0.5 text-center text-[clamp(21px,1.9vw,26px)] uppercase leading-tight text-[#000000]"
                   style={{
                     fontFamily: "'Montserrat', system-ui, sans-serif",
+                    fontWeight: 700,
                   }}
                 >
-                  {recognizedName}
+                  {recognizedName.toLocaleUpperCase('es-PE')}
                 </motion.p>
               )}
             </AnimatePresence>
@@ -401,7 +400,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             >
               <button
                 type="submit"
-                className="btn-ingresar-zoom flex h-[45px] w-[168px] cursor-pointer items-center justify-center rounded-full bg-[#1EE0CF] text-[13.5px] font-bold uppercase tracking-[0.07em] text-white"
+                className="btn-ingresar-zoom flex h-[45px] w-[168px] cursor-pointer items-center justify-center rounded-full bg-[#004BB1] text-[13.5px] font-bold uppercase tracking-[0.07em] text-white"
               >
                 INGRESAR
               </button>

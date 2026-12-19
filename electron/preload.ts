@@ -10,19 +10,9 @@ const formats: FormatsAPI = {
 };
 
 const quotes: QuotesAPI = {
-  async process(file, options, onReading) {
-    // Solo un File elegido o arrastrado por el usuario proporciona una ruta nativa.
-    const source = webUtils.getPathForFile(file);
-    const notify = () => onReading();
-    ipcRenderer.once('quotes:reading', notify);
-    try {
-      await ipcRenderer.invoke('quotes:process', source, options);
-    } finally {
-      ipcRenderer.removeListener('quotes:reading', notify);
-    }
-  },
-  history: () => ipcRenderer.invoke('quotes:history'),
-  open: (id) => ipcRenderer.invoke('quotes:open', id),
+  prepare: (file, options) => ipcRenderer.invoke('quotes:prepare', webUtils.getPathForFile(file), options),
+  send: (token, rates) => ipcRenderer.invoke('quotes:send', token, rates),
+  history: (scope = 'recent') => ipcRenderer.invoke('quotes:history', scope),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', {

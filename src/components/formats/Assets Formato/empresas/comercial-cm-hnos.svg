@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,138)">
+    <rect x="-56" y="-44" width="112" height="88" rx="18" fill="#EA580C"/>
+    <text x="0" y="15" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="900" font-size="44" fill="#FFFFFF">CM</text>
+  </g>
+  <text x="192" y="232" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="700" font-size="15" letter-spacing="3.5" fill="#64748B">COMERCIAL</text>
+  <text x="192" y="268" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="38" fill="#1C1917">CM HNOS</text>
+</svg>

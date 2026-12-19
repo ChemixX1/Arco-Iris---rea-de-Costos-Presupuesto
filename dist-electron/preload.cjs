@@ -9,18 +9,9 @@ var formats = {
   clear: () => import_electron.ipcRenderer.invoke("formats:clear")
 };
 var quotes = {
-  async process(file, options, onReading) {
-    const source = import_electron.webUtils.getPathForFile(file);
-    const notify = () => onReading();
-    import_electron.ipcRenderer.once("quotes:reading", notify);
-    try {
-      await import_electron.ipcRenderer.invoke("quotes:process", source, options);
-    } finally {
-      import_electron.ipcRenderer.removeListener("quotes:reading", notify);
-    }
-  },
-  history: () => import_electron.ipcRenderer.invoke("quotes:history"),
-  open: (id) => import_electron.ipcRenderer.invoke("quotes:open", id)
+  prepare: (file, options) => import_electron.ipcRenderer.invoke("quotes:prepare", import_electron.webUtils.getPathForFile(file), options),
+  send: (token, rates) => import_electron.ipcRenderer.invoke("quotes:send", token, rates),
+  history: (scope = "recent") => import_electron.ipcRenderer.invoke("quotes:history", scope)
 };
 import_electron.contextBridge.exposeInMainWorld("electronAPI", {
   formats,

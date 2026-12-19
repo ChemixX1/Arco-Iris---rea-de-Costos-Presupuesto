@@ -5,16 +5,18 @@ La opción **Formato** trabaja con PDF locales del ERP con texto seleccionable, 
 ## Uso
 
 1. Arrastra un PDF al recuadro **PDF del ERP**. En modo automático, Gloria conserva el modelo ERP y los demás clientes usan el modelo comercial.
-2. Revisa las partidas y el total en **Ver partidas**. Los importes se conservan tal como aparecen en el archivo. Una diferencia de un céntimo genera una advertencia y una diferencia mayor detiene la conversión.
-3. Para una propuesta comercial, comprueba el destinatario, el alcance y las condiciones. El alcance inicial se forma con los agrupadores del PDF. Si la ejecución figura como cero días, se busca el plazo en las observaciones. La aplicación deja sin completar los datos ausentes. La firma debe ser autorizada para cada documento.
+2. Revisa las partidas y el total en **Ver partidas**. Los importes se conservan tal como aparecen en el archivo. Se avisa de diferencias de un céntimo o compatibles con el redondeo del precio unitario. Se conservan los parciales impresos y se comprueba la suma de la oferta.
+3. Para una propuesta comercial, comprueba el destinatario, el alcance y las condiciones. El alcance inicial se forma con los agrupadores del PDF. Si la ejecución figura como cero días, se busca el plazo en las observaciones. En Kallpa los textos se completan con el modelo y la firma del gerente se inserta al final.
 4. **Generar PDF y Word** permite elegir una carpeta. La aplicación crea una subcarpeta para cada exportación sin sobrescribir las anteriores.
 
 ## Modelos
 
+- **Kallpa** admite el informe de seis columnas del ERP y la propuesta comercial COM-FR-001 con texto seleccionable. En una ficha del ERP se precargan el alcance del TDR, los nueve aportes de Arco Iris, los cuatro del cliente, las exclusiones y las condiciones de la revisión 2. Prevalecen los plazos y la forma de pago del archivo. Al cargar una propuesta existente se respetan sus textos. Revisa y edita las pestañas **Alcance** y **Condiciones** según el servicio. La plantilla usa Calibri y guiones en Times New Roman. El logo y la firma proceden de los SVG de Assets Formato.
+
 - **Comercial** reproduce el modelo COM-FR-001 en tamaño carta. Genera un DOCX con tablas editables, repite el encabezado de partidas y usa Microsoft Word de escritorio para producir el PDF. El texto de suma alzada, el tratamiento del IGV y los datos del pie proceden del modelo. Revisa su vigencia antes de enviar el documento.
 - **ERP original** conserva el PDF idéntico al de entrada y reconstruye un DOCX editable a partir de las coordenadas de las filas. La posición y paginación del DOCX pueden variar según las fuentes y el contenido.
 
-El directorio parcial se mantiene en `src/data/partners.ts`. Para cambiar los accesos circulares, revisa `profiles` en `src/components/formats/FormatsView.tsx`.
+El directorio parcial y la lista de empresas del carrusel se mantienen en `src/data/partners.ts`. Los logotipos se muestran desde `src/components/formats/CompanyCarousel.tsx`. Para recuperar la selección automática del PDF, vuelve a pulsar la empresa que elegiste manualmente.
 
 ## Entorno
 

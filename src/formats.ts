@@ -1,21 +1,31 @@
-export type Layout = 'comercial' | 'erp';
+export type Layout = 'comercial' | 'erp' | 'gloria';
 export const fieldNames = [
   'cotizacion', 'fecha', 'cliente', 'ruc', 'direccion', 'solicitante', 'descripcion', 'alcance',
   'incluye', 'aporta', 'consideraciones', 'pago', 'validez', 'inicio', 'entrega',
 ] as const;
 export type Fields = Record<typeof fieldNames[number], string>;
+export type FormatTerms = Pick<Fields,
+  'alcance' | 'incluye' | 'aporta' | 'consideraciones' | 'pago' | 'validez' | 'inicio' | 'entrega'>;
 export interface FormatSource {
+  textos?: Record<'comercial' | 'kallpa', FormatTerms>;
   id: string;
   name: string;
   codigo: string;
   moneda: string;
+  es_gloria_erp?: boolean;
+  sin_igv?: boolean;
+  letras?: string;
+  porcentajes?: Record<string, string>;
   observacion: string;
   fields: Fields;
   partidas: {
     item: string; agrupador: string; descripcion: string; um: string;
     cantidad: string; precio: string; subtotal: string;
   }[];
-  totales: Record<'subtotal' | 'gastos' | 'utilidad' | 'descuento' | 'total', string>;
+  totales: Record<'subtotal' | 'gastos' | 'utilidad' | 'descuento' | 'total', string> & {
+    igv?: string;
+    total_con_igv?: string;
+  };
   avisos: string[];
 }
 

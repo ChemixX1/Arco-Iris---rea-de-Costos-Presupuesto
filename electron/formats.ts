@@ -101,7 +101,7 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
     const draft = current;
     if (!draft || request.id !== draft.data.id) throw new Error('Vuelve a cargar el PDF del ERP.');
     const layout = request.layout;
-    if (layout !== 'erp' && layout !== 'comercial') throw new Error('Selecciona un formato válido.');
+    if (layout !== 'erp' && layout !== 'comercial' && layout !== 'gloria') throw new Error('Selecciona un formato válido.');
     const fields = { ...draft.data.fields };
     if (layout === 'comercial') {
       for (const key of fieldNames) {
@@ -122,7 +122,8 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
       const stat = await lstat(draft.source);
       if (stat.mtimeMs !== draft.mtime || stat.size !== draft.size)
         throw new Error('El PDF cambió después de la lectura. Vuelve a cargarlo.');
-      const name = (layout === 'erp' ? 'ERP ' : 'COT ') + draft.data.codigo;
+      const prefix = layout === 'gloria' ? 'GLORIA ' : layout === 'erp' ? 'ERP ' : 'COT ';
+      const name = prefix + draft.data.codigo;
       const result = await savePair(selection.filePaths[0], name, {
         ...draft.data, source: draft.source, layout, fields,
       });

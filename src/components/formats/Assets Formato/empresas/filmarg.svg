@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,138)">
+    <circle r="48" fill="#111827"/>
+    <circle r="33" fill="none" stroke="#FACC15" stroke-width="9" stroke-dasharray="11 7"/>
+    <circle r="14" fill="#FACC15"/>
+  </g>
+  <text x="192" y="242" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="42" letter-spacing="1" fill="#111827">FILMARG</text>
+  <text x="192" y="268" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="700" font-size="12.5" letter-spacing="2.4" fill="#CA8A04">FILTROS INDUSTRIALES</text>
+</svg>

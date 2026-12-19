@@ -58,13 +58,16 @@ def para(owner, before=0, after=0, align=LEFT, keep=False):
     return p
 
 
-def table(owner, widths, grid=True, padding=3, vertical=1.5):
+def table(owner, widths, grid=True, padding=3, vertical=1.5, indent=None):
     t = owner.add_table(rows=0, cols=len(widths), width=Pt(sum(widths))) if not hasattr(owner, "sections") else owner.add_table(rows=0, cols=len(widths))
     t.autofit = False
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for col, width in zip(t.columns, widths):
         col.width = Pt(width)
     props = t._tbl.tblPr
+    if indent is not None:
+        t.alignment = WD_TABLE_ALIGNMENT.LEFT
+        tag(props, "tblInd", w=round(indent * 20), type="dxa")
     margin = tag(props, "tblCellMar")
     for key in ("left", "right", "top", "bottom"):
         tag(margin, key, w=int(20 * (padding if key in ("left", "right") else vertical)), type="dxa")
@@ -102,120 +105,206 @@ def cell(c, value, align=LEFT, size=8.5, bold=False, background=None, keep=False
     return p
 
 
-def letterhead(doc):
+def colocar_svg(parrafo, archivo, ancho):
+    """Incrusta el SVG original y su propia imagen de compatibilidad para Word anterior a 2016."""
+    import base64
+    import re
+    from io import BytesIO
+    from docx.opc.part import Part
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    from lxml import etree
+
+    contenido = archivo.read_bytes()
+    imagen = re.search(rb"data:image/png;base64,([A-Za-z0-9+/=\s]+)", contenido)
+    if not imagen:
+        raise ValueError(f"Falta la imagen de compatibilidad en {archivo.name}.")
+    figura = parrafo.add_run().add_picture(BytesIO(base64.b64decode(imagen[1])), width=Pt(ancho))
+    paquete = parrafo.part.package
+    pieza = Part(paquete.next_partname("/word/media/recurso%d.svg"), "image/svg+xml", contenido, paquete)
+    relacion = parrafo.part.relate_to(pieza, RT.IMAGE)
+    blip = figura._inline.graphic.graphicData.pic.blipFill.blip
+    extensiones = etree.SubElement(blip, qn("a:extLst"))
+    ext = etree.SubElement(extensiones, qn("a:ext"), uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+    ns = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
+    svg = etree.SubElement(ext, f"{{{ns}}}svgBlip", nsmap={"asvg":ns})
+    svg.set(qn("r:embed"), relacion)
+
+
+def letterhead(doc, kallpa=False):
     sec = doc.sections[0]
-    sec.header_distance = Pt(34)
-    sec.footer_distance = Pt(46)
+    sec.header_distance = Pt(31 if kallpa else 34)
+    sec.footer_distance = Pt(47 if kallpa else 46)
     h = sec.header.paragraphs[0]
     h.paragraph_format.line_spacing = Pt(1)
     head = table(sec.header, [241, 241], False, 0, 0)
-    a, b = row(head, 52)
-    a.paragraphs[0].add_run().add_picture(str(LOGO), width=Pt(104))
-    cell(b, "COM-FR-001 Cotización rev.0\n20/04/2026", RIGHT, 9).runs[0].italic = True
+    a, b = row(head, 62 if kallpa else 52)
+    if kallpa:
+        from gloria_format import LOGO_SVG
+        colocar_svg(a.paragraphs[0], LOGO_SVG, 109)
+    else:
+        a.paragraphs[0].add_run().add_picture(str(LOGO), width=Pt(104))
+    revision = cell(b, "COM-FR-001 Cotización rev.0\n20/04/2026", RIGHT, 9)
+    revision.runs[0].italic = True
+    if kallpa:
+        revision.paragraph_format.space_after = Pt(7.2)
     tag(tag(head._tbl.tblPr, "tblBorders"), "bottom", val="single", sz=5, color="111111")
     sec.footer.paragraphs[0].paragraph_format.line_spacing = Pt(1)
-    foot = table(sec.footer, [319, 27, 136], False, 1, 0)
+    foot = (table(sec.footer, [320, 28, 134], False, 1, 0, indent=4) if kallpa else
+            table(sec.footer, [319, 27, 136], False, 1, 0))
     company, _, number = row(foot, 31)
     cell(company, "ARCO IRIS MAQUISERVICIOS E.I.R.L. – RUC: 20502475623\n"
          "Contacto: Gianella Vela – costos@arcoiris.com.pe – Cel.: +51 942 762 559\n"
          "AV. UNIVERSITARIA # 5416, MZ J LOTE 41, LOS OLIVOS – LIMA", CENTER, 7, True, "000000")
-    p = cell(number, "Página ", CENTER, 12, True, "000000")
-    tag(p._p, "fldSimple", instr="PAGE")
+    p = cell(number, "Página ", CENTER, 13 if kallpa else 12, True, "000000")
+    if kallpa:
+        # CHARFORMAT aplica también al contador automático el estilo del pie.
+        def field_run():
+            return text(p, "", 13, True, color="FFFFFF")._r
+
+        tag(field_run(), "fldChar", fldCharType="begin")
+        tag(field_run(), "instrText").text = r"PAGE \* CHARFORMAT"
+        tag(field_run(), "fldChar", fldCharType="separate")
+        text(p, "1", 13, True, color="FFFFFF")
+        tag(field_run(), "fldChar", fldCharType="end")
+    else:
+        tag(p._p, "fldSimple", instr="PAGE")
 
 
 def amount(value):
     return f"{Decimal(value):,.{max(2, len(value.partition('.')[2]))}f}"
 
 
-def pricing(doc, data):
-    t = table(doc, [36, 245, 35, 38, 60, 68], vertical=0.5)
-    for c, label in zip(row(t, 16, True), ("ITEM", "DESCRIPCIÓN", "UND", "CANT", "P UNIT", "TOTAL")):
+def pricing(doc, data, kallpa=False):
+    t = (table(doc, [36, 245, 34.5, 37.5, 61.5, 67.5], padding=3.5, vertical=0, indent=7.2)
+         if kallpa else table(doc, [36, 245, 35, 38, 60, 68], vertical=0.5))
+    for c, label in zip(row(t, 15.25 if kallpa else 16, True), ("ITEM", "DESCRIPCIÓN", "UND", "CANT", "P UNIT", "TOTAL")):
         cell(c, label, CENTER, 9, True, DARK, True)
     group = None
-    for item in data["partidas"]:
+    for indice, item in enumerate(data["partidas"]):
         code = item["item"].split(".")[0]
         if group != code:
             group = code
-            cells = row(t, 15)
-            cell(cells[0], code, CENTER, 9, True, "ECECEC", True)
-            if len(item["agrupador"]) > 45:
+            cells = row(t, 15.1 if kallpa else 15)
+            cell(cells[0], code, CENTER, 8.5 if kallpa else 9, True, "ECECEC", True)
+            if len(item["agrupador"]) > (65 if kallpa else 45):
                 cell(cells[1].merge(cells[5]), item["agrupador"], LEFT, 8.5, True, "ECECEC", True)
             else:
                 cell(cells[1], item["agrupador"], LEFT, 8.5, True, "ECECEC", True)
                 for c in cells[2:]:
                     cell(c, "", background="ECECEC", keep=True)
-        cells = row(t, 14.5)
+        cells = row(t, 13.9 if kallpa else 14.5)
         for j, key in enumerate(("item", "descripcion", "um", "cantidad", "precio", "subtotal")):
             value = item[key] if j < 3 else amount(item[key])
-            cell(cells[j], value, (CENTER, LEFT, CENTER, RIGHT, RIGHT, RIGHT)[j])
+            # Evitar una única partida aislada al inicio de la página del resumen.
+            cell(cells[j], value, (CENTER, LEFT, CENTER, CENTER if kallpa else RIGHT, RIGHT, RIGHT)[j],
+                 keep=kallpa and indice == len(data["partidas"]) - 2)
     totals, rates = data["totales"], data["porcentajes"]
     lines = [("subtotal", "Costo Directo"), ("gastos", "Gastos Generales"), ("utilidad", "Utilidad")]
     if Decimal(totals["descuento"]):
         lines.append(("descuento", "Descuento"))
     for key, label in lines + [("total", "Valor de la Oferta")]:
         last = key == "total"
-        cells = row(t, 15)
+        cells = row(t, (14.4 if last else 15.15) if kallpa else 15)
         lead, title = cells[0].merge(cells[1]), cells[2].merge(cells[4])
         if key in rates:
-            label += f" ({rates[key]} %)"
+            suffix = "%" if kallpa and key == "gastos" else " %"
+            label += f" ({rates[key]}{suffix})"
         legend = "PRECIO A TODO COSTO, NO INCLUYE I.G.V" if data["sin_igv"] else data["moneda"]
-        cell(lead, legend if last else "", LEFT, 8.5, True, DARK if last else None, True)
-        cell(title, label, CENTER, 8.5, True, "F2F2F2" if last else None, True)
+        if kallpa and not last:
+            borders = tag(lead._tc.get_or_add_tcPr(), "tcBorders")
+            tag(borders, "left", val="nil")
+            if key in ("gastos", "utilidad", "descuento"):
+                tag(borders, "bottom", val="nil")
+            if key in ("utilidad", "descuento"):
+                tag(borders, "top", val="nil")
+        cell(lead, legend if last else "", LEFT, 9 if kallpa else 8.5, True, DARK if last else None, True)
+        cell(title, label, CENTER, 9 if kallpa else 8.5, True, "F2F2F2" if last else None, True)
         cell(cells[-1], amount(totals[key]), RIGHT, 8.5, True, "FFF2CC" if last else None, True)
     if data["letras"]:
-        cells = row(t, 15)
+        cells = row(t, 13.9 if kallpa else 15)
         cell(cells[0].merge(cells[-1]), data["letras"], LEFT, 8.5, True, DARK, True)
     if data["sin_igv"]:
-        text(para(doc, 6, 10, CENTER), "Más IGV 18%", 13, True)
+        text(para(doc, 7 if kallpa else 6, 10, CENTER), "Más IGV 18%", 13, True)
 
 
 def write_document(data, dest):
     doc = setup(612, 792, 65, 109, 104)
-    letterhead(doc)
+    from kallpa_format import es_kallpa
     f = data["fields"]
+    kallpa = es_kallpa(f)
+    if kallpa:
+        doc.sections[0].top_margin = Pt(108)
+    letterhead(doc, kallpa)
     doc.core_properties.title = f"Cotización {data['codigo']}"
     title = f["cotizacion"] or data["codigo"]
-    text(para(doc, 0, 6, CENTER, True), "COTIZACIÓN N° " + title, 16, True, True, underline=True)
-    p = para(doc, after=8, keep=True)
+    heading = para(doc, 0, 5 if kallpa else 6, CENTER, True)
+    if kallpa:
+        heading.paragraph_format.line_spacing = Pt(23)
+    text(heading, "COTIZACIÓN N° " + title, 16, True, True, underline=True)
+    p = para(doc, after=7.4 if kallpa else 8, keep=True)
     text(p, "Fecha: ", 11, True, True)
     text(p, f["fecha"], 11, italic=True, underline=True)
-    box = row(table(doc, [482], padding=6, vertical=4))[0]
+    box = row(table(doc, [482], padding=6, vertical=3.6 if kallpa else 4, indent=12.3 if kallpa else None))[0]
     for i, (key, label) in enumerate((("cliente", "CLIENTE"), ("ruc", "RUC"), ("direccion", "DIRECCIÓN"),
                                      ("solicitante", "ATENCIÓN"), ("descripcion", "ASUNTO"), ("codigo", "CAIM"))):
         p = box.add_paragraph() if i else box.paragraphs[0]
-        p.paragraph_format.line_spacing = Pt(14.5)
+        p.paragraph_format.line_spacing = Pt(14.4 if kallpa else 14.5)
         text(p, label + ": ", 11, True, True)
         text(p, data["codigo"] if key == "codigo" else f[key] or "—", 11, italic=True)
-    text(para(doc, 20, 16, keep=True), "De nuestra consideración,")
+    saludo = "De nuestra consideración;" if kallpa else "De nuestra consideración,"
+    text(para(doc, 25 if kallpa else 20, 25.4 if kallpa else 16, keep=True), saludo)
     p = para(doc, after=4, keep=True)
-    text(p, "Le hacemos llegar nuestra cotización por el servicio de ")
+    intro = "Le hacemos llegar nuestra cotización por el servicio de "
+    if kallpa:
+        intro = "Le hacemos llegar nuestra cotización " + ("por el " if f["descripcion"].upper().startswith("SERVICIO ") else "para ")
+    text(p, intro)
     text(p, f["descripcion"], italic=True)
     text(p, ", según el siguiente detalle:")
 
-    def bullets(label, value, under=False):
-        text(para(doc, 16, 7, keep=True), label, bold=True, underline=under)
+    def bullets(label, value, under=False, first=False):
+        before, after = (16, 7)
+        if kallpa:
+            if under:
+                before, after = 19.5, 17.4
+            elif first:
+                before, after = 27.3, 7
+            else:
+                before, after = 23.5, 4
+        text(para(doc, before, after, keep=True), label + (":" if kallpa else ""), bold=True, underline=under)
         for line in (s.strip() for s in (value or "—").splitlines() if s.strip()):
-            p = para(doc, after=4)
-            p.paragraph_format.left_indent = Pt(23)
-            p.paragraph_format.first_line_indent = Pt(-13)
-            text(p, "-    " + line.lstrip("•- ") if value else "—")
+            p = para(doc, after=3.5 if kallpa else 4)
+            fmt = p.paragraph_format
+            fmt.left_indent = Pt(23)
+            fmt.first_line_indent = Pt(-13)
+            if kallpa and value:
+                fmt.keep_together = True
+                p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                fmt.tab_stops.add_tab_stop(Pt(23))
+                text(p, "-", size=10).font.name = "Times New Roman"
+                text(p, "\t" + line.lstrip("•-– "))
+            else:
+                text(p, "-    " + line.lstrip("•- ") if value else "—")
 
     bullets("ALCANCE", f["alcance"] or f["descripcion"], True)
-    text(para(doc, 14, 12, keep=True), "PROPUESTA ECONÓMICA", bold=True, underline=True)
-    text(para(doc, after=13, keep=True), "El presupuesto se contempla a suma alzada, según las siguientes partidas:")
-    pricing(doc, data)
+    text(para(doc, 20 if kallpa else 14, 17 if kallpa else 12, keep=True), "PROPUESTA ECONÓMICA:" if kallpa else "PROPUESTA ECONÓMICA", bold=True, underline=True)
+    text(para(doc, after=18 if kallpa else 13, keep=True), "El presupuesto se contempla a suma alzada, según las siguientes partidas:")
+    pricing(doc, data, kallpa)
     for key, heading in (("incluye", "Arco Iris Maquiservicios EIRL proporcionará"),
                          ("aporta", "El cliente proporcionará"), ("consideraciones", "Exclusiones")):
-        bullets(heading, f[key])
-    bar = row(table(doc, [482], False, 5, 1.5), 17)[0]
-    cell(bar, "Condiciones Comerciales", LEFT, 11, True, "000000", True)
-    for n, (key, label) in enumerate((("pago", "Forma de pago"), ("validez", "Validez de la oferta"),
+        bullets(heading, f[key], first=key == "incluye")
+    bar = row(table(doc, [482], False, 4.25 if kallpa else 5, 1 if kallpa else 1.5), 16 if kallpa else 17)[0]
+    cell(bar, "Condiciones Comerciales:" if kallpa else "Condiciones Comerciales", LEFT, 11, True, "000000", True)
+    for n, (key, label) in enumerate((("pago", "Forma de Pago" if kallpa else "Forma de pago"), ("validez", "Validez de la oferta"),
                                     ("inicio", "Inicio de obra"), ("entrega", "Tiempo de ejecución")), 1):
-        p = para(doc, 4, 0, keep=True)
-        p.paragraph_format.left_indent = Pt(7)
-        text(p, f"{n}.  {label}: ", bold=True)
+        p = para(doc, (5.5 if n == 1 else 3.5) if kallpa else 4, 0, keep=True)
+        p.paragraph_format.left_indent = Pt(5 if kallpa else 7)
+        text(p, f"{n}. {label}: " if kallpa else f"{n}.  {label}: ", bold=True)
         text(p, f[key] or "—")
-    text(para(doc, before=22, keep=True), "Sin otro particular, quedamos a su disposición.")
-    text(para(doc, before=16, align=CENTER, keep=True), "Atentamente,")
-    text(para(doc, before=45, align=CENTER), "ARCO IRIS MAQUISERVICIOS E.I.R.L.", 9, True)
+    text(para(doc, before=54 if kallpa else 22, keep=True), "Sin otro particular, quedamos a su disposición.")
+    text(para(doc, before=56.9 if kallpa else 16, align=CENTER, keep=True), "Atentamente,")
+    if kallpa:
+        from gloria_format import FIRMA_SVG
+        colocar_svg(para(doc, before=3, align=CENTER), FIRMA_SVG, 165)
+    else:
+        text(para(doc, before=45, align=CENTER), "ARCO IRIS MAQUISERVICIOS E.I.R.L.", 9, True)
     doc.save(dest)

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,138)">
+    <polygon points="0,-52 46,-26 46,26 0,52 -46,26 -46,-26" fill="#15803D"/>
+    <text x="0" y="13" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="34" fill="#FFFFFF">K&amp;C</text>
+  </g>
+  <text x="192" y="232" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="700" font-size="15" letter-spacing="3.5" fill="#15803D">INDUSTRIAS</text>
+  <text x="192" y="268" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="38" fill="#1E293B">K &amp; C S.A.C.</text>
+</svg>

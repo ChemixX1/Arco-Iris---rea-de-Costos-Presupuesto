@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
+  Calculator,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -20,7 +21,7 @@ import '@fontsource/montserrat/500.css';
 import '@fontsource/montserrat/600.css';
 import '@fontsource/montserrat/700.css';
 import './sidebar.css';
-import profileIcon from '../assets/profile-eye.svg';
+import profileIcon from '../assets/profile-eye.jpeg';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { HomeFinanceDashboard } from './HomeFinanceDashboard';
@@ -47,6 +48,9 @@ interface NavModuleItem {
   label: string;
   renderIcon: (className?: string) => React.ReactNode;
 }
+
+const COSTS_AREA = 'Área de Costos Y  Presupuesto';
+const EMPTY_AREA_SLOTS = 4;
 
 const NAV_MODULES: NavModuleItem[] = [
   {
@@ -194,77 +198,83 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
         <aside className="app-no-drag home-sidebar" data-collapsed={isSidebarCollapsed}>
           <button
             type="button"
-            className="sidebar-toggle"
+            className="sidebar-edge-tab"
             onClick={() => setIsSidebarCollapsed(prev => !prev)}
             aria-controls="explora-menu"
             aria-expanded={!isSidebarCollapsed}
             aria-label={toggleLabel}
             title={toggleLabel}
           >
-            {isSidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+            {isSidebarCollapsed ? <ChevronRight size={12} strokeWidth={2.4} /> : <ChevronLeft size={12} strokeWidth={2.4} />}
           </button>
 
-          <div className="flex min-h-0 flex-1 overflow-hidden">
-            <nav className="sidebar-rail" aria-label="Accesos rápidos">
-              <div className="sidebar-curve">
-                {NAV_MODULES.map(mod => (
+          <div className="sidebar-shell">
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <nav className="sidebar-rail" aria-label="Áreas">
+                <div className="sidebar-curve">
                   <button
-                    key={mod.id}
                     type="button"
-                    onClick={() => selectSection(mod.id)}
-                    title={mod.label}
-                    aria-label={mod.label}
-                    aria-current={activeNav === mod.id ? 'page' : undefined}
+                    title={COSTS_AREA}
+                    aria-label={COSTS_AREA}
+                    aria-controls="explora-menu"
+                    aria-expanded={!isSidebarCollapsed}
+                    aria-current="true"
+                    onClick={() => {
+                      setIsSidebarCollapsed(false);
+                      selectSection('quotes');
+                    }}
                   >
-                    {activeNav === mod.id && (
-                      <svg key={selection} className="sidebar-ring" viewBox="0 0 52 52" aria-hidden="true">
-                        <defs>
-                          <linearGradient id="menu-accent" x1="0" x2="0" y1="0" y2="1">
-                            <stop stopColor="#00eeff" />
-                            <stop offset="1" stopColor="#9c00f0" />
-                          </linearGradient>
-                        </defs>
-                        <circle cx="26" cy="26" r="24" fill="none" stroke="url(#menu-accent)"
-                          strokeWidth="4" strokeLinecap="round" pathLength="100" />
-                      </svg>
-                    )}
-                    {mod.renderIcon('h-[19px] w-[20px]')}
+                    <svg key={selection} className="sidebar-ring" viewBox="0 0 52 52" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="menu-accent" x1="0" x2="0" y1="0" y2="1">
+                          <stop stopColor="#1EE0CF" />
+                          <stop offset="1" stopColor="#00B4D8" />
+                        </linearGradient>
+                      </defs>
+                      <circle cx="26" cy="26" r="24" fill="none" stroke="url(#menu-accent)"
+                        strokeWidth="3.8" strokeLinecap="round" pathLength="100" />
+                    </svg>
+                    <Calculator size={18} aria-hidden="true" />
                   </button>
-                ))}
-              </div>
-            </nav>
-
-            <div className="sidebar-options" id="explora-menu" inert={isSidebarCollapsed}>
-              <h2 className="sidebar-heading">Explorar</h2>
-              <nav className="dark-scroll sidebar-links" aria-label="Explorar">
-                {NAV_MODULES.map(mod => (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    onClick={() => selectSection(mod.id)}
-                    aria-current={activeNav === mod.id ? 'page' : undefined}
-                  >
-                    {activeNav === mod.id && (
-                      <motion.span
-                        layoutId="explora-row-highlight"
-                        className="absolute inset-0 -z-10 rounded-[4px] bg-[#878787]/44"
-                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                      />
-                    )}
-                    <span className="flex w-[25px] shrink-0 justify-center">{mod.renderIcon()}</span>
-                    {mod.label}
-                  </button>
-                ))}
+                  {Array.from({ length: EMPTY_AREA_SLOTS }, (_, index) => (
+                    <span key={index} className="sidebar-empty-area" aria-hidden="true" />
+                  ))}
+                </div>
               </nav>
-            </div>
-          </div>
 
-          <div className="sidebar-brand">
-            <ArcoIrisLogo
-              variant="onDark"
-              compact={isSidebarCollapsed}
-              className={isSidebarCollapsed ? 'w-16' : 'h-[90%] max-w-[90%]'}
-            />
+              <div className="sidebar-options" id="explora-menu" inert={isSidebarCollapsed}>
+                <h2 className="sidebar-heading" id="area-title">{COSTS_AREA}</h2>
+                <nav className="dark-scroll sidebar-links" aria-labelledby="area-title">
+                  {NAV_MODULES.map(mod => (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => selectSection(mod.id)}
+                      aria-current={activeNav === mod.id ? 'page' : undefined}
+                    >
+                      {activeNav === mod.id && (
+                        <motion.span
+                          layoutId="explora-row-highlight"
+                          className="absolute inset-0 -z-10 rounded-[6px] bg-white/[0.12] ring-1 ring-white/[0.08]"
+                          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                        />
+                      )}
+                      <span className="flex w-[22px] shrink-0 justify-center">{mod.renderIcon('h-[17px] w-[18px]')}</span>
+                      <span className="truncate">{mod.label}</span>
+                    </button>
+                  ))}
+                </nav>
+              </div>
+            </div>
+
+            <div className="sidebar-brand">
+              <ArcoIrisLogo
+                sidebarAnimated
+                variant="onDark"
+                compact={isSidebarCollapsed}
+                className={isSidebarCollapsed ? 'w-12' : 'h-[86%] max-w-[92%]'}
+              />
+            </div>
           </div>
 
         </aside>
@@ -350,9 +360,9 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                             {user.displayName}
                           </span>
                         </p>
-                        <p className="text-neutral-500">Área: Costos &amp; Presupuesto</p>
+                        <p className="text-neutral-500">{COSTS_AREA}</p>
                         <button type="button" onClick={() => selectSection('formats')}
-                          className="mt-1 w-full cursor-pointer rounded-full bg-[#211f34] py-1.5 text-[11px] font-semibold text-white">
+                          className="mt-1 w-full cursor-pointer rounded-full bg-[#17181c] py-1.5 text-[11px] font-semibold text-white hover:bg-neutral-800">
                           Ir a Formato
                         </button>
                       </div>
@@ -413,7 +423,6 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                   </div>
                 </div>
               )}
-
               {activeNav === 'orders' && (
                 <div className="flex-1 space-y-4">
                   <div className="flex items-center justify-between">

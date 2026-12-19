@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,136)">
+    <circle r="50" fill="#F0FDF4" stroke="#14532D" stroke-width="5"/>
+    <text x="0" y="15" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="40" fill="#14532D">YR</text>
+  </g>
+  <text x="192" y="240" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="34" letter-spacing="0.8" fill="#14532D">YUPANQUI</text>
+  <text x="192" y="266" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="600" font-size="12" letter-spacing="2.2" fill="#64748B">PROVEEDOR · TÉCNICO</text>
+</svg>

@@ -1,5 +1,10 @@
 export type QuoteErpMode = 'crear' | 'completar';
 
+export const excelExtensions = ['.xls', '.xlsx', '.xlsm', '.xlsb', '.xlt', '.xltx', '.xltm'];
+export function isExcel(name: string) {
+  return excelExtensions.some(ext => name.toLowerCase().endsWith(ext));
+}
+
 export interface QuoteModalOptions {
   sheet: string;
   rate: string;
@@ -12,6 +17,8 @@ export interface QuoteModalOptions {
 export interface QuoteOptions extends QuoteModalOptions {
   mode: QuoteErpMode;
   erpCode: string;
+  resolution?: QuoteResolution;
+  ruc: string;
   requester: string;
   paymentCondition: string;
   overheadPct: string;
@@ -19,16 +26,81 @@ export interface QuoteOptions extends QuoteModalOptions {
 }
 
 export interface QuoteReport {
-  id: string;
-  name: string;
-  date: number;
-  code?: string;
-  items?: string;
-  total?: string;
+  clientKey: string | null;
+  code: string;
+  date: string;
+  client: string;
+  subject: string;
+  state: string;
+  // Solo en el Inicio: leídos de la ficha del ERP. Importe en soles sin IGV.
+  amount?: number | null;
+  amountPending?: boolean;
+  currency?: 'PEN' | 'USD' | null;
+  area?: string | null;
+  requester?: string | null;
+  payment?: string | null;
 }
 
+export type Rates = 'erp' | 'file';
+export interface RequiredQuoteOptions {
+  needsRate: boolean;
+  services: string[];
+  sheets?: string[];
+  areas?: string[];
+}
+export type LineChoice = 'keep' | 'replace' | 'append';
+export interface QuoteResolution {
+  key: string;
+  choices: LineChoice[];
+}
+export interface QuoteLine {
+  descripcion: string;
+  agrupador: string;
+  um: string;
+  precio: string;
+  cantidad: string;
+  codigo: string;
+}
+export interface QuoteReview {
+  key: string;
+  code: string;
+  client: string;
+  matched: number;
+  newCount: number;
+  extraCount: number;
+  conflicts: {
+    sourceIndex: number;
+    targetIndex: number;
+    item: string;
+    source: QuoteLine;
+    target: QuoteLine;
+  }[];
+}
+export type QuotePreparation = QuotePreview | { required: RequiredQuoteOptions } | { review: QuoteReview };
+
+export interface QuotePreview {
+  code: string;
+  client: string;
+  subject: string;
+  count: number;
+  previous: number; // Partidas conservadas sin cambios.
+  updated: number;
+  kept: number;
+  conversionRate?: string | null;
+  erpTotal: string;
+  fileTotal: string;
+  erpRates: number[];
+  fileRates: number[];
+  token: string;
+}
+export interface QuoteReceipt {
+  code: string;
+  count: number;
+  total: string;
+  verified: boolean;
+}
 export interface QuotesAPI {
-  process: (file: File, options: QuoteOptions, onReading: () => void) => Promise<void>;
-  history: () => Promise<QuoteReport[]>;
-  open: (reportId?: string) => Promise<void>;
+  prepare: (file: File, options: QuoteOptions) => Promise<QuotePreparation>;
+  send: (token: string, rates: Rates) => Promise<QuoteReceipt>;
+  history: (scope?: 'recent' | 'dashboard') => Promise<QuoteReport[]>;
 }

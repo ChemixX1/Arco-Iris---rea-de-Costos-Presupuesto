@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,142)">
+    <polygon points="0,-54 48,-27 48,27 0,54 -48,27 -48,-27" fill="#003B71"/>
+    <path d="M-32,-10 L0,-28 L32,-10 M-32,8 L0,-10 L32,8 M-32,26 L0,8 L32,26" fill="none" stroke="#00A3E0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="192" y="246" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="44" letter-spacing="0.5" fill="#003B71">PRODAC</text>
+  <text x="192" y="272" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="700" font-size="13.5" letter-spacing="3" fill="#00A3E0">SOLUCIONES EN ACERO</text>
+</svg>

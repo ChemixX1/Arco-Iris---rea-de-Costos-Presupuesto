@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,136)">
+    <path d="M-24,12 C-24,-10 0,-42 0,-42 C0,-42 24,-10 24,12 A24,24 0 1,1 -24,12 Z" fill="#EC4899" transform="translate(-26,6) scale(0.88)"/>
+    <path d="M-24,12 C-24,-10 0,-42 0,-42 C0,-42 24,-10 24,12 A24,24 0 1,1 -24,12 Z" fill="#06B6D4" transform="translate(26,6) scale(0.88)"/>
+    <path d="M-26,12 C-26,-12 0,-46 0,-46 C0,-46 26,-12 26,12 A26,26 0 1,1 -26,12 Z" fill="#7C3AED"/>
+  </g>
+  <text x="192" y="236" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="40" letter-spacing="0.5" fill="#1E1B4B">LINALTA</text>
+  <text x="192" y="265" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="4.5" fill="#EC4899">COLOR&apos;S</text>
+</svg>

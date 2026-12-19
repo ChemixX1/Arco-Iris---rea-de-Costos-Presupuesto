@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+  <rect width="384" height="384" fill="#FFFFFF"/>
+  <g transform="translate(192,140)">
+    <rect x="-46" y="-46" width="92" height="92" rx="20" fill="#B91C1C"/>
+    <path d="M18,-20 A26,26 0 1,0 18,20" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="8" cy="0" r="7" fill="#FBBF24"/>
+  </g>
+  <text x="192" y="244" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="800" font-size="38" letter-spacing="0.5" fill="#1E293B">CERRIGAN</text>
+  <text x="192" y="270" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="600" font-size="13" letter-spacing="2.8" fill="#B91C1C">SUMINISTROS S.R.L.</text>
+</svg>
