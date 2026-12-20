@@ -6,7 +6,6 @@ import { demoReports } from '../data/demoReports';
 import { getCompanyLogo } from './formats/companyLogos';
 import { parseReports, periods, summarize, type Bucket, type Client, type Period, type Report } from './homeMetrics';
 import '@fontsource/anta/400.css';
-import '@fontsource/russo-one/latin-400.css';
 import './homeDashboard.css';
 import { buildPortfolio, CompanyPortfolio } from './CompanyPortfolio';
 
@@ -367,36 +366,9 @@ function Details({ detail, rows, close }: { detail: Detail; rows: Report[]; clos
   );
 }
 
-function localGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 5 || hour >= 18) return 'Buenas noches';
-  return hour < 12 ? 'Buenos días' : 'Buenas tardes';
-}
-
-function Greeting({ firstName }: { firstName: string }) {
-  const [greeting, setGreeting] = useState(localGreeting);
-  useEffect(() => {
-    let timer: number;
-    const refresh = () => {
-      window.clearTimeout(timer);
-      setGreeting(localGreeting());
-      const nextHour = new Date();
-      nextHour.setMinutes(60, 0, 0);
-      timer = window.setTimeout(refresh, nextHour.getTime() - Date.now());
-    };
-    refresh();
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', refresh);
-    };
-  }, []);
-  return <h1>¡{greeting}, {firstName}!</h1>;
-}
-
 export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
   const [demo, setDemo] = useState(true);
-  return <Dashboard firstName={firstName} key={String(demo)} demo={demo} switchSource={() => setDemo(value => !value)} />;
+  return <Dashboard key={String(demo)} firstName={firstName} demo={demo} switchSource={() => setDemo(value => !value)} />;
 }
 
 function Dashboard({ firstName, demo, switchSource }: { firstName: string; demo: boolean; switchSource: () => void }) {
@@ -422,7 +394,9 @@ function Dashboard({ firstName, demo, switchSource }: { firstName: string; demo:
     <section className="hm" aria-label="Inicio" aria-busy={busy}>
       <div className="hm-row hm-top">
         <div>
-          <Greeting firstName={firstName} />
+          <h1>
+            Bienvenido de Nuevo{firstName && `, ${firstName === 'Jose' ? 'José' : firstName}`}!
+          </h1>
           {!demo && (
             <p className="hm-sync" role="status" data-error={!!error} data-busy={busy}
               title={error ? 'Sin conexión al ERP' : time ? 'Actualizado a las ' + time : 'Consultando el ERP'}>

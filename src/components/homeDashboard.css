@@ -36,26 +36,19 @@ main[data-section="dashboard"] {
   align-items: center;
 }
 .hm-row { justify-content: space-between; gap: 12px; }
-.hm-top { padding: 0 2px 2px; }
+.hm-top { flex-wrap: wrap; padding: 0 0 2px; }
 .hm-top h1 {
   color: #000;
-  font: 400 clamp(20px, 2.4cqw, 32px)/.9 'Russo One', sans-serif;
-  transform: skewX(-11deg) scaleX(1.13);
-  transform-origin: left center;
-  text-shadow:
-    0 0 4px #fff,
-    0 0 12px #ffffffbf,
-    0 0 25px #e6e6e673,
-    0 0 8px #77777799,
-    0 0 18px #90909080;
-  letter-spacing: -.025em;
+  font: 600 clamp(22px, 2.3cqw, 30px)/1.25 'Montserrat', sans-serif;
+  overflow-wrap: anywhere;
 }
+[data-theme="dark"] .hm-top h1 { color: #fff; }
 .hm-sync { gap: 7px; color: #43597a; margin-top: 5px; font-size: 13px; }
 .hm-sync > i { width: 7px; height: 7px; background: #149966; box-shadow: 0 0 0 3px #d3f0e5; border-radius: 50%; }
 .hm-sync[data-busy=true] > i { background: var(--blue); box-shadow: 0 0 0 3px #deebff; }
 .hm-sync[data-error=true] > i { background: #da7a26; box-shadow: 0 0 0 3px #fce5cc; }
 .hm-sync span { margin-left: 3px; padding-left: 10px; border-left: 1px solid #c6d0de; color: var(--muted); }
-.hm-actions { gap: 10px; }
+.hm-actions { flex-wrap: wrap; gap: 10px; }
 .hm-select, .hm-refresh { height: 40px; font-size: 14px; font-weight: 500; gap: 9px; border-radius: 11px; }
 .hm-select { position: relative; color: #fff; background: #000; }
 .hm-period svg { position: absolute; left: 13px; pointer-events: none; }

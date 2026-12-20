@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity, ArrowRight, Check, CircleAlert, CloudUpload, Files,
+  ArrowRight, ArrowUp, Check, CircleAlert, CloudUpload,
   LoaderCircle, Plus, RotateCw, X,
 } from 'lucide-react';
 import '@fontsource/anta/400.css';
+import '@fontsource/montserrat/600.css';
+import { QuoteFilePreview } from './QuoteFilePreview';
 import { QuoteReviewDialog } from './QuoteReviewDialog';
 import { QuoteSend } from './QuoteSend';
 import type { QuoteErpMode, QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
@@ -13,6 +15,8 @@ import { FileArt } from './FileArt';
 import { QuoteHistory } from './QuoteHistory';
 import { defaults, QuoteSettings } from './QuoteSettings';
 import excelIcon from '../../assets/excel.svg';
+import uploadIcon from '../../assets/quote-upload.svg';
+import '../../assets/fonts/google-sans/google-sans.css';
 import './quotes.css';
 
 interface Attempt {
@@ -53,25 +57,36 @@ function FilePicker({ pdf, disabled, onSelect }: {
     if (!disabled) onSelect(Array.from(event.dataTransfer.files), pdf);
   }
   return (
-    <label className={`qt-picker ${pdf ? 'qt-pdf' : 'qt-excel'}${drag ? ' is-dragging' : ''}`}
+    <div className={`qt-picker ${pdf ? 'qt-pdf' : 'qt-excel'}${drag ? ' is-dragging' : ''}`}
       onDragOver={event => {
         event.preventDefault();
         event.dataTransfer.dropEffect = disabled ? 'none' : 'copy';
         setDrag(!disabled);
       }}
       onDragLeave={() => setDrag(false)} onDrop={drop}>
-      <input type="file" aria-label={label} multiple accept={pdf ? '.pdf' : excelExtensions.join(',')} disabled={disabled}
+      <input type="file" aria-label={label} title={label} multiple accept={pdf ? '.pdf' : excelExtensions.join(',')} disabled={disabled}
         onChange={event => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = '';
           if (files.length) onSelect(files, pdf);
         }} />
-      <svg className="qt-picker-border" aria-hidden="true">
-        <rect x="0.85" y="0.85" rx="14.15" ry="14.15" />
-      </svg>
       <FileArt pdf={pdf} />
       <span className="qt-select"><Plus size={17} /> {label}</span>
-    </label>
+    </div>
+  );
+}
+
+function AssistantPreview({ working }: { working: boolean }) {
+  return (
+    <aside className="qt-assistant" aria-labelledby="qt-assistant-title">
+      <h2 id="qt-assistant-title">Asistente IA</h2>
+      <span className="qt-mascot" data-working={working} role="img"
+        aria-label={working ? 'Mascota de Codex trabajando' : 'Mascota de Codex'} />
+      <div className="qt-prompt">
+        <input disabled placeholder="Pregunta sobre tu cotización…" aria-label="Pregunta al asistente" />
+        <button type="button" disabled aria-label="Enviar pregunta"><ArrowUp size={18} /></button>
+      </div>
+    </aside>
   );
 }
 
@@ -79,12 +94,7 @@ function ProgressRing({ value, running }: { value: number; running: boolean }) {
   return (
     <div className={`qt-ring${running ? ' is-running' : ''}`} role="progressbar"
       aria-label="Avance de la revisión" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
-      <svg viewBox="0 0 160 160" aria-hidden="true">
-        <circle cx="80" cy="80" r="77" strokeWidth="4" strokeDasharray="1 7.0634" opacity=".21" />
-        <circle cx="80" cy="80" r="65" strokeWidth="10" opacity={value || running ? '.08' : '1'} />
-        <circle cx="80" cy="80" r="65" strokeWidth="10" strokeLinecap="round" className="qt-progress"
-          pathLength="100" strokeDasharray="100" strokeDashoffset={100 - (value || (running ? 18 : 0))} transform="rotate(-90 80 80)" />
-      </svg>
+      <div className="qt-orbit" aria-hidden="true" />
       <span>{value}<span>%</span></span>
     </div>
   );
@@ -105,7 +115,7 @@ export function QuotesView({ active }: { active: boolean }) {
   const [profitPct, setProfitPct] = useState('');
 
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [modalOptions, setModalOptions] = useState(defaults);
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [pendingOptions, setPendingOptions] = useState<(Attempt & {required: RequiredQuoteOptions}) | null>(null);
   const [review, setReview] = useState<(Attempt & {data: QuoteReview}) | null>(null);
   const [running, setRunning] = useState(false);
@@ -118,7 +128,7 @@ export function QuotesView({ active }: { active: boolean }) {
   const kept = entries.filter(item => item.state === 'kept').length;
   const completed = kept + entries.filter(item => item.state === 'done').length;
   const failures = entries.filter(item => item.state === 'error').length;
-  const reading = entries.some(item => item.state === 'reading');
+  const reading = entries.find(item => item.state === 'reading');
   const success = !!count && completed === count && !running;
   const progress = count ? Math.floor((completed + failures + (reading ? 0.5 : 0)) * 100 / count) : 0;
   const status = running ? `${reading ? 'Leyendo' : 'Preparando'} ${Math.min(count, completed + failures + 1)}/${count}`
@@ -133,6 +143,12 @@ export function QuotesView({ active }: { active: boolean }) {
     const scrollOptions = { block: 'nearest', container: 'nearest' } as const;
     current?.scrollIntoView(scrollOptions);
   }, [entries, running]);
+
+  function removeFile(file: File) {
+    setEntries(items => items.filter(item => item.file !== file));
+    setErpCode('');
+    setMessage('');
+  }
 
   function selectFiles(files: File[], pdf: boolean) {
     if (running) return;
@@ -170,7 +186,7 @@ export function QuotesView({ active }: { active: boolean }) {
     return err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'No se pudo consultar el ERP.';
   }
 
-  async function prepare(file:File, settings = modalOptions, resolution?: QuoteResolution) {
+  async function prepare(file:File, settings = defaults, resolution?: QuoteResolution) {
     const api=window.electronAPI?.quotes;
     if (!api) return setMessage(desktopMessage);
     if (running || plan) return;
@@ -238,6 +254,7 @@ export function QuotesView({ active }: { active: boolean }) {
   const next=entries.find(entry=>entry.state==='pending') ?? entries.find(entry=>entry.state==='error');
   const retrying = next?.state === 'error';
   useEffect(()=>{
+    if (!active) setPreviewFile(null);
     if(!active && !running) {
       setPlan(null);
       setReview(null);
@@ -249,7 +266,7 @@ export function QuotesView({ active }: { active: boolean }) {
   return (
     <div ref={panel} className="qt" onDragOver={e => e.preventDefault()} onDrop={e => e.preventDefault()}>
       <div className="qt-header">
-        <h1>Cotizaciones</h1>
+        <h1><img src={uploadIcon} alt="" draggable={false} />Subir Cotización</h1>
         <div className="qt-mode-switch" role="group" aria-label="Modo de carga ERP">
           {([
             { id: 'crear', label: 'Crear' },
@@ -401,78 +418,77 @@ export function QuotesView({ active }: { active: boolean }) {
         </div>
       </motion.section>
 
-      <div className="qt-grid">
-        <section className={`qt-panel qt-files${count ? ' has-files' : ''}`} aria-labelledby="qt-files-title">
-          <div className="qt-row">
-            <h2 id="qt-files-title"><Files />Archivos {count > 0 && <span className="qt-count">{count}</span>}</h2>
-            <QuoteSettings options={pendingOptions?.settings ?? modalOptions} disabled={running} required={pendingOptions?.required}
-              onClose={() => setPendingOptions(null)}
-              onSave={nextOptions => {
-                if (pendingOptions) {
-                  // El tipo de cambio y el servicio solicitados son solo para este envío.
-                  setPendingOptions(null);
-                  void prepare(pendingOptions.file, nextOptions, pendingOptions.resolution);
-                } else {
-                  setModalOptions(nextOptions);
-                }
-              }} />
-          </div>
-          <div className="qt-pickers">
-            <FilePicker pdf disabled={running} onSelect={selectFiles} />
-            <FilePicker pdf={false} disabled={running} onSelect={selectFiles} />
-          </div>
-          {count > 0 && (
-            <>
-              <ul className="qt-queue light-scroll" ref={queueRef}>
-                {entries.map(({ file, state, error, receipt }) => (
-                  <li key={file.name} data-state={state}>
-                    <FileArt small pdf={/\.pdf$/i.test(file.name)} />
-                    <div className="qt-file-info">
-                      <span title={file.name}>{file.name}</span>
-                      {error && <p role="alert">{error}</p>}
-                    </div>
-                    <span className="qt-size">{fileSize(file.size)}</span>
-                    {state === 'reading' && <LoaderCircle className="qt-spin" size={17} aria-label="Leyendo" />}
-                    {receipt && <b className="qt-erp-code">{receipt}</b>}
-                    {state === 'done' && <Check size={18} color="#138457" aria-label="Registrada en el ERP" />}
-                    {state === 'kept' && <span className="qt-size">Sin cambios</span>}
-                    {(state === 'pending' || state === 'error') && count > 1 && <button className="qt-icon" disabled={running}
-                      aria-label="Preparar envío" onClick={()=>prepare(file)}><CloudUpload size={18}/></button>}
-                    {!running && <button className="qt-icon" aria-label={`Quitar ${file.name}`}
-                      onClick={() => { setEntries(entries.filter(item => item.file !== file)); setErpCode(''); setMessage(''); }}>
-                      <X size={16} />
-                    </button>}
-                  </li>
-                ))}
-              </ul>
-              <button className="qt-clear" disabled={running} onClick={() => { setEntries([]); setErpCode(''); setMessage(''); }}>
-                {success ? 'Nueva carga' : 'Limpiar selección'}
-              </button>
-            </>
-          )}
-        </section>
+      <section className="qt-panel qt-files" aria-labelledby="qt-files-title">
+        <h2 id="qt-files-title">
+          Selecciona tu archivo
+          {count > 1 && <span className="qt-count">{count}</span>}
+        </h2>
+        <div className="qt-pickers">
+          <FilePicker pdf disabled={running} onSelect={selectFiles} />
+          <FilePicker pdf={false} disabled={running} onSelect={selectFiles} />
+          <AssistantPreview working={running} />
+        </div>
+        {count > 0 && (
+          <ul className="qt-queue light-scroll" ref={queueRef}>
+            {entries.map(({ file, state, error, receipt }) => (
+              <li key={file.name} data-state={state}>
+                <button type="button" className="qt-preview-trigger" disabled={running}
+                  aria-label={`Previsualizar ${file.name}`} onClick={() => setPreviewFile(file)}>
+                  <FileArt small pdf={/\.pdf$/i.test(file.name)} />
+                  <span className="qt-file-info">
+                    <span title={file.name}>{file.name}</span>
+                    {error && <span role="alert">{error}</span>}
+                  </span>
+                  <span className="qt-size">{fileSize(file.size)}</span>
+                </button>
+                {state === 'reading' && <LoaderCircle className="qt-spin" size={17} aria-label="Leyendo" />}
+                {receipt && <b className="qt-erp-code">{receipt}</b>}
+                {state === 'done' && <Check size={18} color="#138457" aria-label="Registrada en el ERP" />}
+                {state === 'kept' && <span className="qt-size">Sin cambios</span>}
+                {(state === 'pending' || state === 'error') && count > 1 && <button className="qt-icon" disabled={running}
+                  aria-label="Preparar envío" onClick={()=>prepare(file)}><CloudUpload size={18}/></button>}
+                {!running && <button className="qt-icon qt-remove" aria-label={`Quitar ${file.name}`}
+                  onClick={() => removeFile(file)}>
+                  <X size={18} strokeWidth={3} />
+                </button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-        <section className="qt-panel qt-state" aria-labelledby="qt-state-title">
+      <section className="qt-state" aria-labelledby="qt-state-title">
+        <ProgressRing value={progress} running={running} />
+        <div className="qt-state-info">
           <div className="qt-row">
-            <h2 id="qt-state-title"><Activity />Estado</h2>
+            <h2 id="qt-state-title">Estado de carga</h2>
             <span role="status" className="qt-badge" data-state={running ? 'busy' : failures ? 'error' : count ? 'ready' : 'idle'}>
               {status}
             </span>
           </div>
-          <ProgressRing value={progress} running={running} />
-          {success ? <button className="qt-primary" onClick={()=>{setEntries([]);setErpCode('');setMessage('');}}>
-            Nueva carga <Plus size={17}/></button> :
-            <button className="qt-primary" disabled={!next || running} onClick={()=>next && prepare(next.file)}>
-              {running ? (plan?'Enviando…':'Preparando…') : retrying ? 'Reintentar' : 'Preparar envío'}
-              {!running && (retrying ? <RotateCw size={17}/> : <ArrowRight size={18}/>)}
-            </button>}
-        </section>
-      </div>
+          <p>{!count ? 'Selecciona un PDF o Excel para empezar.'
+            : reading ? reading.file.name
+            : `Archivos revisados · ${completed + failures} de ${count}${failures ? ` · ${failures} con error` : ''}`}</p>
+        </div>
+        {success ? <button className="qt-primary" onClick={()=>{setEntries([]);setErpCode('');setMessage('');}}>
+          Nueva carga <Plus size={17}/></button> :
+          <button className="qt-primary" disabled={!next || running} onClick={()=>next && prepare(next.file)}>
+            {running ? (plan?'Enviando…':'Preparando…') : retrying ? 'Reintentar' : 'Preparar envío'}
+            {!running && (retrying ? <RotateCw size={17}/> : <ArrowRight size={18}/>)}
+          </button>}
+      </section>
       <QuoteHistory revision={revision} disabled={running} select={code=>{
         setMode('completar'); setErpCode(code.replace(/^CS-001-/,''));
         setMessage(''); codeInputRef.current?.focus();
         panel.current?.parentElement?.scrollTo(0,0);
       }}/>
+      {previewFile && <QuoteFilePreview file={previewFile} close={() => setPreviewFile(null)} />}
+      {pendingOptions && <QuoteSettings options={pendingOptions.settings} required={pendingOptions.required}
+        onClose={() => setPendingOptions(null)}
+        onSave={nextOptions => {
+          setPendingOptions(null);
+          void prepare(pendingOptions.file, nextOptions, pendingOptions.resolution);
+        }} />}
       {review && <QuoteReviewDialog review={review.data} fileName={review.file.name}
         close={() => setReview(null)}
         confirm={resolution => {

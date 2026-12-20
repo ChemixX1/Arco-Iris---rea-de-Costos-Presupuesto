@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { memo, useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, Eye, EyeOff } from 'lucide-react';
 import { Icon } from '@iconify/react';
@@ -15,7 +15,6 @@ import '@fontsource/montserrat/700-italic.css';
 import '../assets/fonts/dela-gothic-one/dela-gothic-one.css';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
-import { RIGHT_ORGANIC_PANEL_PATH } from '../assets/jaggedPanelPath';
 import { playIntroSound } from '../utils/introAudio';
 import loginBg from '../assets/login-costa-bg.webp';
 
@@ -59,6 +58,9 @@ function RememberConfetti() {
 }
 
 const STORAGE_KEY = 'arco_iris_remembered_credentials_v1';
+const LoginLogo = memo(ArcoIrisLogo);
+const NAME_TRANSITION = { duration: 0.26, ease: 'easeOut' } as const;
+
 const VALID_USER = '77101000';
 const VALID_PASS = 'Djose.2021!!';
 
@@ -90,6 +92,9 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
 
   const isLogin = stage === 'login';
   const recognizedName = USER_DISPLAY_NAMES[email.trim()]?.split(' ').slice(0, 3).join(' ') ?? null;
+
+  const nameOffset = recognizedName ? 18 : 0;
+  const nameTransition = reduceMotion ? { duration: 0 } : NAME_TRANSITION;
 
   useEffect(() => {
     try {
@@ -212,17 +217,16 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
         {/* Capa de negro puro al 5% sobre la fotografía */}
         <div className="pointer-events-none absolute inset-0 bg-black/5" />
 
-        {/* PANEL BLANCO ORGÁNICO CONTINUO: durante la intro cubre el 100% en blanco puro (x: -70%) y al pasar al Login se repliega con su propio borde orgánico hacia la derecha (x: 0%) */}
-        <motion.svg
-          viewBox="0 0 1000 1000"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
+        {/* El panel blanco se repliega hasta el ancho del formulario. */}
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 bg-white"
           initial={{
-            x: '-70%',
+            x: '0%',
             filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
           }}
           animate={{
-            x: isLogin ? '0%' : '-70%',
+            x: isLogin ? '65.5%' : '0%',
             filter: isLogin
               ? 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.48))'
               : 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
@@ -231,9 +235,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             x: { duration: 1.25, ease: EASE_SILK },
             filter: { duration: 0.9, delay: isLogin ? 0.12 : 0, ease: EASE_SILK },
           }}
-        >
-          <path d={RIGHT_ORGANIC_PANEL_PATH} fill="#FFFFFF" />
-        </motion.svg>
+        />
 
         <AnimatePresence>
           {!isLogin && (
@@ -249,10 +251,10 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
         </AnimatePresence>
         {isLogin && (
           <div
-            className="absolute bottom-[3.5%] left-[12.5%] z-30 w-[min(31.5vw,470px)]"
+            className="absolute bottom-[3.5%] left-[12.5%] translate-x-[6px] z-30 w-[min(31.5vw,470px)]"
             style={{ filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))' }}
           >
-            <ArcoIrisLogo sidebarAnimated={!reduceMotion} variant="onDark" className="block h-auto w-full" />
+            <LoginLogo sidebarAnimated={!reduceMotion} variant="onDark" className="block h-auto w-full" />
           </div>
         )}
 
@@ -271,37 +273,47 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
             transition={{ duration: 0.65, delay: 0.42, ease: EASE_SILK }}
           >
-            <h1
-              className="text-center text-[27px] uppercase leading-tight tracking-[0.06em] text-[#000000]"
-              style={{
-                fontFamily: "'Dela Gothic One', 'Montserrat', system-ui, sans-serif",
-                fontWeight: 400,
-              }}
+            <motion.div
+              className="relative flex flex-col items-center"
+              initial={false}
+              animate={{ y: -nameOffset }}
+              transition={nameTransition}
             >
-              Bienvenido
-            </h1>
+              <h1
+                className="text-center text-[27px] uppercase leading-tight tracking-[0.06em] text-[#000000]"
+                style={{
+                  fontFamily: "'Dela Gothic One', 'Montserrat', system-ui, sans-serif",
+                  fontWeight: 400,
+                }}
+              >
+                Bienvenido
+              </h1>
 
-            <AnimatePresence initial={false}>
-              {recognizedName && (
-                <motion.p
-                  key={recognizedName}
-                  initial={{ opacity: 0, y: -4, height: 0, marginTop: 0 }}
-                  animate={{ opacity: 1, y: 0, height: 'auto', marginTop: 2 }}
-                  exit={{ opacity: 0, y: -4, height: 0, marginTop: 0 }}
-                  transition={{ duration: 0.35, ease: EASE_SILK }}
-                  className="overflow-hidden whitespace-nowrap py-0.5 text-center text-[clamp(21px,1.9vw,26px)] uppercase leading-tight text-[#000000]"
-                  style={{
-                    fontFamily: "'Montserrat', system-ui, sans-serif",
-                    fontWeight: 700,
-                  }}
-                >
-                  {recognizedName.toLocaleUpperCase('es-PE')}
-                </motion.p>
-              )}
-            </AnimatePresence>
+              <AnimatePresence initial={false}>
+                {recognizedName && (
+                  <motion.p
+                    key={recognizedName}
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={nameTransition}
+                    className="absolute top-full mt-0.5 whitespace-nowrap py-0.5 text-center text-[clamp(21px,1.9vw,26px)] uppercase leading-tight text-[#000000]"
+                    style={{
+                      fontFamily: "'Montserrat', system-ui, sans-serif",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {recognizedName.toLocaleUpperCase('es-PE')}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </motion.div>
           </motion.div>
 
-          <form
+          <motion.form
+            initial={false}
+            animate={{ y: nameOffset }}
+            transition={nameTransition}
             onSubmit={handleSubmit}
             className="flex w-full max-w-[325px] flex-col items-center space-y-5"
           >
@@ -432,7 +444,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
                 {errorMessage}
               </motion.p>
             )}
-          </form>
+          </motion.form>
         </motion.div>
       </motion.div>
     </div>

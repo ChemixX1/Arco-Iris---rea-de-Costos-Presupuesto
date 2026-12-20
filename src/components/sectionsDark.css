@@ -37,9 +37,9 @@
     & input::placeholder { color: #a3a3a3; }
 
     /* Cotizaciones */
-    & :is(.qt-explore, .qt-erp-code, .qt-ring), & .qt input, & .qt-figures b,
+    & :is(.qt-explore, .qt-erp-code), & .qt input, & .qt-figures b,
     & .qt-review-totals b, & .qt-mode-btn:hover:not(.is-selected):not(:disabled) { color: var(--ink); }
-    & :is(.qt-icon, .qt-folder, .qt-secondary, .qt-clear, .qt-open):enabled:hover {
+    & :is(.qt-icon, .qt-folder, .qt-secondary, .qt-open):enabled:hover {
       background: var(--hover);
       color: var(--ink);
     }
@@ -50,32 +50,19 @@
     & .qt-subbox-stroke rect { stroke: var(--accent); }
     & .qt-mode-btn:not(.is-selected), & .qt-subbox-title, & .qt-pct-wrap span, & .qt-summary p,
     & .qt-figures div, & .qt-rates :is(legend, small) { color: var(--muted); }
-    & :is(.qt-req-tag, .qt-count, .qt-badge) {
+    & :is(.qt-req-tag, .qt-count) {
       background: var(--app-border);
       border-color: transparent;
       color: #ededed;
     }
-    & .qt-badge[data-state="ready"], & .fm-saved button { background: #123d36; color: var(--success); }
-    & .qt-badge[data-state="error"], & .qt-warning, & .qt-subbox:has(input[aria-invalid="true"]) {
+    & .fm-saved button { background: #123d36; color: var(--success); }
+    & .qt-warning, & .qt-subbox:has(input[aria-invalid="true"]) {
       background: #48232b;
       color: var(--danger);
     }
     & .qt-subbox:has(input[aria-invalid="true"]) { border-color: var(--danger); }
-    & .qt-file-info p { color: var(--danger); }
-    & .qt-pdf {
-      --wash: linear-gradient(155deg, #33252f, #452733);
-      --line: #f37b7b;
-      --btn-ink: #ffafae;
-      --hint-ink: #f3c4c7;
-    }
-    & .qt-excel {
-      --wash: linear-gradient(155deg, #172e31, #153b34);
-      --line: #44c990;
-      --btn-ink: var(--success);
-      --hint-ink: #aae5cd;
-    }
-    & .qt-select { background: var(--app-surface); border-color: #ffffff20; }
-    & .qt-ring svg { stroke: var(--accent); }
+    & .qt-file-info [role="alert"] { color: var(--danger); }
+    & .qt-prompt input::placeholder { color: #535f7c; }
     & .qt-history tbody tr + tr, & .qt-rates label { border-color: var(--edge); }
     & .qt-history tbody tr:hover { background: var(--hover); }
     & .qt-live .qt-open:enabled:hover, & .qt-version + .qt-version h3 { color: var(--accent); }
@@ -104,24 +91,5 @@
     & .fm-canvas { background: var(--app-bg); }
     & .fm-paper { color-scheme: light; }
     & .fm-saved { color: var(--success); }
-
-    /* Órdenes y proyectos */
-    &:is([data-section="orders"], [data-section="projects"]) {
-      & .border { background-color: var(--app-raised); border-color: var(--app-border); }
-      & .border:has(input:focus) { border-color: var(--app-accent); }
-      & .divide-y > div { border-color: var(--app-border); }
-      & .divide-y > div:hover { background: var(--hover); }
-      & :is(h2, h3, strong, input, .text-neutral-900, .font-semibold) { color: var(--app-text); }
-      & :is(.text-neutral-500, .text-neutral-600) { color: var(--app-muted); }
-      & [aria-label="Buscar"] { background: var(--action); }
-      & [aria-label="Buscar"]:hover { background: #004ad9; }
-      & .order-home { background: #bd3828; }
-      & .order-home:hover { background: #a62d21; }
-      & button[data-status="Completed"] { background: #116a44; }
-      & button[data-status="Pending"] { background: #885009; }
-      & .bg-neutral-100 { background: var(--app-border); }
-      & .project-status { color: var(--success); }
-      & .project-code, & .project-progress { color: var(--danger); }
-    }
   }
 }

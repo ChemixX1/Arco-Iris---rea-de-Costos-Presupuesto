@@ -55,8 +55,8 @@
   border-radius: 11px;
 }
 .profile-role {
-  background: #ffdf24;
-  color: #372200;
+  background: #24e33c;
+  color: #fff;
   font-weight: 600;
   margin-bottom: 8px;
 }
@@ -81,7 +81,7 @@
 }
 .profile-theme[aria-checked=true] .profile-switch { background: #176bff; }
 .profile-theme[aria-checked=true] .profile-switch::after { transform: translateX(16px); }
-.profile-logout { color: #fff; background: #ec1028; margin-top: 5px; }
+.profile-logout { color: #fff; background: #ee0000; margin-top: 5px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .profile-logout { transition: transform .24s cubic-bezier(.22,.75,.28,1); }
   .profile-logout:hover { transform: scale(1.018); }

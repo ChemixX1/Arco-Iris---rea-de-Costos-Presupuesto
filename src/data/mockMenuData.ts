@@ -20,18 +20,6 @@ export interface FeaturedCostItem {
   icon: IllustrationKey;
 }
 
-export interface OrderReportRow {
-  id: string;
-  customer: string;
-  avatarBg: string;
-  avatarAccent: string;
-  initials: string;
-  orderNumber: string;
-  address: string;
-  amount: number;
-  status: 'Completed' | 'Pending';
-}
-
 export interface SummaryCartItem {
   id: string;
   itemId: string;
@@ -115,53 +103,6 @@ export const MOCK_FEATURED_ITEMS: FeaturedCostItem[] = [
   },
 ];
 
-export const INITIAL_ORDER_REPORTS: OrderReportRow[] = [
-  {
-    id: 'rep-1',
-    customer: 'Carlos Mendoza',
-    avatarBg: '#FACC15',
-    avatarAccent: '#1F2937',
-    initials: 'CM',
-    orderNumber: '01845723200573',
-    address: 'Planta Norte · Frente 04',
-    amount: 120.45,
-    status: 'Completed',
-  },
-  {
-    id: 'rep-2',
-    customer: 'Pedro Paredes',
-    avatarBg: '#38BDF8',
-    avatarAccent: '#0F172A',
-    initials: 'PP',
-    orderNumber: '01976854823047',
-    address: 'Tramo Vial Sur · KM 18',
-    amount: 140.45,
-    status: 'Pending',
-  },
-  {
-    id: 'rep-3',
-    customer: 'Lucía Fernández',
-    avatarBg: '#FB7185',
-    avatarAccent: '#1E1B4B',
-    initials: 'LF',
-    orderNumber: '01994012008412',
-    address: 'Sede Central · Almacén',
-    amount: 310.0,
-    status: 'Completed',
-  },
-  {
-    id: 'rep-4',
-    customer: 'Marco Quispe',
-    avatarBg: '#34D399',
-    avatarAccent: '#064E3B',
-    initials: 'MQ',
-    orderNumber: '01889340112290',
-    address: 'Cantera San Martín',
-    amount: 215.8,
-    status: 'Pending',
-  },
-];
-
 export const INITIAL_SUMMARY_CART: SummaryCartItem[] = [
   {
     id: 'cart-1',
@@ -180,39 +121,6 @@ export const INITIAL_SUMMARY_CART: SummaryCartItem[] = [
     unitPrice: 32.5,
     quantity: 2,
     icon: 'machinery',
-  },
-];
-
-export const FICTITIOUS_PROJECTS = [
-  {
-    id: 'proj-1',
-    code: 'PRY-2026-014',
-    name: 'Movimiento de Tierras · Tramo Vial Norte',
-    location: 'Av. Industrial 1478, Sede Operaciones',
-    budget: 245800,
-    executed: 178400,
-    manager: 'Ing. Carlos Mendoza',
-    status: 'En Ejecución',
-  },
-  {
-    id: 'proj-2',
-    code: 'PRY-2026-019',
-    name: 'Plataforma Logística & Patio de Maquinaria',
-    location: 'Carretera Panamericana KM 24.5',
-    budget: 189500,
-    executed: 92400,
-    manager: 'Arq. Lucía Fernández',
-    status: 'En Ejecución',
-  },
-  {
-    id: 'proj-3',
-    code: 'PRY-2026-022',
-    name: 'Mantenimiento Preventivo Flota Pesada Q4',
-    location: 'Taller Central Arco Iris',
-    budget: 94200,
-    executed: 91050,
-    manager: 'Ing. Pedro Paredes',
-    status: 'Por Cerrar',
   },
 ];
 

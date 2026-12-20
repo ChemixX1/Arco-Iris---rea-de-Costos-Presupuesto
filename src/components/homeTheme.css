@@ -17,7 +17,7 @@ html[data-theme="dark"] {
   --app-accent: #81b4ff;
 }
 .home-shell { background: var(--app-bg); color: var(--app-text); }
-.home-workspace > header, .home-shell .home-toast {
+.home-workspace > header {
   background: var(--app-surface);
   color: var(--app-text);
   border-color: var(--app-border);
@@ -34,7 +34,6 @@ html[data-theme="dark"] {
   --blue: var(--app-accent);
   --chart-light: #79bfff;
 
-  & .hm-top h1 { color: #fff; text-shadow: 0 0 16px #ffffff30; }
   & :is(.hm-sync, .hm-pending) { color: var(--muted); }
   & .hm-sync > i { box-shadow: 0 0 0 3px #ffffff16; }
   & .hm-alert { background: #392b1c; color: #ffcf89; }
