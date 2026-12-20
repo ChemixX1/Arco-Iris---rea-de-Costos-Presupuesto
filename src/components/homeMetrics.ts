@@ -6,7 +6,8 @@ export type Report = QuoteReport & { dateKey: number; monthKey: number };
 export type Bucket = { label: string; title: string; count: number; amount: number; approved: number };
 export type Client = { id: string; name: string; count: number; amount: number; approved: number };
 
-const shortMonths = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const shortMonths = months.map(month => month.slice(0, 3));
 const day = 86400000;
 const asDay = (y: number, m: number, d: number) => Date.UTC(y, m, d) / day;
 const monthKey = (y: number, m: number) => 12 * y + m;
@@ -43,9 +44,9 @@ export function summarize(rows: Report[], period: Period, now: Date) {
   };
   const buckets: Bucket[] = Array.from({length: n}, (_, i) => {
     const begin = first + i * step;
-    const month = shortMonths[(firstMonth+i) % 12];
-    const label = byMonth ? month : shortDate(begin);
-    const title = byMonth ? month + ' ' + Math.floor((firstMonth+i)/12)
+    const month = (firstMonth+i) % 12;
+    const label = byMonth ? shortMonths[month] : shortDate(begin);
+    const title = byMonth ? months[month] + ' ' + Math.floor((firstMonth+i)/12)
       : step === 1 ? label : label + ' – ' + shortDate(Math.min(today,begin+step-1));
     const ongoing = partial && i === n-1;
     return { label, title: ongoing ? title + ' (al ' + now.getDate() + ')' : title, count: 0, amount: 0, approved: 0 };

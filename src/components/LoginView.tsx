@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { Check, Eye, EyeOff } from 'lucide-react';
+import { Icon } from '@iconify/react';
+import userIcon from '@iconify-icons/hugeicons/user-03';
+import lockIcon from '@iconify-icons/hugeicons/square-lock-02';
 import '@fontsource/anta/400.css';
 import '@fontsource/outfit/700.css';
 import '@fontsource/outfit/800.css';
@@ -25,14 +28,42 @@ const BACKGROUND_STYLE = {
 
 const EASE_SILK: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-const LOGO_TRAVEL_SECONDS = 1.85;
+const CONFETTI_COLORS = ['#004BB1', '#FFB000', '#EB4165', '#35A662'];
+
+function RememberConfetti() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {Array.from({ length: 16 }, (_, i) => {
+        const angle = (i * Math.PI) / 8;
+        const radius = i % 2 ? 32 : 46;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius - 10;
+        return (
+          <motion.span
+            key={i}
+            className="absolute left-1/2 top-1/2 -ml-[2px] -mt-[3px] h-[6px] w-[4px] rounded-[1px]"
+            style={{ backgroundColor: CONFETTI_COLORS[i % CONFETTI_COLORS.length] }}
+            initial={{ opacity: 0 }}
+            animate={{
+              x: [0, x * 0.8, x],
+              y: [0, y * 0.8, y + 18],
+              rotate: [0, i % 2 ? 160 : -160, i % 2 ? 300 : -300],
+              opacity: [1, 1, 0],
+            }}
+            transition={{ duration: 0.56, times: [0, 0.45, 1], ease: 'easeOut' }}
+          />
+        );
+      })}
+    </span>
+  );
+}
 
 const STORAGE_KEY = 'arco_iris_remembered_credentials_v1';
 const VALID_USER = '77101000';
 const VALID_PASS = 'Djose.2021!!';
 
 const USER_DISPLAY_NAMES: Record<string, string> = {
-  [VALID_USER]: 'Jose Manuel Mejia',
+  [VALID_USER]: 'Jose Manuel Mejia Medina',
 };
 
 export interface AuthenticatedUser {
@@ -52,12 +83,13 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [burst, setBurst] = useState(0);
   const [remember, setRemember] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
 
   const isLogin = stage === 'login';
-  const recognizedName = USER_DISPLAY_NAMES[email.trim()] ?? null;
+  const recognizedName = USER_DISPLAY_NAMES[email.trim()]?.split(' ').slice(0, 3).join(' ') ?? null;
 
   useEffect(() => {
     try {
@@ -134,8 +166,8 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
       onLoginSuccess({
         username: VALID_USER,
         displayName: USER_DISPLAY_NAMES[VALID_USER],
-        role: 'Costos & Presupuesto',
-        area: 'Área Costos & Presupuesto',
+        role: 'Digitador',
+        area: 'Área de Costos y Presupuesto',
       });
       return;
     }
@@ -203,51 +235,26 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
           <path d={RIGHT_ORGANIC_PANEL_PATH} fill="#FFFFFF" />
         </motion.svg>
 
-        {/* El mismo SVG permanece visible al terminar el recorrido. */}
-        <motion.div
-          className="pointer-events-none absolute z-30"
-          initial={false}
-          animate={
-            isLogin
-              ? {
-                  left: '8.5%',
-                  top: '96.5%',
-                  x: '0%',
-                  y: '-100%',
-                  width: 'min(31.5vw, 470px)',
-                  filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))',
-                }
-              : {
-                  left: '50%',
-                  top: '50%',
-                  x: '-50%',
-                  y: '-50%',
-                  width: 'min(72vw, 520px)',
-                  filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
-                }
-          }
-          transition={{
-            duration: reduceMotion ? 0 : LOGO_TRAVEL_SECONDS,
-            ease: [0.37, 0.04, 0.22, 1],
-          }}
-        >
-          <motion.div
-            initial={{ y: 0 }}
-            animate={isLogin && !reduceMotion ? { y: [0, -3, 0] } : { y: 0 }}
-            transition={{
-              delay: skipIntro ? 0 : LOGO_TRAVEL_SECONDS,
-              duration: 8,
-              ease: 'easeInOut',
-              repeat: Infinity,
-            }}
+        <AnimatePresence>
+          {!isLogin && (
+            <motion.div
+              key="intro-logo"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-30 w-[min(72vw,520px)] -translate-x-1/2 -translate-y-1/2"
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18 }}
+            >
+              <ArcoIrisLogo animated={!reduceMotion} className="block h-auto w-full" />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {isLogin && (
+          <div
+            className="absolute bottom-[3.5%] left-[12.5%] z-30 w-[min(31.5vw,470px)]"
+            style={{ filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))' }}
           >
-            <ArcoIrisLogo
-              animated={!skipIntro && !reduceMotion}
-              variant={isLogin ? 'onDark' : 'default'}
-              className="block h-auto w-full"
-            />
-          </motion.div>
-        </motion.div>
+            <ArcoIrisLogo sidebarAnimated={!reduceMotion} variant="onDark" className="block h-auto w-full" />
+          </div>
+        )}
 
         {/* LADO DERECHO: Columna centrada del formulario con entrada escalonada suave */}
         <motion.div
@@ -305,8 +312,12 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
               animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
               transition={{ duration: 0.65, delay: 0.50, ease: EASE_SILK }}
             >
-              <div className="input-pill-zoom flex h-[53px] w-full items-center rounded-full border bg-[#FFFFFF] px-5">
-                <User className="h-[19px] w-[19px] shrink-0 text-neutral-600" strokeWidth={2.1} />
+              <div className="input-pill-zoom relative flex h-[59px] w-full items-center rounded-full bg-white">
+                <Icon
+                  icon={userIcon}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-5 size-6 text-neutral-600"
+                />
                 <input
                   type="text"
                   value={email}
@@ -317,7 +328,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
                   placeholder="Usuario o correo"
                   autoComplete="username"
                   required
-                  className="input-montserrat w-full bg-transparent pl-3.5 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
+                  className="input-montserrat h-full w-full rounded-full bg-transparent pl-[56px] pr-5 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
                 />
               </div>
             </motion.div>
@@ -329,8 +340,12 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
               animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
               transition={{ duration: 0.65, delay: 0.58, ease: EASE_SILK }}
             >
-              <div className="input-pill-zoom flex h-[53px] w-full items-center rounded-full border bg-[#FFFFFF] px-5">
-                <Lock className="h-[18px] w-[18px] shrink-0 text-neutral-600" strokeWidth={2.1} />
+              <div className="input-pill-zoom relative flex h-[59px] w-full items-center rounded-full bg-white">
+                <Icon
+                  icon={lockIcon}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-5 size-6 text-neutral-600"
+                />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -341,13 +356,13 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
                   placeholder="Contraseña"
                   autoComplete="current-password"
                   required
-                  className="input-montserrat w-full bg-transparent pl-3.5 pr-2 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
+                  className="input-montserrat h-full w-full rounded-full bg-transparent pl-[56px] pr-14 text-[14px] font-medium text-black placeholder-neutral-500 outline-none"
                 />
                 {password.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="cursor-pointer text-neutral-400 transition hover:text-black"
+                    className="absolute right-2 grid size-11 cursor-pointer place-items-center rounded-full text-neutral-400 transition hover:text-black"
                     tabIndex={-1}
                     aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                   >
@@ -363,7 +378,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
 
             {/* Opción de recordar alineada a la IZQUIERDA y SIN subrayado en "este equipo." */}
             <motion.div
-              className="flex w-full items-center justify-start gap-2.5 pl-1.5 pt-0.5"
+              className="flex w-full items-center justify-start pl-1.5 pt-0.5"
               initial={{ opacity: 0, y: 12 }}
               animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
               transition={{ duration: 0.6, delay: 0.66, ease: EASE_SILK }}
@@ -372,23 +387,25 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
                 type="button"
                 role="checkbox"
                 aria-checked={remember}
-                onClick={() => setRemember((v) => !v)}
-                className={`flex h-[20px] w-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] transition ${
-                  remember ? 'bg-[#1FD8C8]' : 'bg-neutral-200'
-                }`}
-                style={{
-                  boxShadow: '0px 2px 3px rgba(0, 0, 0, 0.32)',
+                onClick={() => {
+                  setRemember((v) => !v);
+                  if (!reduceMotion) setBurst((v) => v + 1);
                 }}
+                className="input-montserrat flex cursor-pointer items-center gap-2.5 text-left text-[13px] leading-tight text-neutral-700"
               >
-                {remember && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+                <span
+                  className={`relative flex size-[23px] shrink-0 items-center justify-center rounded-[5px] transition-colors ${
+                    remember ? 'bg-[#005bff]' : 'bg-neutral-200'
+                  }`}
+                  style={{ boxShadow: '0px 2px 3px rgba(0, 0, 0, 0.32)' }}
+                >
+                  {remember && <Check className="size-4 text-white" strokeWidth={3} />}
+                  {burst > 0 && !reduceMotion && <RememberConfetti key={burst} />}
+                </span>
+                <span>
+                  Recordar contraseña en este equipo.
+                </span>
               </button>
-              <span
-                onClick={() => setRemember((v) => !v)}
-                className="cursor-pointer text-[12px] leading-tight text-neutral-700"
-              >
-                Recordar contraseña en{' '}
-                <span className="font-semibold text-[#17B8AC]">este equipo.</span>
-              </span>
             </motion.div>
 
             {/* Botón centrado INGRESAR con efecto de zoom natural y sombra negra X:0 Y:2 */}
@@ -400,7 +417,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             >
               <button
                 type="submit"
-                className="btn-ingresar-zoom flex h-[45px] w-[168px] cursor-pointer items-center justify-center rounded-full bg-[#004BB1] text-[13.5px] font-bold uppercase tracking-[0.07em] text-white"
+                className="btn-ingresar-zoom input-montserrat flex h-[60px] w-[230px] cursor-pointer items-center justify-center rounded-full bg-[#005bff] text-[13.5px] font-bold uppercase tracking-[0.07em] text-white"
               >
                 INGRESAR
               </button>

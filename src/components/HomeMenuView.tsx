@@ -1,15 +1,12 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Bell,
   Calculator,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Search,
-  Settings,
   FilePenLine,
-  LogOut,
 } from 'lucide-react';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/500.css';
@@ -21,7 +18,9 @@ import '@fontsource/montserrat/500.css';
 import '@fontsource/montserrat/600.css';
 import '@fontsource/montserrat/700.css';
 import './sidebar.css';
-import profileIcon from '../assets/profile-eye.jpeg';
+import './homeTheme.css';
+import './sectionsDark.css';
+import { ProfileMenu } from './ProfileMenu';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { HomeFinanceDashboard } from './HomeFinanceDashboard';
@@ -49,7 +48,15 @@ interface NavModuleItem {
   renderIcon: (className?: string) => React.ReactNode;
 }
 
-const COSTS_AREA = 'Área de Costos Y  Presupuesto';
+const THEME_KEY = 'arco-iris.theme';
+
+function initialDarkMode() {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark';
+  } catch {
+    return false;
+  }
+}
 const EMPTY_AREA_SLOTS = 4;
 
 const NAV_MODULES: NavModuleItem[] = [
@@ -109,14 +116,22 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
   const [reports, setReports] = useState<OrderReportRow[]>(INITIAL_ORDER_REPORTS);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [activePopover, setActivePopover] = useState<'settings' | 'notifications' | null>(null);
+  const [dark, setDark] = useState(initialDarkMode);
+  const theme = dark ? 'dark' : 'light';
 
-  useEffect(() => {
-    window.electronAPI?.setTitleBar({
-      color: '#FFFFFF',
-      symbolColor: '#111111',
-    });
-  }, []);
+  useLayoutEffect(() => {
+    // Some dialogs are mounted outside the workspace.
+    document.documentElement.dataset.theme = theme;
+    window.electronAPI?.setTitleBar(dark
+      ? { color: '#141414', symbolColor: '#F7F7F7' }
+      : { color: '#FFFFFF', symbolColor: '#111111' });
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // The switch still works for this session if storage is unavailable.
+    }
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [dark, theme]);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -131,7 +146,6 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
     if (id === 'formats') setHasOpenedFormats(true);
     setActiveNav(id);
     setSelection(value => value + 1);
-    setActivePopover(null);
   };
 
   const filteredReports = useMemo(() => {
@@ -157,23 +171,12 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
 
   return (
     <div
-      className="relative flex h-screen w-screen overflow-hidden bg-[#EEF1F7] text-[#111111] select-none"
+      data-theme={theme}
+      className="home-shell relative flex h-screen w-screen overflow-hidden select-none"
       style={{
         fontFamily: "'Outfit', 'Segoe UI', system-ui, sans-serif",
       }}
     >
-      {/* Halo ambiental superior izquierdo sutil adaptado a la paleta clara */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 92% 115% at 6.08% 6.95%, rgba(235, 83, 66, 0.065) 0%, rgba(235, 83, 66, 0) 62%)',
-        }}
-      />
-
-
-      {/* Notificación flotante interactiva en tema claro */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
@@ -181,7 +184,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.96 }}
             transition={{ duration: 0.22 }}
-            className="pointer-events-none fixed top-13 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-neutral-200 bg-white/95 px-4 py-2 text-[12px] font-medium text-neutral-900 shadow-[0_10px_28px_rgba(15,23,42,0.12)] backdrop-blur-md"
+            className="home-toast pointer-events-none fixed top-13 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-neutral-200 bg-white/95 px-4 py-2 text-[12px] font-medium text-neutral-900 shadow-[0_10px_28px_rgba(15,23,42,0.12)] backdrop-blur-md"
           >
             <CheckCircle2 className="h-3.5 w-3.5 text-[#2EAD4B]" />
             <span>{toastMessage}</span>
@@ -214,8 +217,8 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                 <div className="sidebar-curve">
                   <button
                     type="button"
-                    title={COSTS_AREA}
-                    aria-label={COSTS_AREA}
+                    title={user.area}
+                    aria-label={user.area}
                     aria-controls="explora-menu"
                     aria-expanded={!isSidebarCollapsed}
                     aria-current="true"
@@ -243,7 +246,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
               </nav>
 
               <div className="sidebar-options" id="explora-menu" inert={isSidebarCollapsed}>
-                <h2 className="sidebar-heading" id="area-title">{COSTS_AREA}</h2>
+                <h2 className="sidebar-heading" id="area-title">{user.area}</h2>
                 <nav className="dark-scroll sidebar-links" aria-labelledby="area-title">
                   {NAV_MODULES.map(mod => (
                     <button
@@ -255,11 +258,11 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                       {activeNav === mod.id && (
                         <motion.span
                           layoutId="explora-row-highlight"
-                          className="absolute inset-0 -z-10 rounded-[6px] bg-white/[0.12] ring-1 ring-white/[0.08]"
+                          className="absolute inset-0 -z-10 rounded-[8px] bg-[#005bff]"
                           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                         />
                       )}
-                      <span className="flex w-[22px] shrink-0 justify-center">{mod.renderIcon('h-[17px] w-[18px]')}</span>
+                      <span className="flex w-[25px] shrink-0 justify-center">{mod.renderIcon()}</span>
                       <span className="truncate">{mod.label}</span>
                     </button>
                   ))}
@@ -271,8 +274,6 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
               <ArcoIrisLogo
                 sidebarAnimated
                 variant="onDark"
-                compact={isSidebarCollapsed}
-                className={isSidebarCollapsed ? 'w-12' : 'h-[86%] max-w-[92%]'}
               />
             </div>
           </div>
@@ -280,115 +281,22 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
         </aside>
 
         {/* ==================== ÁREA DERECHA: BARRA SUPERIOR DE 46px + CONTENEDOR PRINCIPAL REDONDEADO (15px) ==================== */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#EEF1F7]">
+        <div className="home-workspace flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* Barra superior (height: 46px, siguiendo left: 359, height: 47 del diseño) */}
           <header
-            className="relative z-30 flex h-[46px] w-full shrink-0 items-center border-b border-[#DFE4EE] bg-white"
+            className="relative z-30 flex h-[46px] w-full shrink-0 items-center border-b"
             style={{
               fontFamily: "'Montserrat', 'Outfit', sans-serif",
             }}
           >
             <div className="app-drag-region h-full flex-1" />
-            <div className="app-no-drag relative flex items-center gap-3.5">
-              <div className="flex items-center gap-2.5">
-                <img src={profileIcon} className="size-8" alt="" draggable={false} />
-                <span className="text-[14px] font-medium tracking-[-0.01em] text-[#14171F]">
-                  Hola! {user.displayName}
-                </span>
-              </div>
-
-              <div className="ml-1 flex items-center gap-1.5 border-r border-[#E4E8F0] pr-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActivePopover((prev) =>
-                      prev === 'notifications' ? null : 'notifications'
-                    )
-                  }
-                  title="Notificaciones"
-                  aria-label="Notificaciones"
-                  className={`relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition ${
-                    activePopover === 'notifications'
-                      ? 'bg-[#F1F4F9] text-[#111317]'
-                      : 'text-[#687080] hover:bg-[#F3F5FA] hover:text-[#111317]'
-                  }`}
-                >
-                  <Bell className="h-[18px] w-[18px]" strokeWidth={2.05} />
-                  <span className="absolute top-1.5 right-1.5 h-[9px] w-[9px] rounded-full bg-[#FF0F0F] ring-2 ring-white" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActivePopover((prev) => (prev === 'settings' ? null : 'settings'))
-                  }
-                  title="Configuración"
-                  aria-label="Configuración"
-                  className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition ${
-                    activePopover === 'settings'
-                      ? 'bg-[#F1F4F9] text-[#111317]'
-                      : 'text-[#687080] hover:bg-[#F3F5FA] hover:text-[#111317]'
-                  }`}
-                >
-                  <Settings className="h-[18px] w-[18px]" strokeWidth={2.05} />
-                </button>
-                <button type="button" onClick={onLogout} title="Cerrar sesión" aria-label="Cerrar sesión"
-                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#687080] transition hover:bg-red-50 hover:text-red-600">
-                  <LogOut size={18} />
-                </button>
-              </div>
-
-              {/* Popover desplegable de Notificaciones o Configuración */}
-              <AnimatePresence>
-                {activePopover && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                    transition={{ duration: 0.18 }}
-                    className="absolute top-11 right-3 z-50 w-[245px] rounded-2xl border border-neutral-200 bg-white p-3.5 text-[11.5px] text-neutral-900 shadow-[0_14px_34px_rgba(15,23,42,0.14)]"
-                    style={{
-                      fontFamily: "'Outfit', 'Segoe UI', sans-serif",
-                    }}
-                  >
-                    {activePopover === 'settings' ? (
-                      <div className="space-y-2">
-                        <p className="font-bold text-neutral-900">Sesión Activa</p>
-                        <p className="text-neutral-500">
-                          Usuario:{' '}
-                          <span className="font-semibold text-neutral-900">
-                            {user.displayName}
-                          </span>
-                        </p>
-                        <p className="text-neutral-500">{COSTS_AREA}</p>
-                        <button type="button" onClick={() => selectSection('formats')}
-                          className="mt-1 w-full cursor-pointer rounded-full bg-[#17181c] py-1.5 text-[11px] font-semibold text-white hover:bg-neutral-800">
-                          Ir a Formato
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <p className="font-bold text-neutral-900">Alertas Recientes (2)</p>
-                        <div className="rounded-xl bg-neutral-100 p-2 text-[11px] text-neutral-700">
-                          • Partida Concreto f’c 280 actualizada hace 12 min.
-                        </div>
-                        <div className="rounded-xl bg-neutral-100 p-2 text-[11px] text-neutral-700">
-                          • Orden #1098 aprobada en Planta Norte.
-                        </div>
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-            <WindowControls tone="light" tall />
+            <ProfileMenu user={user} dark={dark} onToggleTheme={() => setDark(value => !value)} onLogout={onLogout} />
+            <WindowControls tone={dark ? 'login' : 'light'} tall />
           </header>
 
-          {/* Contenedor interior redondeado (borderRadius: 15px, margen perimetral igual a left:370/top:56) en BLANCO PURO */}
           <div className="flex min-h-0 flex-1 p-[9px] lg:p-[11px]">
-            <main className="app-no-drag light-scroll flex h-full min-w-0 flex-1 flex-col overflow-y-auto rounded-[15px] border border-[#E0E5EF] bg-[#FFFFFF] px-5 py-4 shadow-[0_3px_16px_rgba(15,23,42,0.03)] lg:px-7 lg:py-5">
-              {/* VISTA PRINCIPAL DE INICIO: DASHBOARD FINANCIERO EN BLANCO */}
-              {activeNav === 'dashboard' && <HomeFinanceDashboard />}
+            <main data-section={activeNav} className="app-no-drag light-scroll flex h-full min-w-0 flex-1 flex-col overflow-y-auto rounded-[15px] border border-[#E0E5EF] bg-[#FFFFFF] px-5 py-4 shadow-[0_3px_16px_rgba(15,23,42,0.03)] lg:px-7 lg:py-5">
+              {activeNav === 'dashboard' && <HomeFinanceDashboard firstName={user.displayName.trim().split(/\s+/).slice(0, 2).join(' ')} />}
               <QuotesView active={activeNav === 'quotes'} />
 
               {/* VISTAS SECUNDARIAS DEL MENÚ LATERAL */}
@@ -437,7 +345,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                     <button
                       type="button"
                       onClick={() => setActiveNav('dashboard')}
-                      className="cursor-pointer rounded-full bg-[#EB5342] px-4 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#DF4737]"
+                      className="order-home cursor-pointer rounded-full bg-[#EB5342] px-4 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#DF4737]"
                     >
                       Volver a Inicio
                     </button>
@@ -473,6 +381,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                         <div className="flex justify-end">
                           <button
                             type="button"
+                            data-status={row.status}
                             onClick={() => handleToggleReportStatus(row.id)}
                             className={`min-w-[86px] cursor-pointer rounded-full px-3 py-1 text-[10.5px] font-semibold text-white ${
                               row.status === 'Completed' ? 'bg-[#2EAD4B]' : 'bg-[#E59A38]'
@@ -508,7 +417,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <span className="rounded-full bg-[#EB5342]/12 px-2.5 py-0.5 text-[10.5px] font-bold text-[#EB5342]">
+                              <span className="project-code rounded-full bg-[#EB5342]/12 px-2.5 py-0.5 text-[10.5px] font-bold text-[#EB5342]">
                                 {proj.code}
                               </span>
                               <h3 className="mt-1.5 text-[15.5px] font-bold text-[#111111]">
@@ -518,7 +427,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                                 {proj.location} · Resp: {proj.manager}
                               </p>
                             </div>
-                            <span className="rounded-full bg-[#2EAD4B]/12 px-3 py-1 text-[11px] font-semibold text-[#1E8E38]">
+                            <span className="project-status rounded-full bg-[#2EAD4B]/12 px-3 py-1 text-[11px] font-semibold text-[#1E8E38]">
                               {proj.status}
                             </span>
                           </div>
@@ -532,7 +441,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                                 </strong>{' '}
                                 / ${proj.budget.toLocaleString()}
                               </span>
-                              <span className="font-bold text-[#EB5342]">{pct}%</span>
+                              <span className="project-progress font-bold text-[#EB5342]">{pct}%</span>
                             </div>
                             <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
                               <div
