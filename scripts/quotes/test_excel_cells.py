@@ -55,6 +55,36 @@ class TestExcelCells(unittest.TestCase):
             header=["Descripción", "Precio", "Unidad", "Metrado", "Subtotal"],
         ), {"E2": ("recalculate", "15.02")})
 
+    def test_equivalent_product_formulas(self):
+        self.assertEqual(repairs(
+            [1, "A", "M2", 2, 50, "=+($D2 * E$2)"],
+            [2, "B", "UND", 3, 5, "=PRODUCT(E3, $D$3)"],
+            [3, "C", "ML", 1.5, 10.01, "=ROUND(PRODUCT($D4:E4), 2)"],
+            ["Total", None, None, None, None, "=+SUM(F2:F4)"],
+        ), {"F2": ("recalculate", "100"), "F3": ("recalculate", "15"),
+            "F4": ("recalculate", "15.02"), "F5": ("recalculate", "130.02")})
+        # Un rango que incluye la unidad ya no equivale a dos operandos.
+        self.assertEqual(repairs(
+            ["A", 10, "M2", 2, "=PRODUCT(B2:D2)"],
+            ["B", 10, "ML", 2, "=PRODUCT(B3,D3)"],
+            header=["Descripción", "Precio", "Unidad", "Metrado", "Subtotal"],
+        ), {"E3": ("recalculate", "20")})
+
+    def test_product_rejects_extra_cells_and_non_numeric_operands(self):
+        for formula in ("=PRODUCT(D2:F2)", "=PRODUCT(D2:E3)", "=PRODUCT(D2,E2,2)",
+                        "=PRODUCT(D2,D2)", "=PRODUCT(D2:E2)+1", "=PRODUCT(Otra!D2,E2)",
+                        "=ROUND(PRODUCT(D2:E2),0)", "=+(D2*E2", "=+D2*E2)"):
+            with self.subTest(formula=formula):
+                self.assertEqual(repairs([1, "A", "M2", 2, 50, formula]), {})
+        self.assertEqual(repairs([1, "A", "M2", "2", 50, "=PRODUCT(D2:E2)"]), {})
+
+    def test_never_round_operands_to_make_a_repair(self):
+        self.assertEqual(repairs(
+            [1, "A", "M2", "2.00000000001 M2", 50, 100],
+            [2, "B", "M2", 2, 10.00000000001, "=D3*E3"],
+            [3, "C", "M2", "3.00000000000 M2", 5, 15],
+        ), {"D4": ("normalize", "3")})
+
     def test_foreign_or_unknown_formula(self):
         for formula in ("=E2*E2", "=D2*E1", "=Otra!D2*E2", "=D2*E2+1", "=D2*E2/0",
                         "=ROUND(D2*E2,0)", "=D2*E2+NOW()", "=SUM(D2:E2)"):

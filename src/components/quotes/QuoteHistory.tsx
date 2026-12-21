@@ -17,6 +17,7 @@ export function QuoteHistory({revision, select, disabled}: {
   const demo = reports === null;
   const rows = useMemo(() => reports === null ? demoReports(new Date(), pageSize * 3) : reports ?? [], [reports]);
   const [busy,setBusy]=useState(true);
+  const [problem, setProblem] = useState('');
   const notify = useQuoteError();
   const [reload,setReload]=useState(0);
   const [query,setQuery]=useState('');
@@ -28,6 +29,7 @@ export function QuoteHistory({revision, select, disabled}: {
     let timer: number | undefined;
     const api = window.electronAPI?.quotes;
     setBusy(true);
+    setProblem('');
 
     async function load() {
       let data: QuoteReport[] | null = null;
@@ -38,6 +40,8 @@ export function QuoteHistory({revision, select, disabled}: {
         const detail = err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'No se pudo consultar el historial.';
         // Compatibilidad con la versión de escritorio que aún devuelve un error al faltar el archivo.
         if (!isMissingConnector(detail)) {
+          setProblem(detail);
+          setReports([]);
           notify(detail);
           return;
         }
@@ -46,10 +50,14 @@ export function QuoteHistory({revision, select, disabled}: {
       }
       if (!active) return;
       if (data === null) {
-        setReports(null);
-        if (api) timer = window.setTimeout(load, retryDelay);
+        setReports(api ? [] : null);
+        if (api) {
+          setProblem('Falta instalar el conector de cotizaciones.');
+          timer = window.setTimeout(load, retryDelay);
+        }
         return;
       }
+      setProblem('');
       setReports(data.slice(0, 50));
       setPage(0);
     }
@@ -74,7 +82,11 @@ export function QuoteHistory({revision, select, disabled}: {
   return (<>
     <section className="qt-panel qt-history qt-live" aria-label="Cotizaciones del ERP">
       <div className="qt-row qt-toolbar">
-        <h2><img src={historyIcon} width={24} height={24} alt="" draggable={false} />Historial de ERP</h2>
+        <h2><img src={historyIcon} width={24} height={24} alt="" draggable={false} />Historial de ERP
+          <span className="qt-connection" role="status" data-connected={!busy && !problem && !demo}>
+            {busy ? 'Conectando…' : problem ? 'Sin conexión' : demo ? 'Demostración' : 'Conectado'}
+          </span>
+        </h2>
         <div className="qt-tools">
           <div className="qt-search">
             <Search size={18}/>
@@ -103,7 +115,7 @@ export function QuoteHistory({revision, select, disabled}: {
               <tr>
                 <td colSpan={5}>
                   <div className="qt-empty" role="status">
-                    {busy ? 'Conectando…' : 'Sin resultados'}
+                    {busy ? 'Conectando…' : problem || 'Sin resultados'}
                   </div>
                 </td>
               </tr>

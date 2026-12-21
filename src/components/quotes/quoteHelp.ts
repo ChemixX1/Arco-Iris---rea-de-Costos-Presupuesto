@@ -19,7 +19,7 @@ const cases: [RegExp, string, string][] = [
     'Puedes revisar el documento en este equipo. Consulta con soporte antes de volver a preparar el envío.'],
   [/instalación|dependencias de Python/i, 'Instalación incompleta',
     'Pide a soporte que compruebe la instalación de Cotizaciones y sus dependencias de Python.'],
-  [/código ERP/i, 'Código ERP inválido',
+  [/código ERP|código de la ficha|ficha única para ese código/i, 'Código ERP inválido',
     'Escribe de uno a seis dígitos o el código completo, por ejemplo CS-001-000123.'],
   [/gastos generales y utilidad|porcentaje/i, 'Porcentaje incorrecto',
     'Revisa los porcentajes. Usa números del 0 al 100 sin el símbolo % y con hasta cuatro decimales.'],
@@ -31,7 +31,9 @@ const cases: [RegExp, string, string][] = [
     'Verifica que el RUC tenga 11 dígitos y coincida con un único cliente en el ERP.'],
   [/dólares|moneda/i, 'Moneda del presupuesto',
     'Comprueba la moneda de los precios de origen. El ERP calcula los costos en soles.'],
-  [/columnas repetidas|encabezados/i, 'Encabezados de partidas',
+  [/dos valores distintos para fecha/i, 'Fechas contradictorias',
+    'Comprueba cuál es la fecha de la cotización. En una copia del archivo, diferencia la fecha del formato de la fecha comercial.'],
+  [/columnas repetidas|encabezados|no se encontró una tabla/i, 'Encabezados de partidas',
     'Revisa que cada columna de las partidas tenga un único encabezado y elimina duplicados en una copia del documento.'],
   [/fórmula sin resultado|contiene el error/i, 'Fórmula de Excel sin resultado válido',
     'Revisa la fórmula de la celda indicada, recalcula el libro en Excel y guárdalo antes de volver a cargarlo.'],
@@ -40,7 +42,10 @@ const cases: [RegExp, string, string][] = [
   [/otra tabla de partidas|datos adicionales después del total/i, 'Varias tablas o datos fuera de las partidas',
     'Prepara una copia con una sola tabla de partidas por hoja y deja el total al final.'],
   [/partida incompleta|no se encontraron partidas|faltan datos de/i, 'Partidas incompletas', steps.structure[1]],
-  [/diferencias entre los importes|descuadre|totales|subtotal no coincide/i, 'Diferencia de importes', steps.validate[1]],
+  [/diferencias entre los importes|importes no cuadran|descuadre|totales|subtotal no coincide/i, 'Diferencia de importes', steps.validate[1]],
+  [/red de la empresa|acceso al ERP|ERP rechazó|ERP respondió/i, 'Conexión con el ERP',
+    'Comprueba la red de la empresa y actualiza el historial para verificar el acceso antes de preparar otra vez.'],
+  [/sin confirmar|pendiente de verificar|antes de reintentar|confirmar el envío/i, 'Envío pendiente de verificación', steps.send[1]],
   [/hoja|pestaña/i, 'Hoja de Excel',
     'Verifica el nombre de la hoja que contiene las partidas y que sea visible en el libro.'],
   [/celda|cantidad|precio unitario|valor inválido/i, 'Datos numéricos o formato',
@@ -63,15 +68,16 @@ function describe(step: Step, error: string, file?: File) {
 
 export function useQuoteHelp(step: Step, error?: string, file?: File) {
   const issue = error ? describe(step, error, file) : null;
-  // La preparación de Excel ya dispone de herramientas. Evita una segunda
-  // llamada automática al chat tras la reparación o un bloqueo del ERP.
-  const question = file && isExcel(file.name) && step !== 'send' ? undefined : issue?.question;
+  // Solo se pide orientación si el problema sigue presente después de intentar la reparación.
+  // Un envío incierto siempre muestra la indicación local de verificar antes de reintentar.
+  const question = step === 'send' || /sin confirmar|pendiente de verificar|antes de reintentar/i.test(error ?? '')
+    ? undefined : issue?.question;
   const [result, setResult] = useState<{ question: string; answer?: string }>();
 
   useEffect(() => {
     const api = window.electronAPI?.quotes;
     if (!question) {
-      if (result && !result.answer) setResult(undefined);
+      if (result) setResult(undefined);
       return;
     }
     if (!api?.ask || result?.question === question) return;

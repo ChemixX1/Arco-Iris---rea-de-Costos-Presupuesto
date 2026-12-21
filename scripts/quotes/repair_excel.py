@@ -191,7 +191,7 @@ def save_copy(source, data, member, edits, options):
 def repair(request):
     source = Path(request["source"])
     options = request["options"]
-    if source.suffix.lower() not in {".xlsx", ".xlsm"} or source.stat().st_size > 64 * 1024**2:
+    if source.suffix.lower() not in {".xlsx", ".xlsm", ".xltx", ".xltm"} or source.stat().st_size > 64 * 1024**2:
         return {}
     data = source.read_bytes()
     with ZipFile(BytesIO(data)) as book:

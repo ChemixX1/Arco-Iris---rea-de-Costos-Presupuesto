@@ -20,6 +20,6 @@ El directorio parcial y la lista de empresas del carrusel se mantienen en `src/d
 
 ## Entorno
 
-Windows con Microsoft Word de escritorio activado para el formato comercial. Python requiere las dependencias de `requirements.txt` de esta carpeta. La aplicación busca el entorno de ejecución local de Codex, después el entorno virtual del proyecto de cotizaciones y finalmente Python en PATH.
+Python requiere las dependencias de `requirements.txt` de esta carpeta. La aplicación busca el entorno de ejecución local de Codex, después el entorno virtual del proyecto de cotizaciones y finalmente Python en PATH. Para el formato comercial se utiliza Word cuando permite la automatización. Si Word no está disponible o deniega el acceso, se genera el PDF localmente con ReportLab. La paginación puede variar ligeramente entre ambos motores.
 
 Ejecuta las pruebas desde la raíz del proyecto con `python -B -X utf8 scripts/formats/test_formats.py`. El modo de lectura independiente es `python -B -X utf8 scripts/formats/convert.py read "archivo.pdf"`. La salida JSON puede contener datos privados del cliente.

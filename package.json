@@ -5,6 +5,7 @@
   "description": "Plataforma de Automatización Documental - Arco Iris Maquiservicios",
   "main": "dist-electron/main.cjs",
   "scripts": {
+    "configurar:gemini": "node scripts/quotes/configure-gemini.cjs",
     "dev": "node scripts/dev.mjs",
     "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build && node scripts/build-electron.mjs",
     "start": "node scripts/start.mjs"

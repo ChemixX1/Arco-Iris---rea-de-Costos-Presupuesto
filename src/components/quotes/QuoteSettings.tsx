@@ -4,7 +4,7 @@ import type { QuoteModalOptions, RequiredQuoteOptions } from '../../quotes';
 import { useQuoteError } from './QuoteNotices';
 
 export const defaults: QuoteModalOptions = {
-  rate: '', sheet: '', area: '', service: '', roundRate: false, squareMeters: false,
+  rate: '', sheet: '', area: '', service: '', subject: '', roundRate: false, squareMeters: false,
 };
 
 interface SettingsProps {
@@ -28,6 +28,7 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
 
   const { services, sheets = [], areas = [] } = required;
   const incomplete = (required.needsRate && !rate)
+    || (required.needsSubject && !draft.subject.trim())
     || (services.length > 0 && !services.includes(draft.service))
     || (sheets.length > 0 && !sheets.includes(draft.sheet))
     || (areas.length > 0 && !areas.includes(draft.area));
@@ -60,9 +61,16 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
           {required.needsRate && 'Indica el tipo de cambio para convertir los precios en dólares a soles. '}
           {services.length > 0 && 'Elige un servicio del ERP para las partidas sin un código reconocido. '}
           {sheets.length > 0 && 'Selecciona la hoja de Excel que contiene las partidas.'}
-          {areas.length > 0 && 'Elige el área que recibirá la cotización.'}
+          {areas.length > 0 && 'Elige el área que recibirá la cotización. '}
+          {required.needsSubject && 'Escribe la descripción de la obra que falta en el archivo.'}
         </p>
         <div className="qt-fields">
+          {(required.needsSubject || draft.subject) && (
+            <label style={{ gridColumn: '1 / -1' }}>Descripción de la obra
+              <input required={required.needsSubject} value={draft.subject}
+                onChange={e => setDraft({ ...draft, subject: e.target.value })} />
+            </label>
+          )}
           <label>Hoja de Excel
             {sheets.length ? (
               <select required value={draft.sheet} onChange={e => setDraft({ ...draft, sheet: e.target.value })}>

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { AssistantTurn, RepairCounts, RepairTool } from '../src/quotes';
 
-const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent';
+const models = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'] as const;
 const instructions = `Eres el asistente de Cotizaciones de Arco Iris. Responde en español claro y breve, en texto plano.
 Ayuda con presupuestos, partidas, cantidades, precios unitarios, gastos generales, utilidad y preparación de archivos.
 Para calcular, muestra las operaciones y pregunta por datos o unidades que falten. No inventes tasas, precios ni resultados.
@@ -21,18 +21,28 @@ async function getKey() {
   }
 }
 
-async function generate(body: object, timeout: number) {
+export async function generateGemini(body: object, timeout: number) {
   const key = await getKey();
-  const response = await fetch(endpoint, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeout),
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(body),
-  }).catch(() => { throw new Error('No se pudo conectar con Gemini. Revisa tu conexión.'); });
-  if (response.status === 429) throw new Error('Se alcanzó el límite de Gemini. Inténtalo más tarde.');
-  if ([400, 401, 403].includes(response.status)) throw new Error('Gemini rechazó la consulta. Revisa la clave y sus permisos.');
-  if (!response.ok) throw new Error('Gemini no está disponible en este momento.');
-  const result = await response.json().catch(() => null);
-  return result?.candidates?.[0];
+  const signal = AbortSignal.timeout(timeout);
+  for (const model of models) {
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+    const response = await fetch(endpoint, {
+      method: 'POST', redirect: 'error', signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
+    }).catch(() => { throw new Error('No se pudo conectar con Gemini. Revisa tu conexión.'); });
+    // No repetir consultas rechazadas por permisos o cuota. El plazo es compartido.
+    if (response.status === 429) throw new Error('Se alcanzó el límite de Gemini. Inténtalo más tarde.');
+    if ([400, 401, 403].includes(response.status)) throw new Error('Gemini rechazó la consulta. Revisa la clave y sus permisos.');
+    if (response.status === 404 || response.status >= 500) {
+      await response.body?.cancel().catch(() => {});
+      continue;
+    }
+    if (!response.ok) break;
+    const result = await response.json().catch(() => null);
+    return result?.candidates?.[0];
+  }
+  throw new Error('Gemini no está disponible en este momento.');
 }
 
 const repairTools: RepairTool[] = ['headers', 'normalize', 'recalculate'];
@@ -59,7 +69,7 @@ export async function chooseExcelRepairs(candidates: RepairCounts, words?: strin
   }
   if (!available.length) throw new Error('No hay correcciones verificables.');
 
-  const candidate = await generate({
+  const candidate = await generateGemini({
     systemInstruction: { parts: [{ text: repairInstructions }] },
     contents: [{ role: 'user', parts: [{ text: JSON.stringify({ ...counts, encabezado: words }) }] }],
     tools: [{ functionDeclarations: [{
@@ -75,7 +85,7 @@ export async function chooseExcelRepairs(candidates: RepairCounts, words?: strin
     }] }],
     toolConfig: { functionCallingConfig: { mode: 'ANY' } },
     generationConfig: { maxOutputTokens: 512, thinkingConfig: { thinkingLevel: 'LOW' } },
-  }, 12000);
+  }, 16000);
 
   const parts = candidate?.content?.parts;
   const calls = Array.isArray(parts) ? parts.filter(part => part?.functionCall) : [];
@@ -101,7 +111,7 @@ export async function askAssistant(turns: AssistantTurn[]): Promise<string> {
   }
   busy = true;
   try {
-    const candidate = await generate({
+    const candidate = await generateGemini({
       systemInstruction: { parts: [{ text: instructions }] },
       contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
       generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'LOW' } },

@@ -4,6 +4,7 @@ import type { FormatsAPI } from '../src/formats';
 
 const formats: FormatsAPI = {
   read: file => ipcRenderer.invoke('formats:read', webUtils.getPathForFile(file)),
+  complete: id => ipcRenderer.invoke('formats:complete', id),
   exportPair: request => ipcRenderer.invoke('formats:export', request),
   open: kind => ipcRenderer.invoke('formats:open', kind),
   clear: () => ipcRenderer.invoke('formats:clear'),

@@ -10,6 +10,7 @@ export function isMissingConnector(message: string) {
 }
 
 export interface QuoteModalOptions {
+  subject: string;
   sheet: string;
   rate: string;
   roundRate: boolean;
@@ -48,6 +49,7 @@ export interface QuoteReport {
 
 export type Rates = 'erp' | 'file';
 export interface RequiredQuoteOptions {
+  needsSubject?: boolean;
   needsRate: boolean;
   services: string[];
   sheets?: string[];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -12,9 +12,11 @@ const project = fileURLToPath(new URL('../../', import.meta.url));
 const sandbox = mkdtempSync(join(tmpdir(), 'quotes-recovery-'));
 after(() => rmSync(sandbox, { recursive: true, force: true }));
 const root = 'src/components/Script Cotizaciones';
+// El lector con soporte de Excel binario importa libros.py. Las versiones anteriores no lo incluyen.
+const adapters = existsSync(join(project, root, 'cotiza/libros.py')) ? ['libros'] : [];
 for (const [dir, files] of [
   ['scripts/quotes', ['local_review', 'repair_excel', 'excel_cells']],
-  [root + '/cotiza', ['__init__', 'excel', 'agrupadores', 'descripciones', 'control']],
+  [root + '/cotiza', ['__init__', 'excel', 'agrupadores', 'descripciones', 'control', ...adapters]],
 ]) {
   mkdirSync(join(sandbox, dir), { recursive: true });
   for (const name of files) copyFileSync(join(project, dir, name + '.py'), join(sandbox, dir, name + '.py'));
@@ -129,6 +131,16 @@ assert openpyxl.load_workbook(sys.argv[1]).active['F2'].value == '=D2*E2'
   });
 }
 
+test('si Gemini devuelve solo parte del plan, las operaciones verificables se completan localmente', async t => {
+  const { prepare, source } = fixture(t, { args: { tools: ['headers'] } });
+  const original = readFileSync(source);
+  const { repair, local } = await prepare();
+  assert.equal(repair.withAI, false);
+  assert.deepEqual(repair.changes, changes);
+  assert.equal(local.count, 2);
+  assert.deepEqual(readFileSync(source), original);
+});
+
 test('PPTO distingue la fecha del formato de la cotización y valida el subtotal con recargos', async t => {
   const { source, prepare, send, fetch } = fixture(t, { name: 'presupuesto' });
   const original = readFileSync(source);
@@ -179,6 +191,23 @@ for (const offline of [false, true]) {
     await assert.rejects(send('fake-token'), /Actualiza/);
   });
 }
+
+test('un error de conexión al ERP no dispara reparaciones ni reintentos de envío', async t => {
+  const connector = join(sandbox, root, 'envio_directo.py');
+  t.after(() => rmSync(connector));
+  writeFileSync(connector, `
+import json, sys
+assert json.load(sys.stdin)["action"] == "preview"
+print("QT_STAGE:erp", file=sys.stderr, flush=True)
+print(json.dumps({"error": "Sin acceso al ERP"}))
+`);
+  const { prepare, send, fetch, stages, dir } = fixture(t);
+  await assert.rejects(prepare(), /Sin acceso al ERP/);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(stages.at(-1), 'erp');
+  assert.deepEqual(readdirSync(dir), ['prueba.xlsx']);
+  await assert.rejects(send('fake-token'), /Actualiza/);
+});
 
 test('solo el plan confirmado permite enviar la copia y exige ambos archivos intactos', async t => {
   const connector = join(sandbox, root, 'envio_directo.py');

@@ -4,8 +4,8 @@ import type { QuotePreview, Rates } from '../../quotes';
 
 const money = (value:string) => 'S/ ' + Number(value).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-export function QuoteSend({data, busy, close, send}:{
-  data: QuotePreview; busy:boolean; close:()=>void; send:(rates:Rates)=>void;
+export function QuoteSend({data, fileName, busy, close, send}:{
+  data: QuotePreview; fileName:string; busy:boolean; close:()=>void; send:(rates:Rates)=>void;
 }) {
   const ref=useRef<HTMLDialogElement>(null);
   const different=data.erpRates.some((v,i)=>v!==data.fileRates[i]);
@@ -24,7 +24,10 @@ export function QuoteSend({data, busy, close, send}:{
         <h2 id="qt-dest">{data.code || 'Nueva cotización'}</h2>
         <button className="qt-icon" disabled={busy} aria-label="Cerrar" onClick={close}><X size={18}/></button>
       </div>
-      <div className="qt-summary"><strong>{data.client}</strong><p>{data.subject}</p></div>
+      <div className="qt-summary">
+        <strong>{data.client}</strong><p>{data.subject}</p>
+        <p className="qt-source-name">{fileName}</p>
+      </div>
       {data.conversionRate && <p className="qt-conversion">Precios en dólares convertidos a soles · TC {data.conversionRate}</p>}
       {data.kept > 0 && <p className="qt-conversion">Diferencias en las que se conserva el ERP · {data.kept}</p>}
       <div className={data.updated ? 'qt-figures qt-with-updates' : 'qt-figures'}>

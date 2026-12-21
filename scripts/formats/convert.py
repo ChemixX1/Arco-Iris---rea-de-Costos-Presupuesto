@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from decimal import Decimal, ROUND_HALF_UP
@@ -17,7 +16,7 @@ from cotiza.descripciones import preparar_descripciones
 from kallpa_format import leer_propuesta, preparar_textos
 
 
-def check_amounts(rows, totals):
+def check_amounts(rows, totals, *, incidencias=None):
     if not rows:
         raise ValueError("No se encontraron partidas de seis columnas en el PDF.")
     warnings = []
@@ -39,11 +38,18 @@ def check_amounts(rows, totals):
         if delta > Decimal("0.01") and qty > 0 and (printed / qty).quantize(precision, rounding=ROUND_HALF_UP) == price:
             warnings.append(f"Ítem {row['item']} · Diferencia de {delta:.2f} compatible con redondeo del precio unitario. "
                             f"Se conserva el parcial impreso de {printed:,.2f}.")
+        elif delta > Decimal("0.01") and incidencias is not None:
+            # En una propuesta ya emitida, conservar los parciales impresos solo si
+            # el subtotal y el valor de la oferta cuadran. El usuario revisa al guardar.
+            incidencias.append(f"Partida {row['item']} · {qty:,} × {price:,} = {calculated:,.2f}. "
+                               f"El PDF indica {printed:,.2f} (diferencia de {delta:,.2f}).")
         else:
             compare(calculated, printed, f"Ítem {row['item']}")
     compare(sum(Decimal(r["subtotal"]) for r in rows), totals["subtotal"], "Subtotal")
     compare(Decimal(totals["subtotal"]) + Decimal(totals["gastos"]) + Decimal(totals["utilidad"])
             - Decimal(totals["descuento"]), totals["total"], "Valor de la oferta")
+    if totals.get("igv") and totals.get("total_con_igv"):
+        compare(Decimal(totals["total"]) + Decimal(totals["igv"]), totals["total_con_igv"], "Total con IGV")
     return warnings
 
 
@@ -60,7 +66,8 @@ def read_erp(source):
         code = _buscar(first, code_pattern)
         if not code and "COM-FR-001" in first and "CAIM" in first.upper():
             data = leer_propuesta(pdf, texts)
-            data["avisos"] = check_amounts(data["partidas"], data["totales"])
+            data["incidencias"] = []
+            data["avisos"] = check_amounts(data["partidas"], data["totales"], incidencias=data["incidencias"])
             return preparar_textos(data, propuesta=True)
         if not code:
             raise ValueError("Se necesita el PDF original del ERP con texto seleccionable y número CS. No se reconocen escaneos.")
@@ -118,30 +125,27 @@ def export_pair(directory, data):
     directory = Path(directory)
     docx = directory / "documento.docx"
     pdf = directory / "documento.pdf"
-    is_gloria = data["layout"] == "gloria" or (
-        data["layout"] == "erp"
-        and (data.get("es_gloria_erp") or bool(re.search(r"\bGLORIA\b", data.get("fields", {}).get("cliente", ""), re.I)))
-    )
-    if is_gloria:
-        from gloria_format import export_gloria_pdf, export_gloria_word
-        export_gloria_word(data["source"], docx, data)
-        export_gloria_pdf(data["source"], pdf, data)
-        return
-    if data["layout"] == "erp":
-        from erp_word import original_word
-        original_word(data["source"], docx)
-        shutil.copyfile(data["source"], pdf)
-        return
+    # El tipo de informe solo determina el lector, todos comparten el DOCX comercial.
     write_document(data, docx)
-    # Una instancia independiente solo abre el DOCX recién generado.
-    ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    command = (Path(__file__).parent / 'export.ps1').read_text(encoding='utf-8')
-    proc = subprocess.run(
-        [str(ps), "-NoProfile", "-NonInteractive", "-Command", command],
-        env={**os.environ, "FORMAT_DOCX": str(docx), "FORMAT_PDF": str(pdf)},
-        capture_output=True, timeout=100, creationflags=subprocess.CREATE_NO_WINDOW)
-    if proc.returncode or not pdf.exists() or not pdf.stat().st_size:
-        raise ValueError("Word no pudo crear el PDF. Comprueba que Microsoft Word esté instalado y activado.")
+    # Word conserva la paginación del DOCX cuando permite automatización.
+    # Algunas instalaciones deniegan COM incluso con Word activado.
+    word_ok = False
+    if os.name == "nt" and os.environ.get("SystemRoot"):
+        ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        command = (Path(__file__).parent / 'export.ps1').read_text(encoding='utf-8')
+        try:
+            proc = subprocess.run(
+                [str(ps), "-NoProfile", "-NonInteractive", "-Command", command],
+                env={**os.environ, "FORMAT_DOCX": str(docx.resolve()), "FORMAT_PDF": str(pdf.resolve())},
+                capture_output=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+            if proc.returncode == 0 and pdf.exists():
+                with pdf.open("rb") as stream:
+                    word_ok = stream.read(5) == b"%PDF-"
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if not word_ok:
+        from pdf_document import write_pdf
+        write_pdf(data, pdf)
 
 
 if __name__ == "__main__":

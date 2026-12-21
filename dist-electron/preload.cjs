@@ -4,6 +4,7 @@
 var import_electron = require("electron");
 var formats = {
   read: (file) => import_electron.ipcRenderer.invoke("formats:read", import_electron.webUtils.getPathForFile(file)),
+  complete: (id) => import_electron.ipcRenderer.invoke("formats:complete", id),
   exportPair: (request) => import_electron.ipcRenderer.invoke("formats:export", request),
   open: (kind) => import_electron.ipcRenderer.invoke("formats:open", kind),
   clear: () => import_electron.ipcRenderer.invoke("formats:clear")

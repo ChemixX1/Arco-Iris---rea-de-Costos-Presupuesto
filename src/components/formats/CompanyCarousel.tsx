@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, type AnimationPlaybackControls } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { companies, normalize, type Partner } from '../../data/partners';
+import { formatCompanies, findFormatPartner } from '../../data/formatPartners';
+import { normalize, type Partner } from '../../data/partners';
 import { getCompanyLogo } from './companyLogos';
+import './companyCarousel.css';
 
 interface Props {
   selected?: Partner;
@@ -12,6 +14,19 @@ interface Props {
 
 const CAROUSEL_EASE: [number, number, number, number] = [0.28, 0.08, 0.18, 1];
 
+function initials(label: string) {
+  const words = label.toUpperCase().match(/[\p{L}\d]+/gu) ?? [];
+  const [first, second] = words.filter(word => !/^(DE|DEL|LA|LOS|EL|Y|EN)$/.test(word));
+  return second ? first[0] + second[0] : (first || label).slice(0, 2);
+}
+
+const directory = formatCompanies.map(company => ({
+  company,
+  search: [normalize(company.name), normalize(company.label), company.ruc],
+  logoUrl: getCompanyLogo(company.slug),
+  monogram: initials(company.label),
+}));
+
 export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const scrollAnim = useRef<AnimationPlaybackControls | null>(null);
@@ -20,9 +35,9 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   const previousTerm = useRef('');
   const [query, setQuery] = useState('');
   const term = normalize(query);
-  const matches = term ? companies.filter(company =>
-    [company.name, company.label, company.ruc].some(value => normalize(value).includes(term))
-  ) : companies;
+  const matches = useMemo(() => term
+    ? directory.filter(({ search }) => search.some(value => value.includes(term)))
+    : directory, [term]);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
 
@@ -54,7 +69,8 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
 
     if (
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      Math.abs(clamped - el.scrollLeft) < 1
+      Math.abs(clamped - el.scrollLeft) < 1 ||
+      Math.abs(clamped - el.scrollLeft) > el.clientWidth * 2
     ) {
       cancelScrollAnimation();
       el.scrollLeft = clamped;
@@ -173,11 +189,19 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   return (
     <fieldset className="fm-profiles" disabled={disabled} aria-label="Formato por empresa">
       <div className="fm-company-head">
-        <h2>Empresas</h2>
+        <h2>Empresas <span className="fm-company-count" role="status">
+          {term ? `${matches.length} de ${directory.length}` : directory.length}
+        </span></h2>
         <label className="fm-company-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" aria-label="Buscar empresa por nombre o RUC"
             placeholder="Buscar empresa o RUC" value={query}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && matches.length === 1 && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                onSelect(matches[0].company);
+              }
+            }}
             onChange={event => setQuery(event.target.value)} />
         </label>
       </div>
@@ -186,56 +210,34 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
       </button>
       <div
         className="fm-logos"
+        role="toolbar"
+        aria-label="Elegir empresa"
         ref={track}
+        onClick={event => {
+          if (disabled || !(event.target instanceof Element)) return;
+          const button = event.target.closest<HTMLButtonElement>('button');
+          const company = button && findFormatPartner('', button.value);
+          if (company) onSelect(company);
+        }}
+        onKeyDown={event => {
+          const button = event.target;
+          if (!(button instanceof HTMLButtonElement)) return;
+          const next = event.key === 'ArrowRight' ? button.nextElementSibling
+            : event.key === 'ArrowLeft' ? button.previousElementSibling
+            : event.key === 'Home' ? event.currentTarget.firstElementChild
+            : event.key === 'End' ? event.currentTarget.lastElementChild
+            : null;
+          if (next instanceof HTMLButtonElement) {
+            event.preventDefault();
+            cancelScrollAnimation();
+            next.focus();
+          }
+        }}
         onScroll={updateArrows}
         onWheel={() => { if (scrollAnim.current) cancelScrollAnimation(); }}
         onPointerDown={() => { if (scrollAnim.current) cancelScrollAnimation(); }}
       >
-        {matches.length === 0 && <p role="status" className="fm-no-companies">No se encontraron empresas.</p>}
-        {matches.map((company, index) => {
-          const logoUrl = getCompanyLogo(company.slug);
-          const isSelected = company === selected;
-          return (
-            <button
-              key={company.slug}
-              type="button"
-              title={company.name}
-              aria-pressed={isSelected}
-              onClick={() => onSelect(company)}
-            >
-              <span className="fm-logo-slot">
-                <span className="fm-company-logo">
-                  {logoUrl && (
-                    <img
-                      src={logoUrl}
-                      alt={company.label}
-                      width={124}
-                      height={124}
-                      loading={index < 10 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      draggable={false}
-                    />
-                  )}
-                </span>
-                {isSelected && (
-                  <svg className="fm-logo-ring" viewBox="0 0 100 100" aria-hidden="true">
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="47.9"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.05"
-                      strokeLinecap="round"
-                      pathLength="100"
-                    />
-                  </svg>
-                )}
-              </span>
-              <span className="fm-company-label">{company.label}</span>
-            </button>
-          );
-        })}
+        <CompanyOptions matches={matches} selected={selected} />
       </div>
       <button type="button" className="fm-arrow" aria-label="Empresas siguientes" disabled={atEnd} onClick={() => advance(1)}>
         <ChevronRight aria-hidden="true" />
@@ -243,3 +245,57 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
     </fieldset>
   );
 }
+
+// Evita reconstruir todo el directorio al editar los campos del documento.
+const CompanyOptions = memo(function CompanyOptions({ matches, selected }: {
+  matches: typeof directory;
+  selected?: Partner;
+}) {
+  const [focused, setFocused] = useState('');
+  if (!matches.length) return <p role="status" className="fm-no-companies">No se encontraron empresas.</p>;
+  const tabStop = matches.find(({ company }) => company.ruc === focused)
+    ?? matches.find(({ company }) => company.ruc === selected?.ruc)
+    ?? matches[0];
+
+  return matches.map((entry, index) => {
+    const { company, logoUrl, monogram } = entry;
+    const isSelected = company.ruc === selected?.ruc;
+    const description = `${company.name} · RUC ${company.ruc}`;
+    return (
+      <button
+        key={company.ruc}
+        value={company.ruc}
+        type="button"
+        title={description}
+        aria-label={`${company.label} · ${description}`}
+        aria-pressed={isSelected}
+        tabIndex={entry === tabStop ? 0 : -1}
+        onFocus={() => setFocused(company.ruc)}
+        onBlur={() => setFocused('')}
+      >
+        <span className="fm-logo-slot" aria-hidden="true">
+          {logoUrl ? (
+            <span className="fm-company-logo">
+              <img src={logoUrl} alt="" width={124} height={124} loading={index < 10 ? 'eager' : 'lazy'}
+                decoding="async" draggable={false} />
+            </span>
+          ) : (
+            <span className="fm-company-logo fm-monogram" data-tone={Number(company.ruc.slice(-2)) % 5}>
+              {monogram}
+            </span>
+          )}
+          {isSelected && (
+            <svg className="fm-logo-ring" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="47.9" fill="none" stroke="currentColor"
+                strokeWidth="2.05" strokeLinecap="round" pathLength="100" />
+            </svg>
+          )}
+        </span>
+        <span className="fm-company-caption">
+          <span className="fm-company-label">{company.label}</span>
+          <span className="fm-company-ruc">RUC {company.ruc}</span>
+        </span>
+      </button>
+    );
+  });
+});

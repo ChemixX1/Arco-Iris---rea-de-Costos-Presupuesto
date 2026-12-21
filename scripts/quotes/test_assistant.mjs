@@ -73,3 +73,30 @@ test('el chat sigue siendo de texto y no recibe herramientas', async t => {
   assert.equal(await askAssistant([{ role: 'user', text: 'Pregunta' }]), 'Respuesta');
   assert.equal(JSON.parse(fetch.mock.calls[0].arguments[1].body).tools, undefined);
 });
+
+test('ante un 503 cambia de modelo sin exponer la clave y mantiene el plazo de la petición', async t => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push({ url, options });
+    return requests.length === 1 ? new Response('', {status: 503}) : reply([call(['normalize'])]);
+  });
+  const result = await chooseExcelRepairs({normalize: 2});
+  assert.deepEqual(result.tools, ['normalize']);
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[0].url, requests[1].url);
+  for (const {url, options} of requests) {
+    assert.equal(new URL(url).origin, 'https://generativelanguage.googleapis.com');
+    assert.doesNotMatch(url + options.body, /test-key/);
+    assert.equal(options.headers['x-goog-api-key'], 'test-key');
+    assert.equal(options.signal, requests[0].options.signal);
+  }
+});
+
+test('no consume otro intento por una clave rechazada o por cuota', async t => {
+  for (const status of [401, 403, 429]) {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('', {status}));
+    await assert.rejects(askAssistant([{role:'user',text:'Ayuda'}]), /clave|límite/);
+    assert.equal(fetch.mock.callCount(), 1);
+    fetch.mock.restore();
+  }
+});

@@ -39,7 +39,7 @@ var import_node_readline = require("node:readline");
 var import_electron = require("electron");
 var import_promises = require("node:fs/promises");
 var import_node_path = __toESM(require("node:path"));
-var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent";
+var models = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 var instructions = `Eres el asistente de Cotizaciones de Arco Iris. Responde en espa\xF1ol claro y breve, en texto plano.
 Ayuda con presupuestos, partidas, cantidades, precios unitarios, gastos generales, utilidad y preparaci\xF3n de archivos.
 Para calcular, muestra las operaciones y pregunta por datos o unidades que falten. No inventes tasas, precios ni resultados.
@@ -55,22 +55,32 @@ async function getKey() {
     throw new Error("Configura la clave de Gemini en este equipo.");
   }
 }
-async function generate(body, timeout) {
+async function generateGemini(body, timeout) {
   const key = await getKey();
-  const response = await fetch(endpoint, {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(timeout),
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify(body)
-  }).catch(() => {
-    throw new Error("No se pudo conectar con Gemini. Revisa tu conexi\xF3n.");
-  });
-  if (response.status === 429) throw new Error("Se alcanz\xF3 el l\xEDmite de Gemini. Int\xE9ntalo m\xE1s tarde.");
-  if ([400, 401, 403].includes(response.status)) throw new Error("Gemini rechaz\xF3 la consulta. Revisa la clave y sus permisos.");
-  if (!response.ok) throw new Error("Gemini no est\xE1 disponible en este momento.");
-  const result = await response.json().catch(() => null);
-  return result?.candidates?.[0];
+  const signal = AbortSignal.timeout(timeout);
+  for (const model of models) {
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+    const response = await fetch(endpoint, {
+      method: "POST",
+      redirect: "error",
+      signal,
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(body)
+    }).catch(() => {
+      throw new Error("No se pudo conectar con Gemini. Revisa tu conexi\xF3n.");
+    });
+    if (response.status === 429) throw new Error("Se alcanz\xF3 el l\xEDmite de Gemini. Int\xE9ntalo m\xE1s tarde.");
+    if ([400, 401, 403].includes(response.status)) throw new Error("Gemini rechaz\xF3 la consulta. Revisa la clave y sus permisos.");
+    if (response.status === 404 || response.status >= 500) {
+      await response.body?.cancel().catch(() => {
+      });
+      continue;
+    }
+    if (!response.ok) break;
+    const result = await response.json().catch(() => null);
+    return result?.candidates?.[0];
+  }
+  throw new Error("Gemini no est\xE1 disponible en este momento.");
 }
 var repairTools = ["headers", "normalize", "recalculate"];
 var repairInstructions = `Selecciona las herramientas locales necesarias para recuperar una cotizaci\xF3n de Excel.
@@ -93,7 +103,7 @@ async function chooseExcelRepairs(candidates, words) {
     }
   }
   if (!available.length) throw new Error("No hay correcciones verificables.");
-  const candidate = await generate({
+  const candidate = await generateGemini({
     systemInstruction: { parts: [{ text: repairInstructions }] },
     contents: [{ role: "user", parts: [{ text: JSON.stringify({ ...counts, encabezado: words }) }] }],
     tools: [{ functionDeclarations: [{
@@ -110,7 +120,7 @@ async function chooseExcelRepairs(candidates, words) {
     }] }],
     toolConfig: { functionCallingConfig: { mode: "ANY" } },
     generationConfig: { maxOutputTokens: 512, thinkingConfig: { thinkingLevel: "LOW" } }
-  }, 12e3);
+  }, 16e3);
   const parts = candidate?.content?.parts;
   const calls = Array.isArray(parts) ? parts.filter((part) => part?.functionCall) : [];
   const call = calls[0]?.functionCall;
@@ -128,7 +138,7 @@ async function askAssistant(turns) {
   }
   busy = true;
   try {
-    const candidate = await generate({
+    const candidate = await generateGemini({
       systemInstruction: { parts: [{ text: instructions }] },
       contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
       generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "LOW" } }
@@ -167,7 +177,7 @@ async function run(request, report) {
   if (!direct && (request.action === "send" || request.action === "history")) {
     throw new Error("El conector del ERP no est\xE1 instalado. Falta envio_directo.py.");
   }
-  const script = request.action === "inspect" || request.action === "repair" ? import_node_path2.default.resolve(__dirname, "../scripts/quotes/repair_excel.py") : direct && request.action !== "snapshot" ? "envio_directo.py" : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
+  const script = request.action === "inspect" || request.action === "repair" ? import_node_path2.default.resolve(__dirname, "../scripts/quotes/repair_excel.py") : direct && request.action !== "snapshot" ? connector : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
   const python = await pythonPath();
   return new Promise((resolve, reject) => {
     const child = (0, import_node_child_process.execFile)(python, ["-B", "-X", "utf8", "-u", script], {
@@ -175,15 +185,21 @@ async function run(request, report) {
       windowsHide: true,
       encoding: "utf8",
       maxBuffer: 4 * 1024 * 1024
-    }, (err, out) => {
-      if (err) return reject(new Error("No se pudo ejecutar Cotizaciones. Revisa la instalaci\xF3n."));
+    }, (err, out, stderr) => {
+      if (err) {
+        if (err.code === "ENOENT") return reject(new Error("No se encontr\xF3 Python o la carpeta Script Cotizaciones."));
+        if (/ModuleNotFoundError|ImportError/.test(stderr)) {
+          return reject(new Error("Faltan componentes de Python. Revisa las dependencias de Script Cotizaciones."));
+        }
+        return reject(new Error(request.action === "send" ? "No se pudo confirmar el env\xEDo. Revisa la ficha en el ERP antes de reintentar." : "No se pudo ejecutar Cotizaciones. Revisa la instalaci\xF3n."));
+      }
       try {
         const result = JSON.parse(out);
         if (result.error) return reject(new Error(result.error));
         if (!result.data) throw new Error();
         resolve(result.data);
       } catch {
-        reject(new Error("La respuesta de Cotizaciones no es v\xE1lida."));
+        reject(new Error(request.action === "send" ? "No se pudo confirmar el env\xEDo. Revisa la ficha en el ERP antes de reintentar." : "La respuesta de Cotizaciones no es v\xE1lida."));
       }
     });
     if (report && child.stderr) {
@@ -214,26 +230,26 @@ async function prepareFile(source, stamp, options, report) {
     const preview = await run({ action: "preview", source, options }, track);
     return { preview, source, stamp };
   } catch (original) {
-    if (!/\.(xlsx|xlsm)$/i.test(source) || !["read", "structure", "validate"].includes(stage)) throw original;
+    if (!/\.xl[st][xm]$/i.test(source) || !["read", "structure", "validate"].includes(stage)) throw original;
     const scan = await run({ action: "inspect", source, options }).catch(() => null);
     if (!scan?.counts || !Object.keys(scan.counts).length) throw original;
     report("repair");
     const selected = await chooseExcelRepairs(scan.counts, scan.hint?.words).catch(() => null);
     const localTools = Object.keys(scan.counts);
     if (scan.hint && selected?.column !== scan.hint.field) throw original;
-    if (selected && !localTools.every((tool) => selected.tools.includes(tool))) throw original;
+    const complete = selected && localTools.every((tool) => selected.tools.includes(tool));
     if (stamp !== await validFile(source)) throw new Error("El archivo cambi\xF3. Vuelve a seleccionarlo.");
     const copy = await run({
       action: "repair",
       source,
       options,
-      tools: selected?.tools ?? localTools,
+      tools: localTools,
       column: selected?.column
     }, track);
     if (!copy.name || import_node_path2.default.basename(copy.name) !== copy.name || !copy.changes || !(copy.count > 0)) {
       throw new Error("No se pudo confirmar la copia corregida.");
     }
-    const repair = { ...copy, withAI: !!selected };
+    const repair = { ...copy, withAI: !!complete || !!scan.hint };
     if (!(0, import_node_fs.existsSync)(connector)) {
       report("erp");
       return { preview: { repair, local: { count: repair.count } }, source, stamp };
@@ -410,6 +426,16 @@ var import_node_path3 = __toESM(require("node:path"));
 var import_node_url2 = require("node:url");
 
 // src/formats.ts
+var termNames = [
+  "incluye",
+  "aporta",
+  "consideraciones",
+  "pago",
+  "validez",
+  "inicio",
+  "entrega",
+  "cierre"
+];
 var fieldNames = [
   "cotizacion",
   "fecha",
@@ -419,14 +445,64 @@ var fieldNames = [
   "solicitante",
   "descripcion",
   "alcance",
-  "incluye",
-  "aporta",
-  "consideraciones",
-  "pago",
-  "validez",
-  "inicio",
-  "entrega"
+  ...termNames
 ];
+
+// electron/formatAssistant.ts
+var headings = {
+  incluye: "Arco Iris Maquiservicios EIRL proporcionar\xE1",
+  aporta: "El cliente proporcionar\xE1",
+  consideraciones: "Exclusiones",
+  pago: "Forma de pago",
+  validez: "Validez de la oferta",
+  inicio: "Inicio de obra",
+  entrega: "Tiempo de ejecuci\xF3n",
+  cierre: "Despedida y saludo final"
+};
+var cached;
+function completeTerms(template) {
+  const key = termNames.map((name) => headings[name] + ":\n" + template[name]).join("\n\n");
+  if (cached?.key === key) return cached.value;
+  const value = structureTerms(key, template).catch(() => {
+    if (cached?.value === value) cached = void 0;
+    return { source: "local", fields: template };
+  });
+  cached = { key, value };
+  return value;
+}
+async function structureTerms(text, template) {
+  const properties = Object.fromEntries(termNames.map((name) => [name, {
+    type: "ARRAY",
+    description: headings[name],
+    items: { type: "STRING" }
+  }]));
+  const candidate = await generateGemini({
+    systemInstruction: { parts: [{
+      text: "Completa los ocho campos de la propuesta con el texto suministrado. Copia literalmente cada l\xEDnea en un elemento de su lista, sin encabezados ni vi\xF1etas. Respeta el orden, los ceros iniciales, las tildes y la puntuaci\xF3n final. Incluye las dos l\xEDneas de cierre."
+    }] },
+    contents: [{ role: "user", parts: [{ text }] }],
+    tools: [{ functionDeclarations: [{
+      name: "completar_condiciones",
+      description: "Separar las obligaciones, exclusiones, condiciones y despedida de la cotizaci\xF3n.",
+      parameters: { type: "OBJECT", properties, required: termNames }
+    }] }],
+    toolConfig: { functionCallingConfig: { mode: "ANY" } },
+    generationConfig: { maxOutputTokens: 1800, thinkingConfig: { thinkingLevel: "LOW" } }
+  }, 22e3);
+  const parts = candidate?.content?.parts;
+  const calls = Array.isArray(parts) ? parts.filter((p) => p?.functionCall) : [];
+  const call = calls[0]?.functionCall;
+  if (candidate?.finishReason !== "STOP" || calls.length !== 1 || call.name !== "completar_condiciones" || Object.keys(call.args ?? {}).length !== termNames.length) throw new Error("Respuesta incompleta.");
+  const fields = {};
+  for (const name of termNames) {
+    const lines = call.args[name];
+    if (!Array.isArray(lines) || !lines.every((line) => typeof line === "string")) throw new Error("Campo inv\xE1lido.");
+    const value = lines.map((line) => line.trim().replace(/^[-•–]\s+/, "")).join("\n");
+    if (value !== template[name]) throw new Error("El contenido difiere del modelo.");
+    fields[name] = value;
+  }
+  return { source: "gemini", fields };
+}
 
 // electron/formats.ts
 var converter = import_node_path3.default.resolve(__dirname, "../scripts/formats/convert.py");
@@ -440,7 +516,7 @@ async function run2(action, target, input) {
       (err, out, stderr) => {
         if (!err) return resolve(out);
         const reason = stderr.match(/FORMATO: (.+)/)?.[1];
-        const fallback = action === "read" ? "No se pudo leer la tabla. Comprueba que el PDF provenga del ERP, est\xE9 completo y sin contrase\xF1a." : "No se pudo generar el documento. Revisa la instalaci\xF3n de Word y la carpeta de destino.";
+        const fallback = action === "read" ? "No se pudo leer la tabla. Comprueba que el PDF tenga texto seleccionable y est\xE9 completo y sin contrase\xF1a." : "No se pudo generar el documento. Revisa la instalaci\xF3n de Word y la carpeta de destino.";
         reject(new Error(reason || (stderr.includes("ModuleNotFoundError") || err.code === "ENOENT" ? "Revisa Python y las dependencias de scripts/formats/requirements.txt." : fallback)));
       }
     );
@@ -518,23 +594,29 @@ function registerFormats(getWindow) {
       busy2 = false;
     }
   });
+  import_electron3.ipcMain.handle("formats:complete", async (event, id) => {
+    check(event);
+    const draft = current;
+    if (!draft || id !== draft.data.id) throw new Error("Vuelve a cargar el PDF.");
+    const completion = await completeTerms(draft.data.plantilla);
+    if (draft !== current) throw new Error("La cotizaci\xF3n cambi\xF3.");
+    return completion;
+  });
   import_electron3.ipcMain.handle("formats:export", async (event, request) => {
     const win = check(event);
     if (busy2) throw new Error("La exportaci\xF3n est\xE1 en curso.");
     const draft = current;
-    if (!draft || request.id !== draft.data.id) throw new Error("Vuelve a cargar el PDF del ERP.");
-    const layout = request.layout;
-    if (layout !== "erp" && layout !== "comercial" && layout !== "gloria") throw new Error("Selecciona un formato v\xE1lido.");
+    if (!draft || request.id !== draft.data.id) throw new Error("Vuelve a cargar el PDF.");
+    if (draft.data.incidencias?.length && request.conservarImportes !== true)
+      throw new Error("Revisa las diferencias en los parciales antes de guardar.");
     const fields = { ...draft.data.fields };
-    if (layout === "comercial") {
-      for (const key of fieldNames) {
-        const value = request.fields[key];
-        if (typeof value !== "string" || value.length > 8e3) throw new Error("Revisa la extensi\xF3n de los campos.");
-        fields[key] = value.trim();
-      }
-      if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error("Completa el cliente, la fecha y el asunto.");
-      if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error("El RUC debe tener 11 d\xEDgitos.");
+    for (const key of fieldNames) {
+      const value = request.fields[key];
+      if (typeof value !== "string" || value.length > 8e3) throw new Error("Revisa la extensi\xF3n de los campos.");
+      fields[key] = value.trim();
     }
+    if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error("Completa el cliente, la fecha y el asunto.");
+    if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error("El RUC debe tener 11 d\xEDgitos.");
     busy2 = true;
     try {
       const selection = await import_electron3.dialog.showOpenDialog(win, {
@@ -546,12 +628,9 @@ function registerFormats(getWindow) {
       const stat = await (0, import_promises3.lstat)(draft.source);
       if (stat.mtimeMs !== draft.mtime || stat.size !== draft.size)
         throw new Error("El PDF cambi\xF3 despu\xE9s de la lectura. Vuelve a cargarlo.");
-      const prefix = layout === "gloria" ? "GLORIA " : layout === "erp" ? "ERP " : "COT ";
-      const name = prefix + draft.data.codigo;
+      const name = "COT " + draft.data.codigo;
       const result = await savePair(selection.filePaths[0], name, {
         ...draft.data,
-        source: draft.source,
-        layout,
         fields
       });
       if (current === draft) output = result;

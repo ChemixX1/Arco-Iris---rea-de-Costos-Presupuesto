@@ -7,6 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fieldNames, type ExportResult, type FormatRequest, type FormatSource, type OutputKind } from '../src/formats';
 import { pythonPath } from './quotes';
+import { completeTerms } from './formatAssistant';
 
 const converter = path.resolve(__dirname, '../scripts/formats/convert.py');
 
@@ -19,7 +20,7 @@ async function run(action: 'read' | 'export', target: string, input?: unknown) {
         if (!err) return resolve(out);
         const reason = stderr.match(/FORMATO: (.+)/)?.[1];
         const fallback = action === 'read'
-          ? 'No se pudo leer la tabla. Comprueba que el PDF provenga del ERP, esté completo y sin contraseña.'
+          ? 'No se pudo leer la tabla. Comprueba que el PDF tenga texto seleccionable y esté completo y sin contraseña.'
           : 'No se pudo generar el documento. Revisa la instalación de Word y la carpeta de destino.';
         reject(new Error(reason || (stderr.includes('ModuleNotFoundError') || err.code === 'ENOENT'
           ? 'Revisa Python y las dependencias de scripts/formats/requirements.txt.' : fallback)));
@@ -95,23 +96,29 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
       return data;
     } finally { busy = false; }
   });
+  ipcMain.handle('formats:complete', async (event, id: string) => {
+    check(event);
+    const draft = current;
+    if (!draft || id !== draft.data.id) throw new Error('Vuelve a cargar el PDF.');
+    const completion = await completeTerms(draft.data.plantilla);
+    if (draft !== current) throw new Error('La cotización cambió.');
+    return completion;
+  });
   ipcMain.handle('formats:export', async (event, request: FormatRequest) => {
     const win = check(event);
     if (busy) throw new Error('La exportación está en curso.');
     const draft = current;
-    if (!draft || request.id !== draft.data.id) throw new Error('Vuelve a cargar el PDF del ERP.');
-    const layout = request.layout;
-    if (layout !== 'erp' && layout !== 'comercial' && layout !== 'gloria') throw new Error('Selecciona un formato válido.');
+    if (!draft || request.id !== draft.data.id) throw new Error('Vuelve a cargar el PDF.');
+    if (draft.data.incidencias?.length && request.conservarImportes !== true)
+      throw new Error('Revisa las diferencias en los parciales antes de guardar.');
     const fields = { ...draft.data.fields };
-    if (layout === 'comercial') {
-      for (const key of fieldNames) {
-        const value = request.fields[key];
-        if (typeof value !== 'string' || value.length > 8000) throw new Error('Revisa la extensión de los campos.');
-        fields[key] = value.trim();
-      }
-      if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error('Completa el cliente, la fecha y el asunto.');
-      if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error('El RUC debe tener 11 dígitos.');
+    for (const key of fieldNames) {
+      const value = request.fields[key];
+      if (typeof value !== 'string' || value.length > 8000) throw new Error('Revisa la extensión de los campos.');
+      fields[key] = value.trim();
     }
+    if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error('Completa el cliente, la fecha y el asunto.');
+    if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error('El RUC debe tener 11 dígitos.');
     busy = true;
     try {
       const selection = await dialog.showOpenDialog(win, {
@@ -122,10 +129,9 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
       const stat = await lstat(draft.source);
       if (stat.mtimeMs !== draft.mtime || stat.size !== draft.size)
         throw new Error('El PDF cambió después de la lectura. Vuelve a cargarlo.');
-      const prefix = layout === 'gloria' ? 'GLORIA ' : layout === 'erp' ? 'ERP ' : 'COT ';
-      const name = prefix + draft.data.codigo;
+      const name = 'COT ' + draft.data.codigo;
       const result = await savePair(selection.filePaths[0], name, {
-        ...draft.data, source: draft.source, layout, fields,
+        ...draft.data, fields,
       });
       if (current === draft) output = result;
       return result;

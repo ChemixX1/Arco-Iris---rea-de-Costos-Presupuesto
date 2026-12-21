@@ -37,20 +37,30 @@ async function run<T>(request: Operation, report?: (stage: QuoteStage) => void):
   }
   const script = request.action === 'inspect' || request.action === 'repair'
     ? path.resolve(__dirname, '../scripts/quotes/repair_excel.py')
-    : direct && request.action !== 'snapshot' ? 'envio_directo.py' : path.resolve(__dirname, '../scripts/quotes/local_review.py');
+    : direct && request.action !== 'snapshot' ? connector : path.resolve(__dirname, '../scripts/quotes/local_review.py');
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
     const child = execFile(python,['-B','-X','utf8','-u',script],{
       cwd:root, windowsHide:true, encoding:'utf8', maxBuffer:4*1024*1024,
-    }, (err,out) => {
-      if (err) return reject(new Error('No se pudo ejecutar Cotizaciones. Revisa la instalación.'));
+    }, (err,out,stderr) => {
+      if (err) {
+        if (err.code === 'ENOENT') return reject(new Error('No se encontró Python o la carpeta Script Cotizaciones.'));
+        if (/ModuleNotFoundError|ImportError/.test(stderr)) {
+          return reject(new Error('Faltan componentes de Python. Revisa las dependencias de Script Cotizaciones.'));
+        }
+        return reject(new Error(request.action === 'send'
+          ? 'No se pudo confirmar el envío. Revisa la ficha en el ERP antes de reintentar.'
+          : 'No se pudo ejecutar Cotizaciones. Revisa la instalación.'));
+      }
       try {
         const result = JSON.parse(out);
         if (result.error) return reject(new Error(result.error));
         if (!result.data) throw new Error();
         resolve(result.data);
       } catch {
-        reject(new Error('La respuesta de Cotizaciones no es válida.'));
+        reject(new Error(request.action === 'send'
+          ? 'No se pudo confirmar el envío. Revisa la ficha en el ERP antes de reintentar.'
+          : 'La respuesta de Cotizaciones no es válida.'));
       }
     });
     if (report && child.stderr) {
@@ -82,23 +92,24 @@ async function prepareFile(source: string, stamp: string, options: QuoteOptions,
     return { preview, source, stamp };
   } catch (original) {
     // La reparación solo se intenta durante la lectura. No reintentar envíos ni fallos de conexión.
-    if (!/\.(xlsx|xlsm)$/i.test(source) || !['read', 'structure', 'validate'].includes(stage)) throw original;
+    if (!/\.xl[st][xm]$/i.test(source) || !['read', 'structure', 'validate'].includes(stage)) throw original;
     const scan = await run<Inspection>({ action:'inspect', source, options }).catch(() => null);
     if (!scan?.counts || !Object.keys(scan.counts).length) throw original;
     report('repair');
     const selected = await chooseExcelRepairs(scan.counts, scan.hint?.words).catch(() => null);
-    // Las correcciones pueden depender entre sí. No guardar una reparación parcial.
+    // La copia debe superar todas las comprobaciones locales. Si Gemini omite una
+    // herramienta, completar las correcciones deterministas, nunca adivinar una columna.
     const localTools = Object.keys(scan.counts) as RepairTool[];
     if (scan.hint && selected?.column !== scan.hint.field) throw original;
-    if (selected && !localTools.every(tool => selected.tools.includes(tool))) throw original;
+    const complete = selected && localTools.every(tool => selected.tools.includes(tool));
     if (stamp !== await validFile(source)) throw new Error('El archivo cambió. Vuelve a seleccionarlo.');
     const copy = await run<Omit<ExcelRepair, 'withAI'>>({
-      action:'repair', source, options, tools: selected?.tools ?? localTools, column: selected?.column,
+      action:'repair', source, options, tools: localTools, column: selected?.column,
     }, track);
     if (!copy.name || path.basename(copy.name) !== copy.name || !copy.changes || !(copy.count > 0)) {
       throw new Error('No se pudo confirmar la copia corregida.');
     }
-    const repair = { ...copy, withAI: !!selected };
+    const repair = { ...copy, withAI: !!complete || !!scan.hint };
     if (!existsSync(connector)) {
       report('erp');
       return { preview: { repair, local: {count:repair.count} }, source, stamp };

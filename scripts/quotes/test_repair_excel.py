@@ -43,6 +43,22 @@ class TestRepair(unittest.TestCase):
                              ["xl/worksheets/sheet1.xml"])
         self.assertEqual(load_workbook(copy, data_only=True).active["F2"].value, 36)
 
+    def test_product_and_sum_recover_only_the_cache_in_the_copy(self):
+        self.sheet["F2"] = "=+PRODUCT(D2:E2)"
+        self.sheet.append([2, "Acabado", "M2", 1.5, 10.01, "=ROUND((E3*D3),2)"])
+        self.sheet.append(["Total", None, None, None, None, "=ROUND(SUM(F2:F3),2)"])
+        self.assertEqual(self.scan()["counts"], {"normalize": 1, "recalculate": 3})
+        original = self.source.read_bytes()
+        result = self.fix()
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(self.source.read_bytes(), original)
+        copy = self.source.with_name(result["name"])
+        formulas = load_workbook(copy).active
+        values = load_workbook(copy, data_only=True).active
+        for coordinate, amount in (("F2", 36), ("F3", 15.02), ("F4", 51.02)):
+            self.assertEqual(formulas[coordinate].value, self.sheet[coordinate].value)
+            self.assertEqual(values[coordinate].value, amount)
+
     def test_never_publishes_partial_or_inconsistent_edits(self):
         self.sheet.append(["Total", None, None, None, None, 40])
         self.scan()

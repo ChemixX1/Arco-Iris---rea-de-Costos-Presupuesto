@@ -2,18 +2,19 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check, CloudUpload,
-  LoaderCircle, Plus, RotateCw, X,
+  LoaderCircle, Plus, RotateCw, SquarePen, X,
 } from 'lucide-react';
 import '@fontsource/montserrat/600.css';
 import { QuoteFilePreview } from './QuoteFilePreview';
-import { QuoteAssistant } from './QuoteAssistant';
+import { QuoteAdvice, QuoteAssistant } from './QuoteAssistant';
 import { QuoteNotices, useQuoteError } from './QuoteNotices';
 import { useQuoteHelp } from './quoteHelp';
 import { LocalSummary, QuoteActivity, RepairSummary, useQuoteActivity } from './QuoteActivity';
 import { QuoteProgress } from './QuoteProgress';
 import { QuoteReviewDialog } from './QuoteReviewDialog';
 import { QuoteSend } from './QuoteSend';
-import type { QuoteErpMode, QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
+import type { QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
+import { activeEntry, addEntry, emptyDestination, type Entry } from './quoteQueue';
 import { excelExtensions, isExcel, isMissingConnector } from '../../quotes';
 import { FileArt } from './FileArt';
 import { QuoteHistory } from './QuoteHistory';
@@ -27,12 +28,6 @@ interface Attempt {
   file: File;
   settings: QuoteModalOptions;
   resolution?: QuoteResolution;
-}
-
-interface Entry {
-  file: File;
-  state: 'pending' | 'reading' | 'done' | 'kept' | 'error' | 'local';
-  receipt?: string;
 }
 
 function fileSize(bytes: number) {
@@ -93,21 +88,32 @@ function QuotesPanel({ active }: { active: boolean }) {
   const queueRef = useRef<HTMLUListElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
 
-  const [mode, setMode] = useState<QuoteErpMode>('completar');
-  const [erpCode, setErpCode] = useState('');
-  const [requester, setRequester] = useState('');
-  const [paymentCondition, setPaymentCondition] = useState('');
-  const [overheadPct, setOverheadPct] = useState('');
-  const [profitPct, setProfitPct] = useState('');
-
+  const picker = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(() => emptyDestination());
+  const [selectedFile, setSelectedFile] = useState<File>();
   const [entries, setEntries] = useState<Entry[]>([]);
+  const next = activeEntry(entries, selectedFile);
+  const { mode, erpCode, ruc, requester, paymentCondition, overheadPct, profitPct } = next?.destination ?? draft;
+
+  function editDestination(patch: Partial<Entry['destination']>) {
+    if (!next) setDraft(previous => ({ ...previous, ...patch }));
+    else setEntries(items => items.map(item => item.file === next.file
+      ? { ...item, destination: { ...item.destination, ...patch } } : item));
+  }
+
+  function focusFile(file: File) {
+    setSelectedFile(file);
+    setMessage('');
+    if (activity.file !== file) activity.reset();
+    codeInputRef.current?.focus({ preventScroll: true });
+    panel.current?.parentElement?.scrollTo(0, 0);
+  }
   const activity = useQuoteActivity();
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [previewNames, setPreviewNames] = useState({ pdf: '', excel: '' });
   const [pendingOptions, setPendingOptions] = useState<(Attempt & {required: RequiredQuoteOptions}) | null>(null);
   const [review, setReview] = useState<(Attempt & {data: QuoteReview}) | null>(null);
   const [running, setRunning] = useState(false);
-  const [ruc,setRuc] = useState('');
   const [plan,setPlan] = useState<{file:File;data:QuotePreview}|null>(null);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
@@ -155,41 +161,38 @@ function QuotesPanel({ active }: { active: boolean }) {
   function removeFile(file: File) {
     if (activity.file === file) activity.reset();
     setEntries(items => items.filter(item => item.file !== file));
-    setErpCode('');
+    if (file === selectedFile) setSelectedFile(undefined);
     setMessage('');
   }
 
-  function selectFiles(files: File[], pdf: boolean) {
+  function selectFiles(files: File[], pdf?: boolean) {
     if (running) return;
     const selected = success ? [] : [...entries];
     const rejected = new Set<string>();
-    let detectedCode = '';
     for (const file of files) {
-      if (!(pdf ? /\.pdf$/i.test(file.name) : isExcel(file.name)) || file.name.startsWith('~$')) {
-        rejected.add(pdf ? 'Selecciona archivos PDF.' : 'Selecciona un libro de Excel.');
+      const allowed = (pdf !== false && /\.pdf$/i.test(file.name)) || (pdf !== true && isExcel(file.name));
+      if (!allowed || file.name.startsWith('~$')) {
+        rejected.add(pdf == null ? 'Selecciona PDF o Excel.' : pdf ? 'Selecciona archivos PDF.' : 'Selecciona un libro de Excel.');
       } else if (selected.some(item => item.file.name.toLowerCase() === file.name.toLowerCase())) {
         rejected.add('Ya hay un archivo con ese nombre. Quítalo para sustituirlo.');
       } else {
-        selected.push({ file, state: 'pending' });
-        if (!detectedCode) {
-          const match = file.name.match(/(?:^|[^a-z0-9])CS-(\d+)-(\d{1,6})(?![a-z0-9])/i);
-          if (match) {
-            const number = match[2].padStart(6, '0');
-            detectedCode = match[1] === '001' ? number : 'CS-' + match[1] + '-' + number;
-          }
-        }
+        // El borrador manual solo se aplica al primer archivo. Los demás conservan su propio destino.
+        selected.push(addEntry(file, selected.length ? emptyDestination(mode) : draft));
       }
     }
     if (selected.length) {
       if (success) activity.reset();
       setEntries(selected);
-      if (success || !erpCode.trim() || selected.length > 1) setErpCode(selected.length === 1 ? detectedCode : '');
+      if (!entries.length || success) {
+        setSelectedFile(selected[0].file);
+        setDraft(emptyDestination(mode));
+      }
     }
     warn([...rejected].join(' '));
   }
 
   function update(file: File, state: Entry['state'], receipt?: string) {
-    setEntries(prev => prev.map(item => item.file === file ? { file, state, receipt } : item));
+    setEntries(prev => prev.map(item => item.file === file ? { ...item, state, receipt } : item));
   }
 
   function detail(err:unknown) {
@@ -200,10 +203,16 @@ function QuotesPanel({ active }: { active: boolean }) {
   async function prepare(file:File, settings = defaults, resolution?: QuoteResolution) {
     const api=window.electronAPI?.quotes;
     if (!api) return warn(desktopMessage);
-    if (running || plan) return;
+    if (running || plan || next?.file !== file) return;
+    setSelectedFile(file);
     if (mode==='completar' && erpCode.trim() && !validErpCode(erpCode)) {
       warn('Revisa el código ERP.');
       codeInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (mode === 'crear' && ruc && !/^\d{11}$/.test(ruc)) {
+      warn('El RUC debe contener 11 dígitos.');
+      codeInputRef.current?.focus();
       return;
     }
     if (mode==='crear' && (!validPercent(overheadPct) || !validPercent(profitPct))) {
@@ -247,7 +256,7 @@ function QuotesPanel({ active }: { active: boolean }) {
       if (data.previous === data.count) {
         activity.advance('send', 'skipped', 'Cotización ya registrada');
         update(file, data.kept ? 'kept' : 'done', data.code);
-        setErpCode('');
+        setDraft(emptyDestination(mode));
       } else {
         activity.advance('send', 'paused');
         update(file, 'pending');
@@ -274,7 +283,7 @@ function QuotesPanel({ active }: { active: boolean }) {
       activity.advance('send', 'done');
       update(file,'done',receipt.code);
       setRevision(v=>v+1);
-      setErpCode('');
+      setDraft(emptyDestination(mode));
     } catch(err){
       const reason = detail(err);
       activity.fail(reason);
@@ -286,8 +295,6 @@ function QuotesPanel({ active }: { active: boolean }) {
     }
   }
 
-  const next=entries.find(entry=>entry.state==='pending') ?? entries.find(entry=>entry.state==='error')
-    ?? entries.find(entry=>entry.state==='local');
   const retrying = next?.state === 'error' || next?.state === 'local';
   useEffect(()=>{
     if (!active) setPreviewFile(null);
@@ -303,7 +310,14 @@ function QuotesPanel({ active }: { active: boolean }) {
     <div ref={panel} className="qt" onDragOver={e => e.preventDefault()} onDrop={e => e.preventDefault()}>
       <div className="qt-header">
         <h1><img src={uploadIcon} alt="" draggable={false} />Subir Cotización</h1>
-        <button type="button" className="qt-folder qt-explore" title="Explorar archivos Excel generados para la lectura">
+        <input hidden type="file" ref={picker} multiple accept={['.pdf', ...excelExtensions].join(',')}
+          onChange={event => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = '';
+            if (files.length) selectFiles(files);
+          }} />
+        <button type="button" className="qt-folder qt-explore" disabled={running}
+          title="Seleccionar archivos de Excel o PDF" onClick={() => picker.current?.click()}>
           <img src={excelIcon} alt="" width={18} height={18} draggable={false} />
           Explorar archivos
         </button>
@@ -329,7 +343,7 @@ function QuotesPanel({ active }: { active: boolean }) {
                 disabled={running}
                 aria-pressed={selected}
                 className={`qt-mode-btn${selected ? ' is-selected' : ''}`}
-                onClick={() => setMode(item.id)}
+                onClick={() => editDestination({ mode: item.id })}
               >
                 {selected && (
                   <motion.span
@@ -344,6 +358,16 @@ function QuotesPanel({ active }: { active: boolean }) {
           })}
         </legend>
 
+        {count > 1 && next && <label className="qt-destination-file">
+          Destino para
+          <select value={next.file.name} disabled={running} onChange={event => {
+            const entry = entries.find(item => item.file.name === event.target.value);
+            if (entry) focusFile(entry.file);
+          }}>
+            {entries.filter(item => item.state !== 'done' && item.state !== 'kept').map(item =>
+              <option key={item.file.name} value={item.file.name}>{item.file.name}</option>)}
+          </select>
+        </label>}
         <div className={`qt-erp-fields${mode === 'completar' ? ' is-single' : ''}`}>
           <label className="qt-subbox qt-subbox-code">
             <span className="qt-subbox-title">
@@ -356,7 +380,8 @@ function QuotesPanel({ active }: { active: boolean }) {
               maxLength={mode==='completar'?18:11}
               placeholder={mode==='completar'?'000000':'RUC'}
               value={mode==='completar'?erpCode:ruc}
-              onChange={e => mode==='completar'?setErpCode(e.target.value.toUpperCase()):setRuc(e.target.value.replace(/\D/g,''))}
+              onChange={e => editDestination(mode === 'completar'
+                ? { erpCode: e.target.value.toUpperCase() } : { ruc: e.target.value.replace(/\D/g, '') })}
             />
           </label>
 
@@ -375,7 +400,7 @@ function QuotesPanel({ active }: { active: boolean }) {
                   disabled={running}
                   placeholder="Opcional"
                   value={requester}
-                  onChange={e => setRequester(e.target.value.toLocaleUpperCase('es-PE'))}
+                  onChange={e => editDestination({ requester: e.target.value.toLocaleUpperCase('es-PE') })}
                 />
               </label>
 
@@ -386,7 +411,7 @@ function QuotesPanel({ active }: { active: boolean }) {
                   disabled={running}
                   placeholder="Opcional"
                   value={paymentCondition}
-                  onChange={e => setPaymentCondition(e.target.value.toLocaleUpperCase('es-PE'))}
+                  onChange={e => editDestination({ paymentCondition: e.target.value.toLocaleUpperCase('es-PE') })}
                 />
               </label>
 
@@ -401,7 +426,7 @@ function QuotesPanel({ active }: { active: boolean }) {
                     placeholder="0"
                     aria-invalid={!validPercent(overheadPct)}
                     value={overheadPct}
-                    onChange={e => setOverheadPct(e.target.value)}
+                    onChange={e => editDestination({ overheadPct: e.target.value })}
                   />
                   <span>%</span>
                 </div>
@@ -418,7 +443,7 @@ function QuotesPanel({ active }: { active: boolean }) {
                     placeholder="0"
                     aria-invalid={!validPercent(profitPct)}
                     value={profitPct}
-                    onChange={e => setProfitPct(e.target.value)}
+                    onChange={e => editDestination({ profitPct: e.target.value })}
                   />
                   <span>%</span>
                 </div>
@@ -441,7 +466,7 @@ function QuotesPanel({ active }: { active: boolean }) {
         {count > 0 && (
           <ul className="qt-queue light-scroll" ref={queueRef}>
             {entries.map(({ file, state, receipt }) => (
-              <li key={file.name} data-state={state}>
+              <li key={file.name} data-state={state} data-selected={count > 1 && file === next?.file}>
                 <button type="button" className="qt-preview-trigger" disabled={running}
                   aria-label={`Previsualizar ${file.name}`}
                   onPointerEnter={() => warmPreview(file)} onFocus={() => warmPreview(file)}
@@ -458,7 +483,10 @@ function QuotesPanel({ active }: { active: boolean }) {
                 {state === 'kept' && <span className="qt-size">Sin cambios</span>}
                 {state === 'local' && <span className="qt-size" title="Validado localmente, sin enviar al ERP">Validado</span>}
                 {(state === 'pending' || state === 'error' || state === 'local') && count > 1 && <button className="qt-icon" disabled={running}
-                  aria-label="Preparar envío" onClick={()=>prepare(file)}><CloudUpload size={18}/></button>}
+                  aria-label={file === next?.file ? 'Preparar envío' : 'Editar destino de ' + file.name}
+                  title={file === next?.file ? 'Preparar envío' : 'Editar destino'}
+                  onClick={() => file === next?.file ? prepare(file) : focusFile(file)}>
+                  {file === next?.file ? <CloudUpload size={18}/> : <SquarePen size={18}/>}</button>}
                 {(count > 1 || state !== 'reading') && <button className="qt-icon qt-remove" disabled={running} aria-label={`Quitar ${file.name}`}
                   onClick={() => removeFile(file)}>
                   <X size={18} strokeWidth={3} />
@@ -472,11 +500,12 @@ function QuotesPanel({ active }: { active: boolean }) {
       <section className="qt-state" aria-label="Carga de cotizaciones">
         <QuoteProgress value={progress} />
         <QuoteActivity rows={activity.rows} file={activity.file} />
+        {help && <QuoteAdvice help={help} />}
         {activity.repair && <RepairSummary repair={activity.repair} />}
         {activity.local && !activity.repair && <LocalSummary review={activity.local} />}
         <div className="qt-state-actions">
           {success ? <button className="qt-primary" onClick={() => {
-            activity.reset(); setEntries([]); setErpCode(''); setMessage('');
+            activity.reset(); setEntries([]); setSelectedFile(undefined); setMessage('');
           }}>
             Nueva carga <Plus size={17}/></button> :
             <button className="qt-primary" disabled={!next || running} onClick={()=>next && prepare(next.file)}>
@@ -486,7 +515,7 @@ function QuotesPanel({ active }: { active: boolean }) {
         </div>
       </section>
       <QuoteHistory revision={revision} disabled={running} select={code=>{
-        setMode('completar'); setErpCode(code.replace(/^CS-001-/,''));
+        editDestination({mode: 'completar', erpCode: code.replace(/^CS-001-/, '')});
         setMessage(''); codeInputRef.current?.focus();
         panel.current?.parentElement?.scrollTo(0,0);
       }}/>
@@ -505,7 +534,8 @@ function QuotesPanel({ active }: { active: boolean }) {
           setReview(null);
           void prepare(review.file, review.settings, resolution);
         }} />}
-      {plan && <QuoteSend data={plan.data} busy={running} send={send} close={()=>setPlan(null)}/>}
+      {plan && <QuoteSend data={plan.data} fileName={activity.repair?.name ?? plan.file.name}
+        busy={running} send={send} close={()=>setPlan(null)}/>}
     </div>
   );
 }

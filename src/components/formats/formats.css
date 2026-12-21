@@ -304,151 +304,23 @@
 .fm-paper .fm-blank i { display: block; width: 80%; height: .6em; margin: .48em; background: #e6e8eb; }
 .fm-paper .fm-total { background: #faf1ce; font-weight: bold; }
 .fm-paper footer { display: flex; justify-content: space-between; padding: .8em 1.5em; background: black; color: white; font-size: .78em; margin-top: auto; }
-.is-erp .fm-paper { aspect-ratio: 581/842; padding: 1.2em; }
-.is-erp .fm-letterhead { border: 1px solid; padding: .65em; }
-.is-erp .fm-details { border: none; }
-.is-erp .fm-paper :is(th,footer) { background: white; color: black; }
-.is-erp .fm-paper td { padding-block: .65em; }
-
-/* Vista previa especializada para el formato ERP de Gloria */
-.fm-gloria-son-pill {
-  margin-top: 10px;
-  padding: 7px 11px;
-  border-radius: 7px;
-  background: #3e454c;
-  color: #ffffff;
-  font: 600 11px/1.3 'Montserrat', sans-serif;
-  letter-spacing: 0.01em;
-}
-.fm-gloria-engine-card {
-  border-color: #d6dce8;
-  background: linear-gradient(180deg, #fbfcff 0%, #f5f7fb 100%);
-}
-.fm-engine-badge {
-  display: inline-flex !important;
-  width: fit-content;
-  margin-top: 0 !important;
-  margin-bottom: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #171827;
-  color: #ffffff;
-  font-size: 11.5px !important;
-  font-weight: 600;
-}
-.fm-engine-badge svg { color: #38bdf8 !important; }
-.fm-gloria-engine-card > div:not(.fm-engine-badge) svg { color: #16a34a !important; }
-
-.is-gloria .fm-paper {
-  padding: 1.15em 1.25em;
-  gap: 0.25em;
-}
-.fm-gloria-top {
-  display: grid;
-  grid-template-columns: 34% 1fr;
-  gap: 1em;
-  align-items: center;
-  margin-bottom: 0.65em;
-}
-.fm-gloria-logo-box {
-  border: 0.7px solid #111111;
-  padding: 0.25em 0.3em;
+.fm-gemini {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #ffffff;
-  aspect-ratio: 141 / 68;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin-bottom: 18px;
+  font-size: 13px;
 }
-.fm-gloria-logo-box img {
-  width: 96%;
-  height: 92%;
-  object-fit: contain;
-}
-.fm-gloria-meta {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.78em;
-  line-height: 1.25;
-}
-.fm-gloria-meta small {
-  font-size: 0.85em;
-  color: #333;
-}
-.fm-gloria-section-title {
-  font-weight: 700;
-  font-size: 0.82em;
-  margin-bottom: 0.15em;
-}
-.fm-gloria-provider {
-  display: grid;
-  grid-template-columns: 1fr 23%;
-  border: 0.7px solid #111111;
-  font-size: 0.72em;
-  margin-bottom: 0.45em;
-}
-.fm-gloria-prov-rows > div {
-  padding: 0.18em 0.35em;
-  border-bottom: 0.6px solid #444;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fm-gloria-prov-rows > div:last-child { border-bottom: none; }
-.fm-gloria-sig-box {
-  border-left: 0.7px solid #111111;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.12em;
-  background: #ffffff;
-}
-.fm-gloria-sig-box img {
-  width: 96%;
-  height: 95%;
-  object-fit: contain;
-}
-.fm-gloria-code {
-  border: 0.7px solid #111111;
-  text-align: center;
-  font-weight: 700;
-  font-size: 0.78em;
-  padding: 0.18em;
-  margin-bottom: 0.35em;
-}
-.is-gloria .fm-paper table {
-  margin: 0.2em 0 0.55em;
-}
-.is-gloria .fm-paper td {
-  padding-block: 0.32em;
-}
-.fm-gloria-closing {
-  margin-top: auto;
-  display: grid;
-  grid-template-columns: 1fr 41%;
-  gap: 0.45em;
-  align-items: end;
-}
-.fm-gloria-son {
-  background: #3e454c;
-  color: #ffffff;
-  padding: 0.38em 0.55em;
-  font-size: 0.68em;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fm-gloria-totals {
-  margin: 0 !important;
-  font-size: 0.72em !important;
-}
-.fm-gloria-totals td {
-  text-align: center !important;
-  padding: 0.22em 0.3em !important;
-}
-.fm-gloria-totals .is-final {
-  font-weight: 700;
-}
+.fm-gemini svg { color: var(--accent); }
+.fm-gemini div { flex: 1 1 200px; }
+.fm-gemini b { font-weight: 600; }
+.fm-gemini p { margin-top: 3px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.fm-gemini button { align-self: center; margin-left: auto; }
 .fm-preview .fm-paper { max-height: 354px; overflow: hidden; }
 .fm-preview .fm-paper p, .fm-preview .fm-details div, .fm-preview td { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fm-primary { background: var(--ink); color: white; padding: 13px; width: 100%; margin-top: 14px; border-radius: 11px; }
@@ -466,6 +338,10 @@
   .fm-card { padding: 14px; }
   .fm-drop strong { font-size: 13px; }
   .fm-tabs { gap: 13px; }
+}
+@container format (max-width: 660px) {
+  .fm-grid { grid-template-columns: minmax(0, 1fr); }
+  .fm-preview { position: static; }
 }
 @media (max-height: 780px) {
   .fm-preview .fm-canvas { padding-block: 10px; }

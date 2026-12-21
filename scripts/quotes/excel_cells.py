@@ -6,7 +6,7 @@ vacíos. Los resultados ya guardados y los errores de Excel se conservan.
 """
 
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, Inexact, InvalidOperation, localcontext
 from itertools import product
 from unicodedata import normalize
 
@@ -67,15 +67,29 @@ def _choices(cell, source, field, unit):
     return (decimal(_numero(text, field)),), True, glyph
 
 
+def _formula_cache(formula, pattern, amount):
+    """Admite un signo + inicial, paréntesis y redondeo explícito a céntimos."""
+    body = formula[1:].strip().removeprefix("+").strip() if formula.startswith("=") else ""
+    rounded = re.fullmatch(r"ROUND\((.*),\s*2\s*\)", body, re.I | re.S | re.ASCII)
+    if rounded:
+        body = rounded[1].strip()
+    if body.startswith("(") and body.endswith(")"):
+        body = body[1:-1].strip()
+    if not re.fullmatch(pattern, body, re.I | re.ASCII):
+        raise ValueError("fórmula no admitida")
+    if not rounded and amount != redondear(amount):
+        raise ValueError("parcial con fracciones de céntimo")
+    return redondear(amount) if rounded else amount
+
+
 def _product_cache(formula, row, columns, amount):
     """Únicamente referencias a cantidad y precio en esta misma fila."""
     q, p = (rf"\$?{get_column_letter(columns[k] + 1)}\$?{row}" for k in ("cantidad", "precio"))
-    expression = rf"(?:{q}\s*\*\s*{p}|{p}\s*\*\s*{q})"
-    if re.fullmatch(rf"=\s*{expression}\s*", formula, re.I) and amount == redondear(amount):
-        return amount
-    if re.fullmatch(rf"=\s*ROUND\(\s*{expression}\s*,\s*2\s*\)\s*", formula, re.I):
-        return redondear(amount)
-    raise ValueError("fórmula no admitida o parcial con fracciones de céntimo")
+    multiply = rf"{q}\s*\*\s*{p}|{p}\s*\*\s*{q}"
+    # PRODUCT(D2:E2) solo equivale a PRODUCT(D2,E2) en columnas contiguas.
+    sep = "[,:]" if abs(columns["cantidad"] - columns["precio"]) == 1 else ","
+    args = rf"{q}\s*{sep}\s*{p}|{p}\s*{sep}\s*{q}"
+    return _formula_cache(formula, rf"{multiply}|PRODUCT\(\s*(?:{args})\s*\)", amount)
 
 
 def _line(row, cells, sources, columns):
@@ -84,7 +98,11 @@ def _line(row, cells, sources, columns):
     for field in ("cantidad", "precio", "subtotal"):
         if field == "subtotal" and (field not in cells or cells[field].value is None):
             continue
-        choices[field], change, glyph = _choices(cells[field], sources[field], field, _texto(cells["um"]))
+        # El lector redondea a diez decimales. Una corrección exige conservar
+        # todos los dígitos significativos de los operandos originales.
+        with localcontext() as ctx:
+            ctx.traps[Inexact] = True
+            choices[field], change, glyph = _choices(cells[field], sources[field], field, _texto(cells["um"]))
         if glyph:
             glyph_field = field
         if change:
@@ -136,10 +154,9 @@ def _summary(raw, cells, sources, first, last, total):
         return {}
     _exigir_soles(source.number_format)
     col = source.column_letter
-    pattern = rf"=\s*SUM\(\s*\$?{col}\$?{first}\s*:\s*\$?{col}\$?{last}\s*\)\s*"
-    if re.fullmatch(pattern, source.value, re.I):
-        return {source.coordinate: ("recalculate", _xml_number(total))}
-    return {}
+    pattern = rf"SUM\(\s*\$?{col}\$?{first}\s*:\s*\$?{col}\$?{last}\s*\)"
+    amount = _formula_cache(source.value, pattern, total)
+    return {source.coordinate: ("recalculate", _xml_number(amount))}
 
 
 def cell_repairs(hoja, formulas, inicio, columnas) -> dict[str, tuple[str, str]]:
@@ -172,6 +189,6 @@ def cell_repairs(hoja, formulas, inicio, columnas) -> dict[str, tuple[str, str]]
                 # La primera interrupción de la tabla cierra el único rango admitido.
                 summary = _summary(raw, cells, sources, first, n - 1, total)
                 total = None
-        except (InvalidOperation, ValueError):
+        except (Inexact, InvalidOperation, ValueError):
             total = None
     return changes | summary

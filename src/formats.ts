@@ -1,13 +1,18 @@
-export type Layout = 'comercial' | 'erp' | 'gloria';
+export const termNames = [
+  'incluye', 'aporta', 'consideraciones', 'pago', 'validez', 'inicio', 'entrega', 'cierre',
+] as const;
+export type FormatTerms = Record<typeof termNames[number], string>;
+export interface FormatCompletion {
+  fields: FormatTerms;
+  source: 'gemini' | 'local';
+}
 export const fieldNames = [
   'cotizacion', 'fecha', 'cliente', 'ruc', 'direccion', 'solicitante', 'descripcion', 'alcance',
-  'incluye', 'aporta', 'consideraciones', 'pago', 'validez', 'inicio', 'entrega',
+  ...termNames,
 ] as const;
 export type Fields = Record<typeof fieldNames[number], string>;
-export type FormatTerms = Pick<Fields,
-  'alcance' | 'incluye' | 'aporta' | 'consideraciones' | 'pago' | 'validez' | 'inicio' | 'entrega'>;
 export interface FormatSource {
-  textos?: Record<'comercial' | 'kallpa', FormatTerms>;
+  plantilla: FormatTerms;
   id: string;
   name: string;
   codigo: string;
@@ -27,18 +32,20 @@ export interface FormatSource {
     total_con_igv?: string;
   };
   avisos: string[];
+  incidencias?: string[];
 }
 
 export interface FormatRequest {
   id: string;
-  layout: Layout;
   fields: Fields;
+  conservarImportes?: boolean;
 }
 
 export interface ExportResult { folder: string; name: string }
 export type OutputKind = 'pdf' | 'docx' | 'folder';
 export interface FormatsAPI {
   read(file: File): Promise<FormatSource>;
+  complete(id: string): Promise<FormatCompletion>;
   exportPair(request: FormatRequest): Promise<ExportResult | null>;
   open(kind: OutputKind): Promise<void>;
   clear(): Promise<void>;

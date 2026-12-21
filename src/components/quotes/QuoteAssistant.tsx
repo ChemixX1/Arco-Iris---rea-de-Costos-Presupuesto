@@ -4,13 +4,13 @@ import type { AssistantTurn } from '../../quotes';
 import type { QuoteHelp } from './quoteHelp';
 import { useQuoteError } from './QuoteNotices';
 
-function QuoteAdvice({ help }: { help: NonNullable<QuoteHelp> }) {
+export function QuoteAdvice({ help }: { help: NonNullable<QuoteHelp> }) {
   return (
     <div className="qt-advice">
       <div role="status">
         <strong>
           {help.pending ? <LoaderCircle className="qt-spin" size={16} /> : <Sparkles size={16} />}
-          {help.pending ? 'Consultando a Gemini…' : help.generated ? 'Asistente IA' : 'Sugerencia local'}
+          {help.pending ? 'Revisando el problema…' : help.generated ? 'Asistente IA' : 'Sugerencia local'}
         </strong>
         <p>{help.text}</p>
       </div>
@@ -68,7 +68,7 @@ export function QuoteAssistant({ working, help }: { working: boolean; help: Quot
     return (
       <form className="qt-prompt" onSubmit={submit}>
         <input ref={inDialog ? input : undefined} value={draft} onChange={e => setDraft(e.target.value)}
-          maxLength={2000} readOnly={waiting} autoComplete="off" placeholder="Establecer Parámetros"
+          maxLength={2000} readOnly={waiting} autoComplete="off" placeholder={help ? 'Pregunta sobre este error' : 'Pregunta sobre tu cotización'}
           aria-label="Pregunta al asistente" />
         <button type="submit" disabled={waiting || help?.pending || !draft.trim()} aria-label="Enviar pregunta">
           {waiting || help?.pending ? <LoaderCircle size={18} className="qt-spin" /> : <ArrowUp size={18} />}
