@@ -167,7 +167,7 @@ async function run(request, report) {
   if (!direct && (request.action === "send" || request.action === "history")) {
     throw new Error("El conector del ERP no est\xE1 instalado. Falta envio_directo.py.");
   }
-  const script = request.action === "inspect" || request.action === "repair" ? import_node_path2.default.resolve(__dirname, "../scripts/quotes/repair_excel.py") : direct ? "envio_directo.py" : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
+  const script = request.action === "inspect" || request.action === "repair" ? import_node_path2.default.resolve(__dirname, "../scripts/quotes/repair_excel.py") : direct && request.action !== "snapshot" ? "envio_directo.py" : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
   const python = await pythonPath();
   return new Promise((resolve, reject) => {
     const child = (0, import_node_child_process.execFile)(python, ["-B", "-X", "utf8", "-u", script], {
@@ -249,6 +249,33 @@ async function prepareFile(source, stamp, options, report) {
     }
   }
 }
+function reportLines(record) {
+  const rows = record.lines ?? record.partidas;
+  if (!Array.isArray(rows) || !rows.every((row) => row && typeof row.descripcion === "string" && typeof row.um === "string" && [row.cantidad, row.precio].every((n) => /^\d+(?:\.\d+)?$/.test(String(n))))) return;
+  return rows.map((row) => ({
+    descripcion: row.descripcion,
+    um: row.um,
+    codigo: String(row.codigo ?? ""),
+    agrupador: String(row.agrupador ?? ""),
+    cantidad: String(row.cantidad),
+    precio: String(row.precio),
+    ...row.item != null && { item: String(row.item) },
+    ...row.subtotal != null && { subtotal: String(row.subtotal) }
+  }));
+}
+var clientName = (value) => value.trim().replace(/\s+/g, " ").toUpperCase();
+async function sentLines(receipt, preview, source, stamp, options) {
+  const sent = reportLines(receipt);
+  if (sent) return sent.length === receipt.count ? sent : void 0;
+  if (preview.count !== receipt.count) return;
+  const planned = reportLines(preview);
+  if (planned) return planned.length === receipt.count ? planned : void 0;
+  if (preview.previous !== 0 || preview.updated !== 0 || preview.kept !== 0 || options.resolution || options.rate || preview.conversionRate || stamp !== await validFile(source)) return;
+  const local = await run({ action: "snapshot", source, options });
+  if (stamp !== await validFile(source) || local.count !== receipt.count || Number(local.total) !== Number(receipt.total)) return;
+  const lines = reportLines(local);
+  return lines?.length === receipt.count ? lines : void 0;
+}
 function registerQuotes(getWindow) {
   const url = process.env.VITE_DEV_SERVER_URL ?? (0, import_node_url.pathToFileURL)(import_node_path2.default.join(__dirname, "../dist/index.html")).href;
   function checkSender(event) {
@@ -256,6 +283,8 @@ function registerQuotes(getWindow) {
     if (!frame || event.senderFrame !== frame || frame.url !== url) throw new Error("Acceso no autorizado.");
   }
   let busy2 = false;
+  let recent;
+  const confirmed = /* @__PURE__ */ new Map();
   let lastRepair;
   let plan = null;
   function reporter(event) {
@@ -277,10 +306,36 @@ function registerQuotes(getWindow) {
     await validFile(copy.path);
     import_electron2.shell.showItemInFolder(copy.path);
   });
-  import_electron2.ipcMain.handle("quotes:history", (event, scope) => {
+  import_electron2.ipcMain.handle("quotes:history", async (event, scope) => {
     checkSender(event);
-    if (scope === "recent" && !(0, import_node_fs.existsSync)(connector)) return null;
-    return run({ action: "history", scope: scope === "dashboard" ? "dashboard" : "recent" });
+    if (scope === "dashboard") return run({ action: "history", scope });
+    recent = void 0;
+    if (!(0, import_node_fs.existsSync)(connector)) return null;
+    const rows = await run({ action: "history", scope: "recent" });
+    checkSender(event);
+    recent = { frame: event.senderFrame, rows };
+    return rows;
+  });
+  import_electron2.ipcMain.handle("quotes:detail", async (event, code) => {
+    checkSender(event);
+    if (!recent || recent.frame !== event.senderFrame || typeof code !== "string" || !code.trim()) return null;
+    const matches = recent.rows.filter((row) => row.code === code);
+    if (matches.length !== 1 || !matches[0].client) return null;
+    const report = matches[0];
+    const rows = await run({ action: "history", scope: "dashboard", code, includeLines: true }).catch(() => []);
+    checkSender(event);
+    const details = Array.isArray(rows) ? rows.filter((row) => row.code === code) : [];
+    const detail = details[0];
+    const client = clientName(report.client);
+    if (details.length > 1 || detail && (clientName(detail.client) !== client || report.clientKey && detail.clientKey && report.clientKey !== detail.clientKey)) return null;
+    const merged = { ...report, ...detail };
+    let lines = (detail && reportLines(detail)) ?? reportLines(report);
+    const sent = confirmed.get(code);
+    if (!lines && sent?.client === client && (merged.amount == null || merged.amount === sent.amount)) {
+      lines = await sent.lines;
+      if (lines) merged.amount ??= sent.amount;
+    }
+    return { ...merged, lines };
   });
   import_electron2.ipcMain.handle("quotes:prepare", async (event, source, options) => {
     checkSender(event);
@@ -303,6 +358,7 @@ function registerQuotes(getWindow) {
           original: source,
           originalStamp: stamp,
           options,
+          preview,
           token: preview.token,
           frame: event.senderFrame,
           expires: Date.now() + 6e5
@@ -317,7 +373,7 @@ function registerQuotes(getWindow) {
     checkSender(event);
     if (busy2 || !plan || plan.frame !== event.senderFrame || !token || token !== plan.token || Date.now() > plan.expires || rates !== "file" && rates !== "erp")
       throw new Error("Actualiza la cotizaci\xF3n antes de enviarla.");
-    const { source, options, stamp, original, originalStamp } = plan;
+    const { source, options, stamp, original, originalStamp, preview } = plan;
     plan = null;
     busy2 = true;
     try {
@@ -327,7 +383,17 @@ function registerQuotes(getWindow) {
       const selected = { ...options, token, rates };
       const report = reporter(event);
       report("send");
-      return await run({ action: "send", source, options: selected }, report);
+      const receipt = await run({ action: "send", source, options: selected }, report);
+      confirmed.delete(receipt.code);
+      if (receipt.verified && receipt.code && typeof preview.client === "string" && preview.client.trim() && receipt.count > 0 && Number.isFinite(Number(receipt.total))) {
+        confirmed.set(receipt.code, {
+          client: clientName(preview.client),
+          amount: Number(receipt.total),
+          lines: sentLines(receipt, preview, source, stamp, options).catch(() => void 0)
+        });
+        if (confirmed.size > 50) confirmed.delete(confirmed.keys().next().value);
+      }
+      return receipt;
     } finally {
       busy2 = false;
     }

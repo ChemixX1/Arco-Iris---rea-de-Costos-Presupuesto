@@ -39,7 +39,7 @@ main[data-section="dashboard"] {
 .hm-top { flex-wrap: wrap; padding: 0 0 2px; }
 .hm-top h1 {
   color: #000;
-  font: 600 clamp(22px, 2.3cqw, 30px)/1.25 'Montserrat', sans-serif;
+  font: 400 clamp(22px, 2.3cqw, 30px)/1.25 'Anta', sans-serif;
   overflow-wrap: anywhere;
 }
 [data-theme="dark"] .hm-top h1 { color: #fff; }

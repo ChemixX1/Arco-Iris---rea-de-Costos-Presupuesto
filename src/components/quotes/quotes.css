@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  font: 600 clamp(30px, 2.5vw, 38px)/1.24 'Google Sans', 'Outfit', sans-serif;
+  font: 400 clamp(30px, 2.5vw, 38px)/1.24 'Anta', sans-serif;
   letter-spacing: -.028em;
 }
 .qt h1 img { width: 1.43em; filter: drop-shadow(0 4px 5px #155bff29); }
@@ -107,9 +107,10 @@
 .qt .qt-explore { gap: 9px; color: #1d2026; font-weight: 600; }
 .qt .qt-explore img { flex: none; }
 .qt-mode-switch {
-  display: inline-grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 3px;
+  display: grid;
+  grid-template-columns: repeat(2, 104px);
+  gap: 4px;
+  margin-inline: auto;
   padding: 4px;
   border-radius: 13px;
   background: #f0f1f5;
@@ -117,7 +118,7 @@
 }
 .qt .qt-mode-btn {
   position: relative;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 6px;
   border: 0;
   border-radius: 9px;
@@ -150,13 +151,7 @@
   --qt-field-shadow: 0 6px 10px -4px rgb(15 23 42 / 28%);
   position: relative;
   width: 100%;
-  min-height: 102px;
-  display: grid;
-  grid-template-columns: clamp(172px, 20cqw, 225px) minmax(0, 1fr);
-  gap: 12px;
-  align-content: center;
   margin-bottom: var(--gap);
-  overflow: hidden;
 }
 .qt-erp-fields {
   display: grid;
@@ -166,6 +161,10 @@
 }
 .qt-erp-fields.is-single {
   grid-template-columns: minmax(0, 275px);
+  justify-content: start;
+}
+.qt-erp-fields.is-single .qt-subbox-code::before {
+  transform-origin: left center;
 }
 .qt-erp-extras {
   min-width: 0;
@@ -185,16 +184,30 @@
   padding: 9px 13px;
   border-radius: 13px;
   background: #ffffff;
-  box-shadow: var(--qt-field-shadow);
   cursor: text;
-  transition: box-shadow var(--fast);
+  isolation: isolate;
+}
+/* El fondo y la sombra se amplían sin mover el texto ni el área del puntero. */
+.qt-subbox::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: inherit;
+  box-shadow: var(--qt-field-shadow);
+  transform: translateZ(0) scale(1);
+  transition: transform 240ms cubic-bezier(.25, .65, .3, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qt-subbox:has(input:enabled):is(:hover, :focus-within)::before {
+    transform: translateZ(0) scale(1.025);
+  }
 }
 .qt-subbox:has(input:disabled) {
   background: #f7f8fa;
   cursor: default;
-}
-.qt-subbox:focus-within {
-  box-shadow: 0 7px 12px -4px rgb(0 91 255 / 38%);
 }
 .qt-subbox-code input {
   font-weight: 600 !important;
@@ -238,7 +251,7 @@
   font-weight: 400;
 }
 .qt-subbox:has(input[aria-invalid="true"]) {
-  box-shadow: 0 6px 10px -4px rgb(220 38 38 / 46%);
+  --qt-field-shadow: 0 6px 10px -4px rgb(220 38 38 / 46%);
   background: #fff8f8;
 }
 .qt-subbox:has(input[aria-invalid="true"]) .qt-subbox-title {
@@ -835,7 +848,7 @@
 .qt-dialog-actions { border-top: 1px solid var(--edge); margin-top: 18px; padding-top: 18px; }
 
 @container quotes (max-width: 940px) {
-  .qt-erp-bar, .qt-erp-fields, .qt-erp-extras { gap: 8px; }
+  .qt-erp-fields, .qt-erp-extras { gap: 8px; }
   .qt-subbox { padding-inline: 9px; }
   .qt-assistant { padding: 12px 10px; }
   .qt-assistant h2 { font-size: 16px; }
@@ -844,20 +857,13 @@
   .qt-pickers { gap: 12px; }
   .qt-history table { font-size: 13px; }
 }
-@container quotes (max-width: 860px) {
-  .qt-erp-fields:not(.is-single) { display: contents; }
-  .qt-erp-extras { grid-column: 1 / -1; }
-}
 @container quotes (max-width: 560px) {
   .qt-header { grid-template-columns: 1fr; }
   .qt-header .qt-explore { justify-self: start; }
   .qt-erp-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container quotes (max-width: 410px) {
-  .qt-erp-bar { grid-template-columns: 1fr; }
-}
 @container quotes (max-width: 705px) {
-  .qt-erp-fields.is-single { grid-template-columns: 1fr; }
+  .qt-erp-fields, .qt-erp-fields.is-single { grid-template-columns: 1fr; }
   .qt-pickers { grid-template-columns: 1fr; }
   .qt-tools { flex-wrap: wrap; }
   .qt-state { row-gap: 24px; }
@@ -886,7 +892,6 @@
 }
 @media (max-height: 760px) {
   .qt { --space: 16px; --gap: 14px; padding-top: 2px; }
-  .qt-erp-bar { min-height: 88px; padding-block: 12px; }
   .qt-subbox { min-height: 54px; padding: 7px 11px; }
   .qt h1 { font-size: 28px; }
   .qt-toolbar { padding-block: 13px; }

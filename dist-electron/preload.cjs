@@ -20,7 +20,8 @@ var quotes = {
   },
   prepare: (file, options) => import_electron.ipcRenderer.invoke("quotes:prepare", import_electron.webUtils.getPathForFile(file), options),
   send: (token, rates) => import_electron.ipcRenderer.invoke("quotes:send", token, rates),
-  history: (scope = "recent") => import_electron.ipcRenderer.invoke("quotes:history", scope)
+  history: (scope = "recent") => import_electron.ipcRenderer.invoke("quotes:history", scope),
+  detail: (code) => import_electron.ipcRenderer.invoke("quotes:detail", code)
 };
 import_electron.contextBridge.exposeInMainWorld("electronAPI", {
   formats,

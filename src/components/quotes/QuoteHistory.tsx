@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw, Search, SquarePen, X } from 'lucide-react';
 import historyIcon from '../../assets/quote-history.svg';
-import { demoReports } from '../../data/demoReports';
+import { demoQuoteDetail, demoReports } from '../../data/demoReports';
 import { isMissingConnector, type QuoteReport } from '../../quotes';
 import { useQuoteError } from './QuoteNotices';
+import { QuoteHistoryPreview } from './QuoteHistoryPreview';
 
 const normalize = (text:string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const pageSize = 5;
@@ -20,6 +21,7 @@ export function QuoteHistory({revision, select, disabled}: {
   const [reload,setReload]=useState(0);
   const [query,setQuery]=useState('');
   const [page,setPage]=useState(0);
+  const [view, setView] = useState<{report: QuoteReport; demo: boolean}>();
 
   useEffect(() => {
     let active = true;
@@ -69,7 +71,7 @@ export function QuoteHistory({revision, select, disabled}: {
   const offset = page * pageSize;
   const pageCount = Math.ceil(filtered.length / pageSize);
   const firstPage = Math.max(0, Math.min(page - 2, pageCount - 5));
-  return (
+  return (<>
     <section className="qt-panel qt-history qt-live" aria-label="Cotizaciones del ERP">
       <div className="qt-row qt-toolbar">
         <h2><img src={historyIcon} width={24} height={24} alt="" draggable={false} />Historial de ERP</h2>
@@ -106,11 +108,23 @@ export function QuoteHistory({revision, select, disabled}: {
                 </td>
               </tr>
             ) : filtered.slice(offset, offset + pageSize).map(r => (
-              <tr key={r.code}>
+              <tr key={r.code} className={disabled ? undefined : 'qt-history-entry'}
+                onClick={() => {
+                  if (!disabled) setView({ report: demo ? demoQuoteDetail(r) : r, demo });
+                }}>
                 <td>
-                  <button className="qt-open" disabled={demo || disabled || r.state !== 'EMITIDO'} onClick={() => select(r.code)}>
-                    {r.code}
-                  </button>
+                  <div className="qt-history-code">
+                    <button type="button" className="qt-open" disabled={disabled} aria-haspopup="dialog">
+                      {r.code}
+                    </button>
+                    {!demo && r.state === 'EMITIDO' && (
+                      <button type="button" className="qt-use-code" disabled={disabled}
+                        aria-label={`Completar ${r.code}`} title="Usar código para completar"
+                        onClick={event => { event.stopPropagation(); select(r.code); }}>
+                        <SquarePen size={15} />
+                      </button>
+                    )}
+                  </div>
                 </td>
                 <td title={r.client}>{r.client}</td>
                 <td title={r.subject}>{r.subject}</td>
@@ -143,5 +157,6 @@ export function QuoteHistory({revision, select, disabled}: {
         )}
       </div>
     </section>
-  );
+    {view && <QuoteHistoryPreview {...view} close={() => setView(undefined)} />}
+  </>);
 }

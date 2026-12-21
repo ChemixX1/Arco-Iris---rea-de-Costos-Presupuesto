@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Check, CloudUpload,
   LoaderCircle, Plus, RotateCw, X,
@@ -309,14 +309,14 @@ function QuotesPanel({ active }: { active: boolean }) {
         </button>
       </div>
 
-      <motion.section
+      <motion.fieldset
         layout
         layoutDependency={mode}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         className="qt-panel qt-erp-bar"
         aria-label="Datos de destino ERP"
       >
-        <div className="qt-mode-switch" role="group" aria-label="Modo de carga ERP">
+        <legend className="qt-mode-switch" aria-label="Modo de carga ERP">
           {([
             { id: 'crear', label: 'Crear' },
             { id: 'completar', label: 'Completar' },
@@ -342,7 +342,7 @@ function QuotesPanel({ active }: { active: boolean }) {
               </button>
             );
           })}
-        </div>
+        </legend>
 
         <div className={`qt-erp-fields${mode === 'completar' ? ' is-single' : ''}`}>
           <label className="qt-subbox qt-subbox-code">
@@ -361,76 +361,72 @@ function QuotesPanel({ active }: { active: boolean }) {
           </label>
 
           {/* Campos opcionales exclusivos del modo Crear */}
-          <AnimatePresence initial={false} mode="popLayout">
-            {mode === 'crear' && (
-              <motion.div
-                key="crear-extra-fields"
-                initial={{ opacity: 0, x: -6 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -8 }}
-                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="qt-erp-extras"
-              >
-                <label className="qt-subbox">
-                  <span className="qt-subbox-title">Solicitante</span>
+          {mode === 'crear' && (
+            <motion.div
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="qt-erp-extras"
+            >
+              <label className="qt-subbox">
+                <span className="qt-subbox-title">Solicitante</span>
+                <input
+                  type="text"
+                  disabled={running}
+                  placeholder="Opcional"
+                  value={requester}
+                  onChange={e => setRequester(e.target.value.toLocaleUpperCase('es-PE'))}
+                />
+              </label>
+
+              <label className="qt-subbox">
+                <span className="qt-subbox-title">Condición de Pago</span>
+                <input
+                  type="text"
+                  disabled={running}
+                  placeholder="Opcional"
+                  value={paymentCondition}
+                  onChange={e => setPaymentCondition(e.target.value.toLocaleUpperCase('es-PE'))}
+                />
+              </label>
+
+              <label className="qt-subbox qt-subbox-pct">
+                <span className="qt-subbox-title">Gastos Generales</span>
+                <div className="qt-pct-wrap">
                   <input
                     type="text"
+                    inputMode="decimal"
                     disabled={running}
-                    placeholder="Opcional"
-                    value={requester}
-                    onChange={e => setRequester(e.target.value.toLocaleUpperCase('es-PE'))}
+                    maxLength={6}
+                    placeholder="0"
+                    aria-invalid={!validPercent(overheadPct)}
+                    value={overheadPct}
+                    onChange={e => setOverheadPct(e.target.value)}
                   />
-                </label>
+                  <span>%</span>
+                </div>
+              </label>
 
-                <label className="qt-subbox">
-                  <span className="qt-subbox-title">Condición de Pago</span>
+              <label className="qt-subbox qt-subbox-pct">
+                <span className="qt-subbox-title">Utilidad</span>
+                <div className="qt-pct-wrap">
                   <input
                     type="text"
+                    inputMode="decimal"
                     disabled={running}
-                    placeholder="Opcional"
-                    value={paymentCondition}
-                    onChange={e => setPaymentCondition(e.target.value.toLocaleUpperCase('es-PE'))}
+                    maxLength={6}
+                    placeholder="0"
+                    aria-invalid={!validPercent(profitPct)}
+                    value={profitPct}
+                    onChange={e => setProfitPct(e.target.value)}
                   />
-                </label>
-
-                <label className="qt-subbox qt-subbox-pct">
-                  <span className="qt-subbox-title">Gastos Generales</span>
-                  <div className="qt-pct-wrap">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      disabled={running}
-                      maxLength={6}
-                      placeholder="0"
-                      aria-invalid={!validPercent(overheadPct)}
-                      value={overheadPct}
-                      onChange={e => setOverheadPct(e.target.value)}
-                    />
-                    <span>%</span>
-                  </div>
-                </label>
-
-                <label className="qt-subbox qt-subbox-pct">
-                  <span className="qt-subbox-title">Utilidad</span>
-                  <div className="qt-pct-wrap">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      disabled={running}
-                      maxLength={6}
-                      placeholder="0"
-                      aria-invalid={!validPercent(profitPct)}
-                      value={profitPct}
-                      onChange={e => setProfitPct(e.target.value)}
-                    />
-                    <span>%</span>
-                  </div>
-                </label>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                  <span>%</span>
+                </div>
+              </label>
+            </motion.div>
+          )}
         </div>
-      </motion.section>
+      </motion.fieldset>
 
       <section className="qt-panel qt-files" aria-labelledby="qt-files-title">
         <h2 id="qt-files-title">

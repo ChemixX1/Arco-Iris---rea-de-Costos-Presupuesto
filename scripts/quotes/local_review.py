@@ -11,7 +11,7 @@ def stage(name):
     print("QT_STAGE:" + name, file=sys.stderr, flush=True)
 
 
-def validate_file(source, options):
+def validate_file(source, options, *, include_lines=False):
     from cotiza.control import cambio, leer, usar_m2, validar
 
     doc = leer(source, options.get("sheet") or None)
@@ -31,10 +31,19 @@ def validate_file(source, options):
     count = len(doc["partidas"])
     if result["diferencias"] or result["desvios"]:
         raise ValueError("Hay diferencias entre los importes calculados y los del archivo. Revisa las partidas y los totales.")
-    return {"count": count, "date": header.get("fecha") or "", "total": result["calculado"]["total"]}
+    summary = {"count": count, "date": header.get("fecha") or "", "total": result["calculado"]["total"]}
+    if include_lines and header.get("moneda") != "DOLARES_AMERICANOS":
+        fields = ("item", "agrupador", "descripcion", "um", "cantidad", "precio", "subtotal", "codigo")
+        summary["lines"] = [{k: str(row.get(k) or "") for k in fields} for row in doc["partidas"]]
+        for line in summary["lines"]:
+            if not line["codigo"]:
+                line["codigo"] = options.get("service") or ""
+    return summary
 
 
 def review(request):
+    if request.get("action") == "snapshot":
+        return validate_file(request["source"], request["options"], include_lines=True)
     local = validate_file(request["source"], request["options"])
     stage("erp")
     # Una revisión correcta solo acredita la lectura y el cotejo. Nunca autoriza un envío.

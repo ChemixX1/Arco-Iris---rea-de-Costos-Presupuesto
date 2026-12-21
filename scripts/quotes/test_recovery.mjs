@@ -97,6 +97,7 @@ function fixture(t, { offline = false, name = 'prueba', args = { tools: Object.k
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall }] } }] });
   });
   return { source, dir, stages, fetch, reveal: name => invoke('reveal-repair', name),
+    history: () => invoke('history', 'recent'), detail: code => invoke('detail', code),
     prepare: () => invoke('prepare', source, { mode: 'crear' }),
     send: token => invoke('send', token, 'file') };
 }
@@ -209,5 +210,62 @@ print(json.dumps(result))
       await assert.rejects(send(token), /archivo cambió/);
     }
     await assert.rejects(send(token), /Actualiza/);
+  }
+});
+
+test('detalle del historial exige un código reciente único del mismo cliente y emisor', async t => {
+  const connector = join(sandbox, root, 'envio_directo.py');
+  t.after(() => rmSync(connector));
+  writeFileSync(connector, `
+import json, sys
+req = json.load(sys.stdin)
+assert req["action"] == "history"
+def record(code):
+    return dict(code=code, client="Empresa", clientKey="demo", date="01/02/2026", subject="Obra", state="EMITIDO")
+if req["scope"] == "recent":
+    rows = [record(x) for x in ["A", "B", "C", "C", "D"]]
+else:
+    assert req["scope"] == "dashboard" and req["includeLines"]
+    row = record(req["code"])
+    row["payment"] = "Contado"
+    row["partidas"] = [dict(descripcion="Transporte", um="GLB", cantidad=1, precio=300)]
+    if req["code"] == "B":
+        row["clientKey"] = "otro"
+    rows = [row, row] if req["code"] == "D" else [row]
+print(json.dumps({"data":rows}))
+`);
+  const {history, detail} = fixture(t);
+  assert.equal(await detail('A'), null);
+  await history();
+  await assert.rejects(handlers.get('quotes:detail')({senderFrame:{url}}, 'A'), /no autorizado/);
+  for (const code of ['B', 'C', 'D', 'E']) assert.equal(await detail(code), null);
+  const report = await detail('A');
+  assert.equal(report.payment, 'Contado');
+  assert.deepEqual(report.lines, [{descripcion:'Transporte', um:'GLB', cantidad:'1', precio:'300', codigo:'', agrupador:''}]);
+});
+
+test('sin líneas del ERP, solo el envío completo verificado con el mismo total permite respaldar el detalle', async t => {
+  const connector = join(sandbox, root, 'envio_directo.py');
+  t.after(() => rmSync(connector));
+  for (const [verified, total, previous, expectLine] of [[true, 120, 0, true], [false, 120, 0, false],
+    [true, 121, 0, false], [true, 120, 1, false]]) {
+    writeFileSync(connector, `
+import json, sys
+req = json.load(sys.stdin)
+row = dict(code="A", client="Empresa", clientKey="demo", date="01/02/2026", subject="Obra", state="EMITIDO")
+if req["action"] == "history":
+    data = [row]
+elif req["action"] == "preview":
+    data = dict(row, token="prueba", count=${previous + 1}, previous=${previous}, kept=0, updated=0)
+else:
+    data = dict(row, verified=${verified ? 'True' : 'False'}, count=${previous + 1}, total="${total}")
+print(json.dumps({"data":data}))
+`);
+    const {prepare, send, history, detail} = fixture(t, { name:'presupuesto' });
+    const {token} = await prepare();
+    assert.equal((await send(token)).verified, verified);
+    await history();
+    const report = await detail('A');
+    assert.equal(report.lines?.[0]?.descripcion, expectLine ? 'Ejemplo' : undefined);
   }
 });

@@ -6,8 +6,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { askAssistant, chooseExcelRepairs } from './quoteAssistant';
-import { isExcel, type ExcelRepair, type QuoteOptions, type QuotePreparation, type QuoteProgressEvent,
-  type QuoteReceipt, type QuoteReport, type QuoteStage, type Rates, type RepairCounts, type RepairTool } from '../src/quotes';
+import { isExcel, type ExcelRepair, type QuoteOptions, type QuotePreparation, type QuotePreview, type QuoteProgressEvent,
+  type QuoteReceipt, type QuoteReport, type QuoteReportLine, type QuoteStage, type Rates, type RepairCounts, type RepairTool } from '../src/quotes';
 
 const root = path.join(__dirname, '..', 'src', 'components', 'Script Cotizaciones');
 const connector = path.join(root, 'envio_directo.py');
@@ -25,8 +25,8 @@ export async function pythonPath(preferRuntime = false) {
   return existsSync(venv) ? venv : 'python';
 }
 
-type Operation = {action:'history'; scope:'recent'|'dashboard'}
-  | {action:'preview'|'send'|'inspect'; source:string; options:QuoteOptions}
+type Operation = {action:'history'; scope:'recent'|'dashboard'; code?:string; includeLines?:boolean}
+  | {action:'preview'|'send'|'inspect'|'snapshot'; source:string; options:QuoteOptions}
   | {action:'repair'; source:string; options:QuoteOptions; tools:RepairTool[]; column?:string};
 type Inspection = { counts: RepairCounts; hint: { words:string[]; field:string } | null };
 
@@ -37,7 +37,7 @@ async function run<T>(request: Operation, report?: (stage: QuoteStage) => void):
   }
   const script = request.action === 'inspect' || request.action === 'repair'
     ? path.resolve(__dirname, '../scripts/quotes/repair_excel.py')
-    : direct ? 'envio_directo.py' : path.resolve(__dirname, '../scripts/quotes/local_review.py');
+    : direct && request.action !== 'snapshot' ? 'envio_directo.py' : path.resolve(__dirname, '../scripts/quotes/local_review.py');
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
     const child = execFile(python,['-B','-X','utf8','-u',script],{
@@ -115,6 +115,36 @@ async function prepareFile(source: string, stamp: string, options: QuoteOptions,
   }
 }
 
+type ReportSource = { lines?: QuoteReportLine[]; partidas?: QuoteReportLine[] };
+function reportLines(record: ReportSource) {
+  const rows = record.lines ?? record.partidas;
+  if (!Array.isArray(rows) || !rows.every(row => row && typeof row.descripcion === 'string' &&
+    typeof row.um === 'string' && [row.cantidad, row.precio].every(n => /^\d+(?:\.\d+)?$/.test(String(n))))) return;
+  return rows.map(row => ({
+    descripcion: row.descripcion, um: row.um, codigo: String(row.codigo ?? ''), agrupador: String(row.agrupador ?? ''),
+    cantidad: String(row.cantidad), precio: String(row.precio),
+    ...(row.item != null && {item:String(row.item)}), ...(row.subtotal != null && {subtotal:String(row.subtotal)}),
+  }));
+}
+
+const clientName = (value:string) => value.trim().replace(/\s+/g, ' ').toUpperCase();
+
+async function sentLines(receipt: QuoteReceipt, preview: QuotePreview, source:string, stamp:string, options:QuoteOptions) {
+  const sent = reportLines(receipt);
+  if (sent) return sent.length === receipt.count ? sent : undefined;
+  if (preview.count !== receipt.count) return;
+  const planned = reportLines(preview);
+  if (planned) return planned.length === receipt.count ? planned : undefined;
+  // El archivo representa el envío completo únicamente si todas las partidas son nuevas y en soles.
+  if (preview.previous !== 0 || preview.updated !== 0 || preview.kept !== 0 || options.resolution ||
+      options.rate || preview.conversionRate || stamp !== await validFile(source)) return;
+  const local = await run<ReportSource & {count:number; total:string}>({action:'snapshot',source,options});
+  if (stamp !== await validFile(source) || local.count !== receipt.count ||
+      Number(local.total) !== Number(receipt.total)) return;
+  const lines = reportLines(local);
+  return lines?.length === receipt.count ? lines : undefined;
+}
+
 export function registerQuotes(getWindow: () => BrowserWindow | null) {
   const url = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
   function checkSender(event: IpcMainInvokeEvent) {
@@ -123,9 +153,11 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
   }
 
   let busy = false;
+  let recent: { frame:Electron.WebFrameMain | null; rows:QuoteReport[] } | undefined;
+  const confirmed = new Map<string, {client:string; amount:number; lines:ReturnType<typeof sentLines>}>();
   let lastRepair: { name:string; path:string } | undefined;
   let plan: { source:string; options:QuoteOptions; stamp:string; token:string;
-    original:string; originalStamp:string;
+    original:string; originalStamp:string; preview:QuotePreview;
     frame:Electron.WebFrameMain; expires:number } | null = null;
 
   function reporter(event: IpcMainInvokeEvent) {
@@ -148,11 +180,38 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     await validFile(copy.path);
     shell.showItemInFolder(copy.path);
   });
-  ipcMain.handle('quotes:history', (event, scope?: string) => {
+  ipcMain.handle('quotes:history', async (event, scope?: string) => {
     checkSender(event);
+    if (scope === 'dashboard') return run<QuoteReport[]>({action:'history', scope});
     // El historial de Cotizaciones distingue la ausencia del archivo de una lista vacía.
-    if (scope === 'recent' && !existsSync(connector)) return null;
-    return run<QuoteReport[]>({action:'history', scope:scope === 'dashboard' ? 'dashboard' : 'recent'});
+    recent = undefined;
+    if (!existsSync(connector)) return null;
+    const rows = await run<QuoteReport[]>({action:'history', scope:'recent'});
+    checkSender(event);
+    recent = { frame:event.senderFrame, rows };
+    return rows;
+  });
+  ipcMain.handle('quotes:detail', async (event, code:string):Promise<QuoteReport | null> => {
+    checkSender(event);
+    if (!recent || recent.frame !== event.senderFrame || typeof code !== 'string' || !code.trim()) return null;
+    const matches = recent.rows.filter(row => row.code === code);
+    if (matches.length !== 1 || !matches[0].client) return null;
+    const report = matches[0];
+    const rows = await run<QuoteReport[]>({action:'history', scope:'dashboard', code, includeLines:true}).catch(() => []);
+    checkSender(event);
+    const details = Array.isArray(rows) ? rows.filter(row => row.code === code) : [];
+    const detail = details[0];
+    const client = clientName(report.client);
+    if (details.length > 1 || (detail && (clientName(detail.client) !== client ||
+        (report.clientKey && detail.clientKey && report.clientKey !== detail.clientKey)))) return null;
+    const merged = { ...report, ...detail };
+    let lines = (detail && reportLines(detail)) ?? reportLines(report);
+    const sent = confirmed.get(code);
+    if (!lines && sent?.client === client && (merged.amount == null || merged.amount === sent.amount)) {
+      lines = await sent.lines;
+      if (lines) merged.amount ??= sent.amount;
+    }
+    return { ...merged, lines };
   });
   ipcMain.handle('quotes:prepare', async (event, source:string, options:QuoteOptions) => {
     checkSender(event);
@@ -170,7 +229,7 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
       }
       if ('token' in preview && preview.previous < preview.count && event.senderFrame) {
         plan = {source:prepared.source, stamp:prepared.stamp, original:source, originalStamp:stamp,
-          options, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
+          options, preview, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
       }
       return preview;
     } finally { busy = false; }
@@ -180,7 +239,7 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     if (busy || !plan || plan.frame !== event.senderFrame || !token || token !== plan.token ||
         Date.now() > plan.expires || (rates !== 'file' && rates !== 'erp'))
       throw new Error('Actualiza la cotización antes de enviarla.');
-    const {source, options, stamp, original, originalStamp} = plan;
+    const {source, options, stamp, original, originalStamp, preview} = plan;
     plan = null;
     busy = true;
     try {
@@ -190,7 +249,18 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
       const selected = {...options,token,rates};
       const report = reporter(event);
       report('send');
-      return await run<QuoteReceipt>({action:'send',source,options:selected}, report);
+      const receipt = await run<QuoteReceipt>({action:'send',source,options:selected}, report);
+      confirmed.delete(receipt.code);
+      if (receipt.verified && receipt.code && typeof preview.client === 'string' && preview.client.trim() &&
+          receipt.count > 0 && Number.isFinite(Number(receipt.total))) {
+        // Respaldo efímero. Una lectura auxiliar fallida nunca convierte un envío exitoso en error.
+        confirmed.set(receipt.code, {
+          client:clientName(preview.client), amount:Number(receipt.total),
+          lines:sentLines(receipt, preview, source, stamp, options).catch(() => undefined),
+        });
+        if (confirmed.size > 50) confirmed.delete(confirmed.keys().next().value!);
+      }
+      return receipt;
     } finally { busy = false; }
   });
 }

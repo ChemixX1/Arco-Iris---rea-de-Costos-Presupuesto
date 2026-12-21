@@ -28,7 +28,9 @@
 }
 
 .input-pill-zoom,
-.input-pill-zoom input {
+.input-pill-zoom input,
+html[data-theme="light"] .qt :is(.qt-subbox, .qt-prompt, .qt-search):has(input:enabled),
+html[data-theme="light"] .qt :is(input:not([type]), input[type="text"], input[type="search"], textarea):enabled {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='22'%3E%3Cpath d='M5 3h6M8 3v16M5 19h6' stroke='black' stroke-width='2'/%3E%3C/svg%3E") 8 11, text;
   caret-color: black;
 }

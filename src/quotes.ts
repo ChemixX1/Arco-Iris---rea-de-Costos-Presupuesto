@@ -36,13 +36,14 @@ export interface QuoteReport {
   client: string;
   subject: string;
   state: string;
-  // Solo en el Inicio: leídos de la ficha del ERP. Importe en soles sin IGV.
+  // Datos de la ficha del ERP. Importe en soles sin IGV.
   amount?: number | null;
   amountPending?: boolean;
   currency?: 'PEN' | 'USD' | null;
   area?: string | null;
   requester?: string | null;
   payment?: string | null;
+  lines?: QuoteReportLine[];
 }
 
 export type Rates = 'erp' | 'file';
@@ -64,6 +65,10 @@ export interface QuoteLine {
   precio: string;
   cantidad: string;
   codigo: string;
+}
+export interface QuoteReportLine extends QuoteLine {
+  item?: string;
+  subtotal?: string;
 }
 export interface QuoteReview {
   key: string;
@@ -99,6 +104,7 @@ export type QuotePreparation =
   | { repair: ExcelRepair; blocked: string };
 
 export interface QuotePreview {
+  lines?: QuoteReportLine[];
   code: string;
   client: string;
   subject: string;
@@ -114,6 +120,7 @@ export interface QuotePreview {
   token: string;
 }
 export interface QuoteReceipt {
+  lines?: QuoteReportLine[];
   code: string;
   count: number;
   total: string;
@@ -128,6 +135,7 @@ export interface QuotesAPI {
   onStage: (callback: (stage: QuoteProgressEvent) => void) => () => void;
   prepare: (file: File, options: QuoteOptions) => Promise<QuotePreparation>;
   send: (token: string, rates: Rates) => Promise<QuoteReceipt>;
+  detail: (code: string) => Promise<QuoteReport | null>;
   history(scope: 'dashboard'): Promise<QuoteReport[]>;
   history(scope?: 'recent'): Promise<QuoteReport[] | null>;
 }
