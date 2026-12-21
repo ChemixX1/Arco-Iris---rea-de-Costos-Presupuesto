@@ -9,7 +9,7 @@ interface Props {
 }
 
 const amount = (n?: string) =>
-  n ? Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 }) : '—';
+  n ? Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }) : '—';
 
 function KallpaList({ value }: { value?: string }) {
   const lines = value?.split(/\r?\n/).map(s => s.trim().replace(/^[-–•]\s*/, '')).filter(Boolean);

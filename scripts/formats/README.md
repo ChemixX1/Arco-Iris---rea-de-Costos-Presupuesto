@@ -4,10 +4,16 @@ La opción **Formato** trabaja con PDF locales del ERP con texto seleccionable, 
 
 ## Uso
 
-1. Arrastra un PDF al recuadro **PDF del ERP**. En modo automático, Gloria conserva el modelo ERP y los demás clientes usan el modelo comercial.
+1. Arrastra el informe a **PDF del ERP** y, para recuperar las unidades del presupuesto, añade el **Excel original**. Pulsa **Analizar cotización**.
 2. Revisa las partidas y el total en **Ver partidas**. Los importes se conservan tal como aparecen en el archivo. Se avisa de diferencias de un céntimo o compatibles con el redondeo del precio unitario. Se conservan los parciales impresos y se comprueba la suma de la oferta.
 3. Para una propuesta comercial, comprueba el destinatario, el alcance y las condiciones. El alcance inicial se forma con los agrupadores del PDF. Si la ejecución figura como cero días, se busca el plazo en las observaciones. En Kallpa los textos se completan con el modelo y la firma del gerente se inserta al final.
 4. **Generar PDF y Word** permite elegir una carpeta. La aplicación crea una subcarpeta para cada exportación sin sobrescribir las anteriores.
+
+## Unidades originales
+
+La comparación usa la descripción, el agrupador y el metrado. Cuando coinciden, solo se reemplaza la unidad que difiere del Excel. Si el PDF muestra 1 global, se recuperan el metrado y el precio unitario cuando se identifica una única partida y el parcial cuadra al céntimo. Por ejemplo, 1 GLB de S/ 200 vuelve a mostrarse como 8 HH de S/ 25. Para comprobar un parcial en soles a partir de precios en dólares, el Excel debe indicar el tipo de cambio.
+
+Revisa **Unidades corregidas** y los avisos antes de generar Word y PDF. Los parciales y el total se mantienen. Si faltan datos o hay coincidencias ambiguas, la partida conserva los valores del PDF.
 
 ## Modelos
 

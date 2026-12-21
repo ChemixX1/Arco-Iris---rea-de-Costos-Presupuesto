@@ -8,11 +8,14 @@ const labels = {
   append: 'Agregar como nueva',
 } as const;
 
-function Line({ title, value }: { title: string; value: QuoteLine }) {
+function Line({ title, value, original }: {
+  title: string; value: QuoteLine; original?: { quantity: string; unit: string };
+}) {
   return <div className="qt-version">
     <h3>{title}</h3>
     <strong>{value.descripcion}</strong>
     <p>{[value.agrupador, value.codigo].filter(Boolean).join(' · ')}</p>
+    {original && <p>Metrado original · {original.quantity} {original.unit}</p>}
     <b>{value.cantidad} {value.um} × S/ {value.precio}</b>
   </div>;
 }
@@ -41,16 +44,18 @@ export function QuoteReviewDialog({ review, fileName, close, confirm }: {
       </div>
       <p className="qt-review-source">{review.code} · {review.client}</p>
       <p className="qt-review-file">{fileName}</p>
+      {review.conversionRate && <p className="qt-conversion">Precios en soles · US$ 1 = S/ {review.conversionRate}</p>}
       <p className="qt-review-hint">
         Las partidas que coinciden se conservan. Elige qué hacer con cada diferencia.
         {review.extraCount > 0 && ' Se mantienen también las partidas adicionales del ERP.'}
       </p>
       <div className="qt-review-list light-scroll">
-        {review.conflicts.map(({ sourceIndex, targetIndex, source, target, item }, i) => (
+        {review.conflicts.map(({ sourceIndex, targetIndex, source, target, item, original }, i) => (
           <fieldset key={sourceIndex} className="qt-comparison" aria-label={`Partida ${targetIndex + 1}`}>
             <div className="qt-versions">
               <Line title={`ERP · Partida ${targetIndex + 1}`} value={target} />
-              <Line title={`Archivo · Partida ${sourceIndex + 1}${item ? ' · Ítem ' + item : ''}`} value={source} />
+              <Line title={`Archivo · Partida ${sourceIndex + 1}${item ? ' · Ítem ' + item : ''}`}
+                value={source} original={original} />
             </div>
             <div className="qt-choices">
               {(Object.keys(labels) as LineChoice[]).map(choice => (

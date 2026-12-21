@@ -2,7 +2,77 @@ import { useEffect, useRef, useState } from 'react';
 import { CloudUpload, X } from 'lucide-react';
 import type { QuotePreview, Rates } from '../../quotes';
 
-const money = (value:string) => 'S/ ' + Number(value).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Los importes ya se calcularon con Decimal. Conservar la precisión del precio unitario.
+function amount(value: string) {
+  const [whole, fraction = ''] = String(value).split('.');
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + fraction.padEnd(2, '0');
+}
+
+const money = (value: string) => 'S/ ' + amount(value);
+
+function UnitChanges({ data }: { data: QuotePreview }) {
+  const changes = data.unitChanges;
+  if (!changes?.length) return null;
+  return (
+    <section className="qt-money" aria-label="Unidades de medida">
+      <div className="qt-row">
+        <b>Unidades ajustadas al ERP</b>
+        <span>{changes.length === 1 ? '1 partida' : `${changes.length} partidas`}</span>
+      </div>
+      {!!data.globalized && <div className="qt-conversion">
+        Las partidas en HH, SC/D o sin unidad compatible se registran como 1 global por el importe de cada partida.
+      </div>}
+      {!!data.squareMeters && <div className="qt-conversion">
+        M se registra como M2 con el mismo metrado. Verifica que corresponda cobrar por superficie.
+      </div>}
+      <details>
+        <summary>Ver cambios por partida</summary>
+        <div className="light-scroll">
+          <table>
+            <thead><tr><th>Partida</th><th>Archivo</th><th>ERP</th><th>P. unit. ERP</th></tr></thead>
+            <tbody>
+              {changes.map((line, i) => (
+                <tr key={i}>
+                  <td>{line.description}</td><td>{line.sourceQuantity} {line.sourceUnit}</td>
+                  <td>{line.quantity} {line.unit}</td><td>{money(line.price)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  );
+}
+
+function Conversion({ data }: { data: QuotePreview }) {
+  const { conversion, conversionRate } = data;
+  if (!conversionRate) return null;
+  if (!conversion) return <p className="qt-conversion">US$ 1 = S/ {conversionRate}</p>;
+  return (
+    <section className="qt-money" aria-label="Conversión a soles">
+      <div className="qt-row"><span>Costo directo por enviar</span><span>US$ 1 = S/ {conversionRate}</span></div>
+      <p>US$ {amount(conversion.usd)} <span aria-hidden="true">→</span> <b>{money(conversion.pen)}</b></p>
+      <details>
+        <summary>Ver precios por partida</summary>
+        <div className="light-scroll">
+          <table>
+            <thead><tr><th>Partida</th><th>Archivo</th><th>P. unit. US$</th><th>ERP</th><th>P. unit. S/</th><th>Parcial S/</th></tr></thead>
+            <tbody>
+              {conversion.lines.map((line, i) => (
+                <tr key={i}>
+                  <td>{line.description}</td><td>{line.sourceQuantity} {line.sourceUnit}</td>
+                  <td>{amount(line.priceUsd)}</td><td>{line.quantity} {line.unit}</td>
+                  <td>{amount(line.pricePen)}</td><td>{amount(line.subtotalPen)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  );
+}
 
 export function QuoteSend({data, fileName, busy, close, send}:{
   data: QuotePreview; fileName:string; busy:boolean; close:()=>void; send:(rates:Rates)=>void;
@@ -28,7 +98,8 @@ export function QuoteSend({data, fileName, busy, close, send}:{
         <strong>{data.client}</strong><p>{data.subject}</p>
         <p className="qt-source-name">{fileName}</p>
       </div>
-      {data.conversionRate && <p className="qt-conversion">Precios en dólares convertidos a soles · TC {data.conversionRate}</p>}
+      <UnitChanges data={data} />
+      <Conversion data={data} />
       {data.kept > 0 && <p className="qt-conversion">Diferencias en las que se conserva el ERP · {data.kept}</p>}
       <div className={data.updated ? 'qt-figures qt-with-updates' : 'qt-figures'}>
         <div>Sin cambios<b>{data.previous}</b></div>

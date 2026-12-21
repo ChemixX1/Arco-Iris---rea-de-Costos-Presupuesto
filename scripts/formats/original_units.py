@@ -3,7 +3,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from contextlib import closing
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 from pathlib import Path
 from zipfile import BadZipFile
@@ -11,7 +11,10 @@ from zipfile import BadZipFile
 from openpyxl import load_workbook
 from cotiza.agrupadores import Agrupadores
 from cotiza.descripciones import ordenar_descripcion
-from cotiza.excel import _COLUMNAS, _RESUMEN, _clave, _filas, _numero, _texto
+from cotiza.control import cambio, redondear
+from cotiza.excel import (_CABECERA, _COLUMNAS, _DIVISA, _DOLARES, _MONEDAS, _RESUMEN,
+                          _cabecera, _clave, _filas, _numero, _texto)
+from cotiza.unidades import GLOBALES, clave_um
 
 
 def _header(row):
@@ -19,11 +22,9 @@ def _header(row):
     columns = {}
     repeated = set()
     for index, cell in row.items():
-        label = _clave(_texto(cell))
+        label = _clave(_DIVISA.sub("", _DOLARES.sub("", _texto(cell))))
         name = _COLUMNAS.get(label)
-        if label in ("unidmed", "undmed", "unidmedida", "undmedida"):
-            name = "um"
-        if name in ("descripcion", "cantidad", "um", "agrupador", "item"):
+        if name in ("descripcion", "cantidad", "um", "agrupador", "item", "precio", "subtotal"):
             if name in columns:
                 repeated.add(name)
             columns[name] = index
@@ -32,9 +33,31 @@ def _header(row):
     if "partida" in columns:
         columns.setdefault("item" if "descripcion" in columns else "descripcion", columns.pop("partida"))
     if {"descripcion", "cantidad", "um"} <= columns.keys():
-        if repeated:
+        if repeated - {"precio", "subtotal"}:
             raise ValueError("Hay columnas repetidas en el Excel original. Revisa la tabla de partidas.")
-        return columns
+        return {k: v for k, v in columns.items() if k not in repeated}
+
+
+def _prices(row, columns, quantity, usd):
+    """Los importes solo aportan evidencia para deshacer una partida de 1 global."""
+    values = {}
+    for name in ("precio", "subtotal"):
+        cell = row.get(columns.get(name))
+        if cell is None:
+            continue
+        try:
+            usd = usd or bool(_DOLARES.search(_texto(cell) + " " + cell.number_format))
+            values[name] = _numero(cell, name, usd=usd)
+        except ValueError:
+            return {}
+    if "precio" in values:
+        product = redondear(Decimal(quantity) * Decimal(values["precio"]))
+        if "subtotal" in values and product != redondear(Decimal(values["subtotal"])):
+            return {}
+        values["subtotal"] = str(product)
+    if usd:
+        values["usd"] = True
+    return values
 
 
 def _sheet(sheet):
@@ -42,16 +65,27 @@ def _sheet(sheet):
     groups = Agrupadores()
     lines = []
     codes = set()
+    currency = {}
+    usd = False
     for number, row in _filas(sheet):
         header = _header(row)
         if header:
             if columns:
                 raise ValueError(f"Hay varias tablas en {sheet.title}. Deja solo la tabla del presupuesto.")
             columns = header
+            usd = currency.get("moneda") == "DOLARES_AMERICANOS" or any(
+                _DOLARES.search(_texto(row[columns[k]])) for k in ("precio", "subtotal") if k in columns)
             continue
         if not columns:
-            for cell in row.values():
+            for index, cell in row.items():
                 codes.update(re.findall(r"\bCS-\d+-\d+\b", _texto(cell).upper()))
+                field = _CABECERA.get(_clave(_texto(cell).partition(":")[0]))
+                if field in ("moneda", "valor_cambio"):
+                    try:
+                        _cabecera({i: c for i, c in row.items() if i >= index}, currency)
+                    except ValueError:
+                        # Una tasa ambigua impide cotejar importes entre monedas.
+                        currency["ambiguo"] = True
             continue
 
         values = {name: _texto(row.get(index)) for name, index in columns.items()}
@@ -71,11 +105,18 @@ def _sheet(sheet):
         if unit and (row[columns["um"]].data_type == "e" or unit in ("-", "—") or unit.isdecimal()):
             unit = ""
         lines.append(dict(descripcion=description, cantidad=quantity, um=unit,
-                          agrupador=groups.partida(item, description, explicito=group)))
+                          agrupador=groups.partida(item, description, explicito=group),
+                          **_prices(row, columns, quantity, usd)))
     if columns:
         if len(codes) > 1:
             raise ValueError("Hay varios códigos CS en la cabecera del Excel original.")
-        return dict(codigo=next(iter(codes), ""), partidas=lines)
+        result = dict(codigo=next(iter(codes), ""), partidas=lines)
+        if currency.get("valor_cambio") and not currency.get("ambiguo"):
+            try:
+                result["tasa"] = str(cambio(currency["valor_cambio"]))
+            except ValueError:
+                pass
+        return result
 
 
 def read_original(path):
@@ -118,45 +159,105 @@ def _text(value):
     return " ".join(re.sub(r"[\u0300-\u036f]", "", normal).split())
 
 
-def _index(lines):
+def _in_pdf_currency(original, currency):
+    """Solo comparar importes en la misma moneda. Nunca inferir el tipo de cambio."""
+    soles = _MONEDAS.get(currency.strip().upper()) == "SOLES"
+    for source in original["partidas"]:
+        if not soles or not source.get("usd"):
+            yield source
+            continue
+        row = dict(source)
+        row.pop("subtotal", None)
+        if original.get("tasa") and "precio" in row:
+            price = (Decimal(row["precio"]) * Decimal(original["tasa"])).quantize(Decimal("0.0000000001"), ROUND_HALF_UP)
+            row.update(precio=format(price.normalize(), "f"), subtotal=str(redondear(Decimal(row["cantidad"]) * price)))
+        yield row
+
+
+def _index(lines, field):
     # Los números de ítem no son estables al pasar por el ERP.
     result = defaultdict(lambda: defaultdict(list))
     for line in lines:
-        key = (_text(line["descripcion"]), Decimal(line["cantidad"]))
+        if field not in line:
+            continue
+        value = Decimal(line[field])
+        key = (_text(line["descripcion"]), redondear(value) if field == "subtotal" else value)
         result[key][_text(line.get("agrupador", ""))].append(line)
     return result
 
 
-def _matched_units(original, erp):
-    source = _index(original)
-    matched = {}
-    for key, groups in _index(erp).items():
+def _pairs(original, erp, field):
+    source = _index(original, field)
+    for key, groups in _index(erp, field).items():
         available = source.get(key, {})
         for group, lines in groups.items():
             candidates = available.get(group, []) if group else []
             # Sin grupo en un documento solo se admite una correspondencia inequívoca.
             if len(available) == len(groups) == 1 and (not group or "" in available):
                 candidates = next(iter(available.values()))
-            units = {row["um"] for row in candidates}
-            # Las repeticiones solo son intercambiables con la misma UM y multiplicidad.
-            if len(candidates) == len(lines) and len(units) == 1 and "" not in units:
-                unit = units.pop()
-                matched.update((line["item"], unit) for line in lines)
+            if candidates and len(candidates) == len(lines):
+                yield candidates, lines
+
+
+def _is_global(line):
+    return clave_um(line["um"]) in GLOBALES and Decimal(line["cantidad"]) == 1
+
+
+def _matched_units(original, erp):
+    matched, used = {}, set()
+    # Primero conservar los metrados que ya coinciden, incluso sin columnas de precios.
+    for candidates, lines in _pairs(original, erp, "cantidad"):
+        units = {row["um"] for row in candidates}
+        # En 1 GLB la cantidad puede proceder del ajuste del ERP. No asignar una
+        # fila de metrado 1 si el importe apunta a otra partida del mismo nombre.
+        if (len(lines) == 1 and _is_global(lines[0]) and "subtotal" in candidates[0]
+                and redondear(Decimal(candidates[0]["subtotal"])) != redondear(Decimal(lines[0]["subtotal"]))):
+            continue
+        if len(units) == 1 and "" not in units:
+            unit = units.pop()
+            matched.update((line["item"], dict(um=unit)) for line in lines)
+            used.update(map(id, candidates))
+
+    # Al agrupar se pierde el metrado. Exigir además un parcial coincidente
+    # y una sola correspondencia, sin reutilizar una fila ya vinculada.
+    for candidates, lines in _pairs(original, erp, "subtotal"):
+        if len(candidates) != 1:
+            continue
+        source, line = candidates[0], lines[0]
+        quantity = Decimal(source["cantidad"])
+        if (line["item"] in matched or id(source) in used or not source["um"]
+                or not _is_global(line) or clave_um(source["um"]) in GLOBALES
+                or quantity <= 0 or quantity == 1):
+            continue
+        subtotal = Decimal(line["subtotal"])
+        if redondear(Decimal(line["precio"])) != redondear(subtotal):
+            continue
+        price = source.get("precio")
+        if price is None:
+            price = format((subtotal / quantity).quantize(Decimal("0.0000000001"), ROUND_HALF_UP).normalize(), "f")
+        if redondear(Decimal(price) * quantity) != redondear(subtotal):
+            continue
+        matched[line["item"]] = dict(um=source["um"], cantidad=source["cantidad"], precio=price)
+        used.add(id(source))
     return matched
 
 
 def apply_original(original, data):
     if original["codigo"] and original["codigo"] != data["codigo"].upper():
         raise ValueError("El código CS del Excel original no coincide con el del PDF. Revisa ambos archivos.")
-    units = _matched_units(original["partidas"], data["partidas"])
+    source = list(_in_pdf_currency(original, data.get("moneda", "")))
+    units = _matched_units(source, data["partidas"])
     changes, pending = [], []
     for line in data["partidas"]:
-        unit = units.get(line["item"])
-        if not unit:
+        original_line = units.get(line["item"])
+        if not original_line:
             pending.append(line["item"])
-        elif line["um"] != unit:
-            changes.append(dict(item=line["item"], erp=line["um"], original=unit))
-            line["um"] = unit
+        elif line["um"] != original_line["um"]:
+            change = dict(item=line["item"], erp=line["um"], original=original_line["um"])
+            if "cantidad" in original_line:
+                change.update(cantidadERP=line["cantidad"], precioERP=line["precio"])
+            changes.append(change)
+            line.update(original_line)
 
     data["unidades"] = dict(coincidencias=len(units), cambios=changes, sinCoincidencia=len(pending),
                             sinUsar=len(original["partidas"]) - len(units))

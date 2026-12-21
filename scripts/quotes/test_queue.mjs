@@ -7,8 +7,18 @@ const { outputFiles } = await build({
   entryPoints: [fileURLToPath(new URL('../../src/components/quotes/quoteQueue.ts', import.meta.url))],
   platform: 'node', format: 'esm', bundle: true, write: false,
 });
-const { activeEntry, addEntry, emptyDestination } = await import(
+const { activeEntry, addEntry, emptyDestination, validRate } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+
+test('la moneda y la tasa se guardan por archivo', () => {
+  const a = addEntry({ name: 'a.xlsx' }, { ...emptyDestination(), currency: 'USD', rate: '3,75' });
+  const b = addEntry({ name: 'b.pdf' }, emptyDestination());
+  assert.equal(activeEntry([a, b], b.file).destination.currency, 'PEN');
+  assert.equal(b.destination.rate, '');
+  assert.equal(activeEntry([a, b], a.file).destination.rate, '3,75');
+  for (const rate of ['0,10', '3.75', '3,79845', '10']) assert.ok(validRate(rate));
+  for (const rate of ['', '0', '3e0', '-1', '10.01', '3,5.1', '3.12345678901']) assert.ok(!validRate(rate));
+});
 
 test('cada cotización conserva su código, incluso tras un error o al cambiar el orden', () => {
   const a = addEntry({ name: 'CS-001-40.xlsx' }, emptyDestination());

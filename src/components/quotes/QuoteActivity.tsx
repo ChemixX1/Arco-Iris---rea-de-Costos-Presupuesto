@@ -83,6 +83,7 @@ export function LocalSummary({ review }: { review: LocalQuoteReview }) {
       <span>
         {review.count === 1 ? '1 partida validada' : `${review.count} partidas validadas`}
         {review.date && ` · Fecha ${review.date}`}
+        {review.conversionRate && ` · US$ 1 = S/ ${review.conversionRate}`}
         {total && ` · Total sin IGV S/ ${total}`}
       </span>
     </div>

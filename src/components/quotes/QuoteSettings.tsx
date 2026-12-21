@@ -2,19 +2,21 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { QuoteModalOptions, RequiredQuoteOptions } from '../../quotes';
 import { useQuoteError } from './QuoteNotices';
+import { validRate as isValidRate } from './quoteQueue';
 
 export const defaults: QuoteModalOptions = {
-  rate: '', sheet: '', area: '', service: '', subject: '', roundRate: false, squareMeters: false,
+  rate: '', sheet: '', area: '', service: '', subject: '', roundRate: false, squareMeters: true,
 };
 
 interface SettingsProps {
   options: QuoteModalOptions;
   required: RequiredQuoteOptions;
+  showRate: boolean;
   onClose: () => void;
   onSave: (next: QuoteModalOptions) => void;
 }
 
-export function QuoteSettings({ options, required, onClose, onSave }: SettingsProps) {
+export function QuoteSettings({ options, required, showRate, onClose, onSave }: SettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const notify = useQuoteError();
   const [draft, setDraft] = useState({
@@ -24,7 +26,7 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
     area: required.areas ? '' : options.area,
   });
   const rate = draft.rate.trim().replace(',', '.');
-  const validRate = !rate || (/^\d{1,14}(\.\d{1,10})?$/.test(rate) && +rate >= 0.1 && +rate <= 10);
+  const validRate = !rate || isValidRate(rate);
 
   const { services, sheets = [], areas = [] } = required;
   const incomplete = (required.needsRate && !rate)
@@ -82,11 +84,11 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
                 onChange={e => setDraft({ ...draft, sheet: e.target.value })} />
             )}
           </label>
-          <label>Tipo de cambio (S/ por US$)
+          {showRate && <label>Tipo de cambio (S/ por US$)
             <input inputMode="decimal" required={required.needsRate}
               placeholder={required.needsRate ? 'Obligatorio' : 'Moneda original'} value={draft.rate}
               aria-invalid={!validRate} onChange={e => setDraft({ ...draft, rate: e.target.value })} />
-          </label>
+          </label>}
           <label>Área
             {areas.length ? (
               <select required value={draft.area} onChange={e => setDraft({ ...draft, area: e.target.value })}>
@@ -110,15 +112,15 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
             )}
           </label>
         </div>
-        <label className="qt-check">
+        {showRate && <label className="qt-check">
           <input type="checkbox" checked={!!rate && draft.roundRate} disabled={!rate}
             onChange={e => setDraft({ ...draft, roundRate: e.target.checked })} />
           Redondear el tipo de cambio a la décima superior
-        </label>
+        </label>}
         <label className="qt-check">
           <input type="checkbox" checked={draft.squareMeters}
             onChange={e => setDraft({ ...draft, squareMeters: e.target.checked })} />
-          Cambiar la unidad M a M² sin modificar metrados
+          Usar M2 para M incluso si el ERP admite ambas unidades
         </label>
         <div className="qt-row qt-dialog-actions">
           <button type="button" className="qt-secondary" onClick={() => setDraft(defaults)}>Restablecer</button>

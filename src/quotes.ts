@@ -77,6 +77,7 @@ export interface QuoteReportLine extends QuoteLine {
   subtotal?: string;
 }
 export interface QuoteReview {
+  conversionRate?: string | null;
   key: string;
   code: string;
   client: string;
@@ -89,6 +90,7 @@ export interface QuoteReview {
     item: string;
     source: QuoteLine;
     target: QuoteLine;
+    original?: { quantity: string; unit: string };
   }[];
 }
 export type RepairTool = 'headers' | 'normalize' | 'recalculate';
@@ -103,6 +105,7 @@ export interface LocalQuoteReview {
   count: number;
   date?: string;
   total?: string;
+  conversionRate?: string;
 }
 export type QuotePreparation =
   | ((QuotePreview | { required: RequiredQuoteOptions } | { review: QuoteReview }) & { repair?: ExcelRepair })
@@ -121,7 +124,24 @@ export interface QuotePreview {
   removed?: number;
   globalized?: number;
   squareMeters?: number;
+  unitChanges?: {
+    description: string;
+    kind: 'global' | 'm2' | 'equivalente';
+    sourceQuantity: string;
+    sourceUnit: string;
+    quantity: string;
+    unit: string;
+    price: string;
+  }[];
   conversionRate?: string | null;
+  conversion?: {
+    usd: string;
+    pen: string;
+    lines: {
+      description: string; quantity: string; unit: string; sourceQuantity: string; sourceUnit: string;
+      priceUsd: string; pricePen: string; subtotalPen: string;
+    }[];
+  };
   erpTotal: string;
   fileTotal: string;
   erpRates: number[];

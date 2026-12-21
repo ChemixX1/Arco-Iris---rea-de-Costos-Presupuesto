@@ -12,14 +12,15 @@ def stage(name):
 
 
 def validate_file(source, options, *, include_lines=False):
-    from cotiza.control import cambio, leer, usar_m2, validar
+    from cotiza.control import cambio, leer, usar_m2, validar, criterio_fecha
 
-    doc = leer(source, options.get("sheet") or None)
+    doc = leer(source, options.get("sheet") or None, moneda_origen=options.get("currency"), tasa=options.get("rate"),
+               criterio_fecha=criterio_fecha(options))
     stage("structure")
     if options.get("squareMeters"):
         usar_m2(doc)
     header = doc["cabecera"]
-    if options.get("rate"):
+    if options.get("rate") and options.get("currency") is None:
         header["moneda"] = "DOLARES_AMERICANOS"
         header["valor_cambio"] = str(cambio(options["rate"], options.get("roundRate")))
     if options.get("mode") == "crear":
@@ -32,6 +33,11 @@ def validate_file(source, options, *, include_lines=False):
     if result["diferencias"] or result["desvios"]:
         raise ValueError("Hay diferencias entre los importes calculados y los del archivo. Revisa las partidas y los totales.")
     summary = {"count": count, "date": header.get("fecha") or "", "total": result["calculado"]["total"]}
+    if header.get("moneda_origen") == "USD":
+        from cotiza.destino import para_erp
+        converted = para_erp(doc)
+        summary["conversionRate"] = converted["cabecera"]["valor_cambio"]
+        summary["total"] = validar(converted)["calculado"]["total"]
     if include_lines and header.get("moneda") != "DOLARES_AMERICANOS":
         fields = ("item", "agrupador", "descripcion", "um", "cantidad", "precio", "subtotal", "codigo")
         summary["lines"] = [{k: str(row.get(k) or "") for k in fields} for row in doc["partidas"]]
@@ -42,9 +48,13 @@ def validate_file(source, options, *, include_lines=False):
 
 
 def review(request):
+    from cotiza.excel import FechaDocumental
     if request.get("action") == "snapshot":
         return validate_file(request["source"], request["options"], include_lines=True)
-    local = validate_file(request["source"], request["options"])
+    try:
+        local = validate_file(request["source"], request["options"])
+    except FechaDocumental as pendiente:
+        return {"dateHint": pendiente.etiquetas}
     stage("erp")
     # Una revisión correcta solo acredita la lectura y el cotejo. Nunca autoriza un envío.
     return {"local": local}

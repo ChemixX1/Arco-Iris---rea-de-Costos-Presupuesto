@@ -37,7 +37,7 @@ export interface FormatSource {
   incidencias?: string[];
   unidades?: {
     coincidencias: number;
-    cambios: { item: string; erp: string; original: string }[];
+    cambios: { item: string; erp: string; original: string; cantidadERP?: string; precioERP?: string }[];
     sinCoincidencia: number;
     sinUsar: number;
   };

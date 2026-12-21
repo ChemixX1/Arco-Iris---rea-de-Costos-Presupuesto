@@ -67,6 +67,49 @@ class OriginalUnitsTest(unittest.TestCase):
         self.assertEqual([line["um"] for line in data["partidas"]], ["pza", "kg"])
         self.assertEqual(data["unidades"]["sinUsar"], 0)
 
+    def test_recupera_metrado_y_precio_de_global_solo_con_parcial_verificado(self):
+        original = self.original(HEADER, [1, "Soldadura", "hh", 8, 2.5, 20],
+                                 [2, "Apoyo", "sC/D", 4, 5], [3, "Movilización", "viaje", 5, None, 20])
+        data = quote(*(dict(erp(str(i), desc, unit, quantity="1.00"), precio="20.00")
+                       for i, (desc, unit) in enumerate([("APOYO", "GLOBAL"), ("Soldadura", "GLB"),
+                                                        ("Movilizacion", "Glb.")], 1)))
+        apply_original(original, data)
+        self.assertEqual([(f["um"], f["cantidad"], f["precio"], f["subtotal"]) for f in data["partidas"]],
+                         [("sC/D", "4", "5", "20.00"), ("hh", "8", "2.5", "20.00"),
+                          ("viaje", "5", "4", "20.00")])
+        self.assertEqual(data["unidades"]["coincidencias"], 3)
+        self.assertEqual(data["unidades"]["cambios"][0]["cantidadERP"], "1.00")
+        self.assertEqual(data["unidades"]["cambios"][0]["precioERP"], "20.00")
+
+    def test_no_desglosa_global_ambiguo_incompatible_ni_reutiliza_una_fila(self):
+        original = self.original(HEADER, [1, "Repetida", "hh", 4, 5], [2, "Repetida", "SC/D", 5, 4],
+                                 [3, "Cambio", "hh", 4, 6], [4, "Error", "hh", 4, 5, 10],
+                                 [5, "Global", "GLB", 4, 5], [6, "Otra", "hh", 4, 5],
+                                 [7, "Doble", "hh", 4, 5], [8, "Sin precio", "hh", 4])
+        rows = [dict(erp(str(i), desc, "UND" if desc == "Otra" else "GLB", quantity="1"), precio="20.00")
+                for i, desc in enumerate(("Repetida", "Cambio", "Error", "Global", "Otra", "Doble", "Sin precio"))]
+        data = quote(*deepcopy(rows), dict(erp("8", "Doble", "HH", quantity="4"), precio="5.00"))
+        apply_original(original, data)
+        self.assertEqual(data["partidas"][:-1], rows)
+        self.assertEqual(data["unidades"]["sinCoincidencia"], 7)
+        self.assertIn("sin coincidencia", data["avisos"][0])
+
+    def test_global_en_soles_con_metrado_en_dolares_exige_tasa_y_parcial_compatibles(self):
+        original = self.original(["Moneda: USD", "Tipo de cambio: 3,75"], HEADER, [1, "Apoyo", "HH", 4, 5, 20])
+        row = dict(erp("1", "Apoyo", quantity="1"), precio="75", subtotal="75")
+        data = apply_original(original, dict(quote(dict(row)), moneda="SOLES"))
+        self.assertEqual(data["partidas"], [dict(row, um="HH", cantidad="4", precio="18.75")])
+        for rate in ("", "3.50"):
+            data = apply_original(dict(original, tasa=rate), dict(quote(dict(row)), moneda="SOLES"))
+            self.assertEqual(data["partidas"], [row])
+            self.assertEqual(data["unidades"]["sinCoincidencia"], 1)
+
+    def test_un_global_no_se_confunde_con_una_unidad_de_otro_importe(self):
+        original = self.original(HEADER, [1, "Apoyo", "UND", 1, 30], [2, "Apoyo", "HH", 4, 5])
+        row = dict(erp("1", "Apoyo", quantity="1"), precio="20")
+        data = apply_original(original, quote(dict(row)))
+        self.assertEqual(data["partidas"], [dict(row, um="HH", cantidad="4", precio="5")])
+
     def test_sin_coincidencia_no_sustituye_ni_reutiliza_partidas(self):
         original = self.original(["Grupo", "Partida", "Unidad de medida", "Cant."],
                                  ["A", "Pintado", "m²", 2], ["A", "Pintado", "m", 2],
@@ -112,20 +155,26 @@ class OriginalUnitsTest(unittest.TestCase):
             self.assertNotIn("unidades", pdf)
 
     def test_word_y_pdf_muestran_la_misma_unidad(self):
-        original = self.original(["Descripción", "Unidad", "Cantidad"], ["Pintado", "m²", 2])
-        data = quote(erp("1.01", "Pintado", group="OBRA"))
+        original = self.original(["Descripción", "Unidad", "Cantidad", "Precio"], ["Pintado", "m²", 2],
+                                 ["Operario", "HH", 8, 25])
+        data = quote(erp("1.01", "Pintado", group="OBRA"),
+                     dict(erp("1.02", "Operario", group="OBRA", quantity="1.00"), precio="200.00", subtotal="200.00"))
         data.update(fields=dict(cliente="Prueba", ruc="", direccion="", solicitante="", descripcion="Servicio",
                                 cotizacion="0001", fecha="01/01/2026"),
-                    totales=dict(subtotal="20", gastos="0", utilidad="0", descuento="0", total="20"),
+                    totales=dict(subtotal="220", gastos="0", utilidad="0", descuento="0", total="220"),
                     porcentajes={}, moneda="SOLES", sin_igv=True, letras="")
         apply_original(original, preparar_textos(data))
         word = BytesIO()
         write_document(data, word)
-        self.assertEqual(Document(word).tables[1].cell(2, 2).text, "m²")
+        table = Document(word).tables[1]
+        self.assertEqual(table.cell(2, 2).text, "m²")
+        self.assertEqual([table.cell(3, j).text for j in range(2, 6)], ["HH", "8.00", "25.00", "200.00"])
         with tempfile.TemporaryDirectory() as folder:
             pdf = Path(folder) / "prueba.pdf"
             write_pdf(data, pdf)
-            self.assertIn("m²", PdfReader(pdf).pages[0].extract_text())
+            text = PdfReader(pdf).pages[0].extract_text()
+            for value in ("m²", "HH", "8.00", "25.00", "200.00", "220.00"):
+                self.assertIn(value, text)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ import { QuoteProgress } from './QuoteProgress';
 import { QuoteReviewDialog } from './QuoteReviewDialog';
 import { QuoteSend } from './QuoteSend';
 import type { QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
-import { activeEntry, addEntry, emptyDestination, type Entry } from './quoteQueue';
+import { activeEntry, addEntry, emptyDestination, validRate, type Entry } from './quoteQueue';
 import { excelExtensions, isExcel, isMissingConnector } from '../../quotes';
 import { FileArt } from './FileArt';
 import { FilePicker } from './FilePicker';
@@ -56,13 +56,15 @@ function QuotesPanel({ active }: { active: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const queueRef = useRef<HTMLUListElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const rateInputRef = useRef<HTMLInputElement>(null);
 
   const picker = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(() => emptyDestination());
   const [selectedFile, setSelectedFile] = useState<File>();
   const [entries, setEntries] = useState<Entry[]>([]);
   const next = activeEntry(entries, selectedFile);
-  const { mode, erpCode, ruc, requester, paymentCondition, overheadPct, profitPct } = next?.destination ?? draft;
+  const { mode, erpCode, currency, rate, ruc, requester, paymentCondition, overheadPct, profitPct } = next?.destination ?? draft;
+  const inDollars = mode === 'completar' && currency === 'USD';
 
   function editDestination(patch: Partial<Entry['destination']>) {
     if (!next) setDraft(previous => ({ ...previous, ...patch }));
@@ -179,6 +181,11 @@ function QuotesPanel({ active }: { active: boolean }) {
       codeInputRef.current?.focus({ preventScroll: true });
       return;
     }
+    if (inDollars && !validRate(rate)) {
+      notify(rate.trim() ? 'El tipo de cambio debe estar entre 0,10 y 10, con hasta 10 decimales.' : 'Indica cuántos soles equivalen a un dólar.');
+      rateInputRef.current?.focus();
+      return;
+    }
     if (mode === 'crear' && ruc && !/^\d{11}$/.test(ruc)) {
       warn('El RUC debe contener 11 dígitos.');
       codeInputRef.current?.focus();
@@ -190,6 +197,7 @@ function QuotesPanel({ active }: { active: boolean }) {
     }
     const options:QuoteOptions={
       ...settings,resolution,mode,erpCode:mode==='completar'?erpCode.trim():'', ruc:mode==='crear'?ruc.trim():'',
+      ...(mode === 'completar' && { currency, rate: inDollars ? rate.trim().replace(',', '.') : '', roundRate: false }),
       requester:requester.trim(), paymentCondition:paymentCondition.trim(),
       overheadPct:overheadPct.trim(),profitPct:profitPct.trim(),
     };
@@ -211,6 +219,9 @@ function QuotesPanel({ active }: { active: boolean }) {
         throw new Error(data.blocked);
       }
       if ('required' in data) {
+        if (mode === 'completar' && data.required.needsRate) {
+          throw new Error('Revisa la moneda del archivo e indica el tipo de cambio en Dólares.');
+        }
         activity.advance('structure', 'paused', 'Completar datos de la cotización');
         update(file,'pending');
         setPendingOptions({ file, settings, resolution, required: data.required });
@@ -221,6 +232,10 @@ function QuotesPanel({ active }: { active: boolean }) {
         update(file,'pending');
         setReview({ file, settings, data: data.review });
         return;
+      }
+      if (inDollars && (Number(data.conversionRate) !== Number(options.rate)
+          || (data.previous < data.count && data.conversion?.lines.length !== data.count - data.previous))) {
+        throw new Error('No se pudo confirmar la conversión a soles. Revisa el tipo de cambio y vuelve a preparar el envío.');
       }
       if (data.previous === data.count) {
         activity.advance('send', 'skipped', 'Cotización ya registrada');
@@ -337,7 +352,7 @@ function QuotesPanel({ active }: { active: boolean }) {
               <option key={item.file.name} value={item.file.name}>{item.file.name}</option>)}
           </select>
         </label>}
-        <div className={`qt-erp-fields${mode === 'completar' ? ' is-single' : ''}`}>
+        <div className={`qt-erp-fields${mode === 'completar' ? ' qt-complete' : ''}`}>
           <label className="qt-subbox qt-subbox-code">
             <span className="qt-subbox-title">
               {mode==='completar'?'Código':'RUC'} <span className="qt-req-tag">{mode==='completar'?'Destino ERP':'Cliente'}</span>
@@ -353,6 +368,30 @@ function QuotesPanel({ active }: { active: boolean }) {
                 ? { erpCode: e.target.value.toUpperCase() } : { ruc: e.target.value.replace(/\D/g, '') })}
             />
           </label>
+
+          {mode === 'completar' && <>
+            <div className="qt-subbox qt-currency" role="group" aria-label="Moneda del archivo">
+              <span className="qt-subbox-title">Moneda del archivo</span>
+              <div>
+                {(['PEN', 'USD'] as const).map(value => (
+                  <button type="button" key={value} aria-pressed={currency === value} disabled={running}
+                    onClick={() => {
+                      if (currency !== value) editDestination({ currency: value, rate: '' });
+                    }}>
+                    {value === 'PEN' ? 'Soles' : 'Dólares'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {inDollars && (
+              <label className="qt-subbox qt-exchange">
+                <span className="qt-subbox-title">Tipo de cambio <span className="qt-req-tag">S/ por US$</span></span>
+                <input ref={rateInputRef} type="text" inputMode="decimal" autoComplete="off" placeholder="Ej. 3,75"
+                  required disabled={running} value={rate} aria-invalid={!!rate && !validRate(rate)}
+                  onChange={event => editDestination({ rate: event.target.value })} />
+              </label>
+            )}
+          </>}
 
           {/* Campos opcionales exclusivos del modo Crear */}
           {mode === 'crear' && (
@@ -491,7 +530,7 @@ function QuotesPanel({ active }: { active: boolean }) {
       {previews.map(file => file && (
         <QuoteFilePreview key={file.name} file={file} open={previewFile === file} close={() => setPreviewFile(null)} />
       ))}
-      {pendingOptions && <QuoteSettings options={pendingOptions.settings} required={pendingOptions.required}
+      {pendingOptions && <QuoteSettings options={pendingOptions.settings} required={pendingOptions.required} showRate={mode === 'crear'}
         onClose={() => setPendingOptions(null)}
         onSave={nextOptions => {
           setPendingOptions(null);

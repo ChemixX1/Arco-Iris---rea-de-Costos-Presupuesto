@@ -45,6 +45,29 @@ export async function generateGemini(body: object, timeout: number) {
   throw new Error('Gemini no está disponible en este momento.');
 }
 
+export async function confirmDocumentDate(labels: string[]): Promise<boolean> {
+  // Nunca incluir valores, fechas ni textos libres del archivo.
+  if (!Array.isArray(labels) || labels.length !== 3 || !['version', 'revision'].includes(labels[0]) ||
+      labels[1] !== 'fecha' || labels[2] !== 'pagina') return false;
+  const candidate = await generateGemini({
+    systemInstruction: { parts: [{ text: 'Clasifica la fecha de este bloque vertical de Excel. Otra columna contiene la fecha comercial. Usa formato solo si las etiquetas indican control documental. Ante dudas usa revisar. No inventes fechas.' }] },
+    contents: [{ role: 'user', parts: [{ text: JSON.stringify({ etiquetas: labels }) }] }],
+    tools: [{ functionDeclarations: [{
+      name: 'clasificar_fecha', description: 'Identificar la fecha del formato sin cambiar el Excel.',
+      parameters: { type: 'OBJECT', required: ['tipo'], properties: {
+        tipo: { type: 'STRING', enum: ['formato', 'revisar'] },
+      } },
+    }] }],
+    toolConfig: { functionCallingConfig: { mode: 'ANY' } },
+    generationConfig: { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: 'LOW' } },
+  }, 10000);
+  const parts = candidate?.content?.parts;
+  const calls = Array.isArray(parts) ? parts.filter(part => part?.functionCall) : [];
+  const call = calls[0]?.functionCall;
+  return candidate?.finishReason === 'STOP' && calls.length === 1 && call.name === 'clasificar_fecha'
+    && call.args?.tipo === 'formato' && Object.keys(call.args).length === 1;
+}
+
 const repairTools: RepairTool[] = ['headers', 'normalize', 'recalculate'];
 const repairInstructions = `Selecciona las herramientas locales necesarias para recuperar una cotización de Excel.
 Recibes recuentos de incidencias verificables. headers identifica encabezados atípicos, normalize corrige el formato

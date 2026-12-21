@@ -154,7 +154,7 @@ export function FormatsView({ active }: { active: boolean }) {
     const issues = data.incidencias || [];
     const conservarImportes = issues.length > 0;
     if (conservarImportes && !window.confirm(issues.join('\n') +
-      '\n\n¿Generar los documentos conservando las cantidades, precios y parciales del PDF original?')) return;
+      '\n\n¿Generar los documentos con las partidas de la vista previa y los parciales del PDF original?')) return;
     // Al guardar, una respuesta tardía no debe modificar la versión que se exportó.
     if (assistant === 'pending') {
       request.current++;

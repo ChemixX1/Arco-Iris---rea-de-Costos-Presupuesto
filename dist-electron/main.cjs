@@ -82,6 +82,26 @@ async function generateGemini(body, timeout) {
   }
   throw new Error("Gemini no est\xE1 disponible en este momento.");
 }
+async function confirmDocumentDate(labels) {
+  if (!Array.isArray(labels) || labels.length !== 3 || !["version", "revision"].includes(labels[0]) || labels[1] !== "fecha" || labels[2] !== "pagina") return false;
+  const candidate = await generateGemini({
+    systemInstruction: { parts: [{ text: "Clasifica la fecha de este bloque vertical de Excel. Otra columna contiene la fecha comercial. Usa formato solo si las etiquetas indican control documental. Ante dudas usa revisar. No inventes fechas." }] },
+    contents: [{ role: "user", parts: [{ text: JSON.stringify({ etiquetas: labels }) }] }],
+    tools: [{ functionDeclarations: [{
+      name: "clasificar_fecha",
+      description: "Identificar la fecha del formato sin cambiar el Excel.",
+      parameters: { type: "OBJECT", required: ["tipo"], properties: {
+        tipo: { type: "STRING", enum: ["formato", "revisar"] }
+      } }
+    }] }],
+    toolConfig: { functionCallingConfig: { mode: "ANY" } },
+    generationConfig: { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: "LOW" } }
+  }, 1e4);
+  const parts = candidate?.content?.parts;
+  const calls = Array.isArray(parts) ? parts.filter((part) => part?.functionCall) : [];
+  const call = calls[0]?.functionCall;
+  return candidate?.finishReason === "STOP" && calls.length === 1 && call.name === "clasificar_fecha" && call.args?.tipo === "formato" && Object.keys(call.args).length === 1;
+}
 var repairTools = ["headers", "normalize", "recalculate"];
 var repairInstructions = `Selecciona las herramientas locales necesarias para recuperar una cotizaci\xF3n de Excel.
 Recibes recuentos de incidencias verificables. headers identifica encabezados at\xEDpicos, normalize corrige el formato
@@ -225,9 +245,22 @@ async function prepareFile(source, stamp, options, report) {
     stage = next;
     report(next);
   };
+  async function previewFile(file, expectedStamp) {
+    const read = () => run({ action: "preview", source: file, options }, track);
+    const result = await read();
+    if (!("dateHint" in result)) return result;
+    report("repair");
+    const confirmed = await confirmDocumentDate(result.dateHint).catch(() => false);
+    if (!confirmed) throw new Error("No se pudo distinguir la fecha del formato. Revisa la fecha de emisi\xF3n de la cotizaci\xF3n.");
+    if (expectedStamp !== await validFile(file)) throw new Error("El archivo cambi\xF3. Vuelve a seleccionarlo.");
+    options.documentDate = true;
+    const retry = await read();
+    if ("dateHint" in retry) throw new Error("Revisa la fecha de la cotizaci\xF3n.");
+    return retry;
+  }
   report(stage);
   try {
-    const preview = await run({ action: "preview", source, options }, track);
+    const preview = await previewFile(source, stamp);
     return { preview, source, stamp };
   } catch (original) {
     if (!/\.xl[st][xm]$/i.test(source) || !["read", "structure", "validate"].includes(stage)) throw original;
@@ -257,7 +290,7 @@ async function prepareFile(source, stamp, options, report) {
     const corrected = import_node_path2.default.join(import_node_path2.default.dirname(source), repair.name);
     const correctedStamp = await validFile(corrected);
     try {
-      const preview = await run({ action: "preview", source: corrected, options }, track);
+      const preview = await previewFile(corrected, correctedStamp);
       return { preview: { ...preview, repair }, source: corrected, stamp: correctedStamp };
     } catch (error) {
       const blocked = error instanceof Error ? error.message : "No se pudo preparar el env\xEDo de la copia.";
@@ -360,7 +393,8 @@ function registerQuotes(getWindow) {
     plan = null;
     try {
       const stamp = await validFile(source);
-      const prepared = await prepareFile(source, stamp, options, reporter(event));
+      const planOptions = { ...options, documentDate: false };
+      const prepared = await prepareFile(source, stamp, planOptions, reporter(event));
       const { preview } = prepared;
       checkSender(event);
       if (preview.repair) {
@@ -373,7 +407,7 @@ function registerQuotes(getWindow) {
           stamp: prepared.stamp,
           original: source,
           originalStamp: stamp,
-          options,
+          options: planOptions,
           preview,
           token: preview.token,
           frame: event.senderFrame,

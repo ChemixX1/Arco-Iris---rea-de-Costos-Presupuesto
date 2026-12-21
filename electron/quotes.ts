@@ -5,7 +5,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
-import { askAssistant, chooseExcelRepairs } from './quoteAssistant';
+import { askAssistant, chooseExcelRepairs, confirmDocumentDate } from './quoteAssistant';
 import { isExcel, type ExcelRepair, type QuoteOptions, type QuotePreparation, type QuotePreview, type QuoteProgressEvent,
   type QuoteReceipt, type QuoteReport, type QuoteReportLine, type QuoteStage, type Rates, type RepairCounts, type RepairTool } from '../src/quotes';
 
@@ -83,12 +83,28 @@ async function validFile(source:string) {
   return [stat.size,stat.mtimeMs].join('/');
 }
 
-async function prepareFile(source: string, stamp: string, options: QuoteOptions, report: (stage: QuoteProgressEvent) => void) {
+type PlanOptions = QuoteOptions & { documentDate: boolean };
+
+async function prepareFile(source: string, stamp: string, options: PlanOptions, report: (stage: QuoteProgressEvent) => void) {
   let stage: QuoteStage = 'read';
   const track = (next: QuoteStage) => { stage = next; report(next); };
+  async function previewFile(file: string, expectedStamp: string): Promise<QuotePreparation> {
+    const read = () => run<QuotePreparation | { dateHint: string[] }>({ action: 'preview', source: file, options }, track);
+    const result = await read();
+    if (!('dateHint' in result)) return result;
+    // También cubre libros binarios. El lector comprueba de nuevo el membrete en cada lectura.
+    report('repair');
+    const confirmed = await confirmDocumentDate(result.dateHint).catch(() => false);
+    if (!confirmed) throw new Error('No se pudo distinguir la fecha del formato. Revisa la fecha de emisión de la cotización.');
+    if (expectedStamp !== await validFile(file)) throw new Error('El archivo cambió. Vuelve a seleccionarlo.');
+    options.documentDate = true;
+    const retry = await read();
+    if ('dateHint' in retry) throw new Error('Revisa la fecha de la cotización.');
+    return retry;
+  }
   report(stage);
   try {
-    const preview = await run<QuotePreparation>({action:'preview', source, options}, track);
+    const preview = await previewFile(source, stamp);
     return { preview, source, stamp };
   } catch (original) {
     // La reparación solo se intenta durante la lectura. No reintentar envíos ni fallos de conexión.
@@ -117,7 +133,7 @@ async function prepareFile(source: string, stamp: string, options: QuoteOptions,
     const corrected = path.join(path.dirname(source), repair.name);
     const correctedStamp = await validFile(corrected);
     try {
-      const preview = await run<QuotePreparation>({action:'preview', source:corrected, options}, track);
+      const preview = await previewFile(corrected, correctedStamp);
       return { preview: { ...preview, repair }, source:corrected, stamp:correctedStamp };
     } catch (error) {
       const blocked = error instanceof Error ? error.message : 'No se pudo preparar el envío de la copia.';
@@ -231,7 +247,8 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     plan = null;
     try {
       const stamp = await validFile(source);
-      const prepared = await prepareFile(source, stamp, options, reporter(event));
+      const planOptions = { ...options, documentDate: false };
+      const prepared = await prepareFile(source, stamp, planOptions, reporter(event));
       const { preview } = prepared;
       checkSender(event);
       if (preview.repair) {
@@ -240,7 +257,7 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
       }
       if ('token' in preview && (preview.previous < preview.count || (preview.removed ?? 0) > 0) && event.senderFrame) {
         plan = {source:prepared.source, stamp:prepared.stamp, original:source, originalStamp:stamp,
-          options, preview, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
+          options:planOptions, preview, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
       }
       return preview;
     } finally { busy = false; }

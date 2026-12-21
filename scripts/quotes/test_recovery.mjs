@@ -81,6 +81,12 @@ sheet.append(['Utilidad', '10%', 10])
 sheet.append(['Subtotal', 120])
 sheet.append(['Los montos no incluyen IGV'])
 book.save('presupuesto.xlsx')
+sheet['I1'], sheet['I2'] = 'Documento:', 'Revisión:'
+book.save('documento.xlsx')
+sheet['I1'] = None
+sheet['A7'] = 'Fecha de cotización:'
+book.save('parcial.xlsx')
+sheet['I1'], sheet['I2'], sheet['A7'] = 'Código:', 'Versión:', 'Fecha:'
 sheet['A5'], sheet['B5'] = 'Fecha de cotización:', '03/10/2026'
 book.save('conflicto.xlsx')
 `);
@@ -95,7 +101,7 @@ function fixture(t, { offline = false, name = 'prueba', args = { tools: Object.k
   const invoke = (method, ...args) => handlers.get('quotes:' + method)({ senderFrame: frame }, ...args);
   const fetch = t.mock.method(globalThis, 'fetch', async () => {
     if (offline) throw new Error('sin red');
-    const functionCall = { name: 'repair_excel', args };
+    const functionCall = { name: name === 'parcial' ? 'clasificar_fecha' : 'repair_excel', args };
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall }] } }] });
   });
   return { source, dir, stages, fetch, reveal: name => invoke('reveal-repair', name),
@@ -148,6 +154,28 @@ test('PPTO distingue la fecha del formato de la cotización y valida el subtotal
   assert.equal(fetch.mock.callCount(), 0);
   assert.deepEqual(readFileSync(source), original);
   await assert.rejects(send('fake-token'), /Actualiza/);
+});
+
+test('Documento y Revisión identifican el formato sin consultar a Gemini', async t => {
+  const { prepare, fetch } = fixture(t, { name: 'documento' });
+  assert.equal((await prepare()).local.date, '17/09/2026');
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('Gemini confirma un membrete incompleto sin recibir celdas, cifras ni nombres', async t => {
+  const { prepare, fetch, source } = fixture(t, { name: 'parcial', args: { tipo: 'formato' } });
+  const original = readFileSync(source);
+  assert.deepEqual(await prepare(), {local:{count:1, date:'17/09/2026', total:'120.00'}});
+  assert.equal(fetch.mock.callCount(), 1);
+  const body = JSON.parse(fetch.mock.calls[0].arguments[1].body);
+  assert.deepEqual(JSON.parse(body.contents[0].parts[0].text), { etiquetas: ['revision', 'fecha', 'pagina'] });
+  assert.doesNotMatch(JSON.stringify(body), /2026|Ejemplo|parcial.xlsx|PPTO/i);
+  assert.deepEqual(readFileSync(source), original);
+});
+
+test('no se aceptan fechas proporcionadas por Gemini', async t => {
+  const { prepare } = fixture(t, { name: 'parcial', args: { tipo: 'formato', fecha: '11/02/2026' } });
+  await assert.rejects(prepare(), /distinguir la fecha/);
 });
 
 test('dos fechas comerciales diferentes siguen bloqueando la preparación', async t => {
