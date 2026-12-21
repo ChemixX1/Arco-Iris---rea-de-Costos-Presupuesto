@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check, CloudUpload,
@@ -17,6 +17,7 @@ import type { QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteRevi
 import { activeEntry, addEntry, emptyDestination, type Entry } from './quoteQueue';
 import { excelExtensions, isExcel, isMissingConnector } from '../../quotes';
 import { FileArt } from './FileArt';
+import { FilePicker } from './FilePicker';
 import { QuoteHistory } from './QuoteHistory';
 import { defaults, QuoteSettings } from './QuoteSettings';
 import excelIcon from '../../assets/excel.svg';
@@ -42,38 +43,6 @@ function validPercent(raw: string) {
 
 function validErpCode(raw: string) {
   return /^(?:\d{1,6}|CS-\d+-\d{1,6})$/i.test(raw.trim());
-}
-
-function FilePicker({ pdf, disabled, onSelect }: {
-  pdf: boolean; disabled: boolean; onSelect: (files: File[], pdf: boolean) => void;
-}) {
-  const [drag, setDrag] = useState(false);
-  const label = pdf ? 'Cargar PDF' : 'Cargar Excel';
-  function drop(event: DragEvent) {
-    event.preventDefault();
-    setDrag(false);
-    if (!disabled) onSelect(Array.from(event.dataTransfer.files), pdf);
-  }
-  return (
-    <div className={`qt-picker ${pdf ? 'qt-pdf' : 'qt-excel'}${drag ? ' is-dragging' : ''}`}
-      onDragOver={event => {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = disabled ? 'none' : 'copy';
-        setDrag(!disabled);
-      }}
-      onDragLeave={() => setDrag(false)} onDrop={drop}>
-      <input type="file" aria-label={label} title={label} multiple accept={pdf ? '.pdf' : excelExtensions.join(',')} disabled={disabled}
-        onChange={event => {
-          const files = Array.from(event.target.files ?? []);
-          event.target.value = '';
-          if (files.length) onSelect(files, pdf);
-        }} />
-      <div className="qt-picker-face">
-        <FileArt pdf={pdf} />
-        <span className="qt-select"><Plus size={17} /> {label}</span>
-      </div>
-    </div>
-  );
 }
 
 const desktopMessage = 'Abre la aplicación de escritorio para procesar archivos y consultar los informes.';

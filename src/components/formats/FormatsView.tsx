@@ -1,28 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUpRight, Check, CircleAlert, Download, Eye, FileText,
-  FolderOpen, LoaderCircle, Sparkles, UploadCloud, X,
+  ArrowUpRight, Check, CircleAlert, Download, Eye, FolderOpen, LoaderCircle, X,
 } from 'lucide-react';
 import { normalize, type Partner } from '../../data/partners';
 import { findFormatPartner } from '../../data/formatPartners';
-import { termNames, type Fields, type FormatSource, type ExportResult, type OutputKind } from '../../formats';
+import { isExcel } from '../../quotes';
+import { maxFormatBytes, termNames, type Fields, type FormatSource, type FormatStage, type ExportResult, type OutputKind } from '../../formats';
 import pdfIcon from '../../assets/pdf.svg';
+import wordIcon from '../../assets/word.svg';
 import { CompanyCarousel } from './CompanyCarousel';
+import { FormatEditor, type AssistantState } from './FormatEditor';
+import { FormatFiles } from './FormatFiles';
 import { FormatPreview } from './FormatPreview';
 import './formats.css';
-
-const labels: Record<keyof Fields, string> = {
-  cotizacion: 'N.º de cotización', fecha: 'Fecha', cliente: 'Razón social', ruc: 'RUC del cliente',
-  direccion: 'Dirección', solicitante: 'Atención', descripcion: 'Asunto', alcance: 'Alcance de la obra',
-  incluye: 'Arco Iris Maquiservicios EIRL proporcionará', aporta: 'El cliente proporcionará', consideraciones: 'Exclusiones',
-  pago: 'Forma de pago', validez: 'Validez de la oferta', inicio: 'Inicio de obra', entrega: 'Tiempo de ejecución',
-  cierre: 'Despedida y firma',
-};
-const sections: { title: string; keys: (keyof Fields)[] }[] = [
-  { title: 'Datos', keys: ['cotizacion', 'fecha', 'cliente', 'ruc', 'direccion', 'solicitante', 'descripcion'] },
-  { title: 'Alcance', keys: ['alcance', 'incluye', 'aporta', 'consideraciones'] },
-  { title: 'Condiciones', keys: ['pago', 'validez', 'inicio', 'entrega', 'cierre'] },
-];
 
 function getError(e: unknown) {
   return e instanceof Error ? e.message.replace(/^.*?Error: /, '') : 'No se pudo completar la operación.';
@@ -41,12 +31,13 @@ function customer(original: Fields, choice?: Partner) {
 export function FormatsView({ active }: { active: boolean }) {
   const [data, setData] = useState<FormatSource>();
   const [fields, setFields] = useState<Fields>();
-  const [section, setSection] = useState(0);
+  const [original, setOriginal] = useState<File>();
+  const [pdf, setPdf] = useState<File>();
+  const [stage, setStage] = useState<FormatStage>();
   const [busy, setBusy] = useState<'read' | 'write'>();
-  const [assistant, setAssistant] = useState<'pending' | 'gemini' | 'local'>();
+  const [assistant, setAssistant] = useState<AssistantState>();
   const [error, setError] = useState('');
   const [result, setResult] = useState<ExportResult>();
-  const [drag, setDrag] = useState(false);
   const [pendingCustomer, setPendingCustomer] = useState<Partner>();
   const request = useRef(0);
   const root = useRef<HTMLDivElement>(null);
@@ -66,9 +57,9 @@ export function FormatsView({ active }: { active: boolean }) {
 
   function toggleCompany(p: Partner) {
     const next = p === selected ? undefined : p;
+    setPendingCustomer(next);
     if (data && fields) setFields({ ...fields, ...customer(data.fields, next) });
-    else setPendingCustomer(next);
-    setSection(0);
+    else setFields(undefined);
     resetResult();
   }
 
@@ -102,21 +93,46 @@ export function FormatsView({ active }: { active: boolean }) {
     void complete(data);
   }
 
-  async function read(file?: File) {
-    if (!file || busy) return;
-    if (!api) return setError('Abre la aplicación de escritorio para leer el PDF.');
-    if (!/\.pdf$/i.test(file.name)) return setError('Solo se admite un archivo PDF.');
+  function changeFile(isPdf: boolean, file?: File) {
+    if (busy) return;
+    request.current++;
+    setAssistant(undefined);
+    setData(undefined);
+    resetResult();
+    if (isPdf) {
+      setPdf(file);
+      setFields(undefined);
+      if (data) setPendingCustomer(undefined);
+    } else {
+      // Corregir o quitar el Excel conserva la edición del mismo PDF.
+      setOriginal(file);
+    }
+    if (data) void api?.clear();
+  }
+
+  function select(files: File[], isPdf: boolean) {
+    if (busy) return;
+    const file = files[0];
+    if (files.length !== 1) return setError('Selecciona un solo archivo por recuadro.');
+    if (file.name.startsWith('~$') || !(isPdf ? /\.pdf$/i.test(file.name) : isExcel(file.name)))
+      return setError(isPdf ? 'Selecciona el PDF del ERP.' : 'Selecciona el libro de Excel original.');
+    if (!file.size || file.size > maxFormatBytes) return setError('Elige un archivo válido de hasta 60 MB.');
+    changeFile(isPdf, file);
+  }
+
+  async function read() {
+    if (!pdf || busy) return;
+    if (!api) return setError('Abre la aplicación de escritorio para analizar los archivos.');
     setBusy('read');
     resetResult();
     try {
-      const parsed = await api.read(file);
+      const parsed = await api.read(pdf, original, setStage);
       setData(parsed);
-      setFields({ ...parsed.fields, ...customer(parsed.fields, pendingCustomer) });
+      setFields(current => current ?? { ...parsed.fields, ...customer(parsed.fields, pendingCustomer) });
       setPendingCustomer(undefined);
-      setSection(0);
       void complete(parsed);
     } catch (e) { setError(getError(e)); }
-    finally { setBusy(undefined); }
+    finally { setBusy(undefined); setStage(undefined); }
   }
 
   async function generate() {
@@ -140,193 +156,60 @@ export function FormatsView({ active }: { active: boolean }) {
   if (!active) return null;
   return (
     <div className="fm" ref={root} onDragOver={e => e.preventDefault()} onDrop={e => e.preventDefault()}>
-      <div className="fm-head">
-        <h1>Formato</h1>
-      </div>
-
+      <div className="fm-head"><h1>Formato de cotización</h1></div>
       <CompanyCarousel selected={selected} disabled={!!busy} onSelect={toggleCompany} />
+      <FormatFiles original={original} pdf={pdf} data={data} disabled={!!busy} stage={stage}
+        select={select} remove={changeFile} start={read} error={data ? '' : error} />
 
-      <div className="fm-grid">
-        <div className="fm-stack">
-          <section className="fm-card">
-            <div className="fm-row">
-              <h2>PDF de cotización</h2>
-              {data && (
-                <button
-                  type="button"
-                  className="fm-link"
-                  disabled={!!busy}
-                  onClick={() => {
-                    setData(undefined);
-                    request.current++;
-                    setAssistant(undefined);
-                    setFields(undefined);
-                    setPendingCustomer(undefined);
-                    resetResult();
-                    void api?.clear();
-                  }}
-                >
-                  <X size={14} /> Quitar
-                </button>
-              )}
-            </div>
-            <label
-              className={'fm-drop' + (drag ? ' over' : '') + (data ? ' loaded' : '')}
-              onDragOver={e => { e.preventDefault(); if (!busy) setDrag(true); }}
-              onDragLeave={() => setDrag(false)}
-              onDrop={e => {
-                e.preventDefault();
-                setDrag(false);
-                if (e.dataTransfer.files.length !== 1) return setError('Suelta un solo PDF.');
-                void read(e.dataTransfer.files[0]);
-              }}
-            >
-              <input
-                type="file"
-                accept=".pdf"
-                aria-label="Cargar PDF de cotización"
-                disabled={!!busy}
-                onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }}
-              />
-              {busy === 'read' ? <LoaderCircle className="animate-spin" /> : <img src={pdfIcon} alt="" />}
-              <strong>
-                {busy === 'read'
-                  ? 'Leyendo partidas e importes…'
-                  : drag
-                    ? 'Suelta el PDF aquí'
-                    : data?.name || 'Arrastra tu PDF o selecciona un archivo'}
-              </strong>
-              {data ? (
-                <span>{data.codigo} · {data.partidas.length} partidas</span>
-              ) : (
-                <span><UploadCloud size={15} /> ERP o cotización con texto seleccionable · Hasta 60 MB</span>
-              )}
-            </label>
-            {data && (
-              <div className="fm-summary">
-                <span>{data.totales.total_con_igv ? 'Valor Total de la Oferta (inc. IGV)' : 'Valor de la oferta'}</span>
-                <b>
-                  {data.moneda === 'SOLES' ? 'S/' : data.moneda}{' '}
-                  {Number(data.totales.total_con_igv ? data.totales.total_con_igv : data.totales.total).toLocaleString('en-US', {
-                    minimumFractionDigits: 2,
-                  })}
-                </b>
-              </div>
-            )}
-            {data?.incidencias?.map(msg => <p className="fm-warn" key={msg}><CircleAlert size={16} />{msg}</p>)}
-            {data?.avisos.map(msg => <p className="fm-warn" key={msg}><CircleAlert size={16} />{msg}</p>)}
-            {differs && <p className="fm-warn">El cliente original es {data?.fields.cliente}. Revisa el destinatario.
-              <button className="fm-link" type="button" disabled={!!busy} onClick={() => {
-                if (data && fields) setFields({ ...fields, ...customer(data.fields) });
-                resetResult();
-              }}>Restaurar</button></p>}
-          </section>
-
-          {data && fields && (
-            <fieldset className="fm-card" disabled={!!busy}>
-              <div className="fm-gemini">
-                {assistant === 'pending' ? <LoaderCircle className="animate-spin" size={19} /> : <Sparkles size={19} />}
-                <div role="status">
-                  <b>{assistant === 'pending' ? 'Gemini está completando los textos…'
-                    : assistant === 'gemini' ? 'Textos verificados con Gemini' : 'Textos del modelo local'}</b>
-                  <p>{assistant === 'local' ? 'Gemini no pudo completar la consulta. Puedes editar y generar los archivos.'
-                    : 'Las condiciones son comunes a todas las obras. Solo se envían los textos del modelo.'}</p>
-                </div>
-                {assistant !== 'pending' && (edited || assistant === 'local') && (
-                  <button type="button" className="fm-link" onClick={resetTerms}>
-                    {edited ? 'Restaurar textos' : 'Reintentar con Gemini'}
-                  </button>
-                )}
-              </div>
-              <div className="fm-tabs">
-                {sections.map((s, i) => (
-                  <button type="button" key={s.title} aria-pressed={section === i} onClick={() => setSection(i)}>
-                    {s.title}
-                  </button>
-                ))}
-              </div>
-              <div className="fm-fields">
-                {sections[section].keys.map(key => {
-                  const props = {
-                    value: fields[key],
-                    maxLength: 8000,
-                    placeholder: key === 'alcance' ? fields.descripcion : 'Completar',
-                    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                      const value = e.target.value;
-                      if (key === 'cliente') {
-                        const saved = findFormatPartner(value);
-                        setFields({ ...fields, cliente: value, ruc: saved?.ruc || '', direccion: saved?.address || '', solicitante: '' });
-                      } else setFields({ ...fields, [key]: value });
-                      resetResult();
-                    },
-                  };
-                  return (
-                    <label key={key} className={section !== 0 || ['direccion', 'descripcion', 'cliente', 'ruc'].includes(key) ? 'wide' : ''}>
-                      {labels[key]}
-                      {section !== 0 || key === 'descripcion' ? (
-                        <textarea {...props} className="fm-terms" rows={2} />
-                      ) : (
-                        <input {...props} inputMode={key === 'ruc' ? 'numeric' : 'text'} maxLength={key === 'ruc' ? 11 : 500} />
-                      )}
-                    </label>
-                  );
-                })}
-              </div>
-              <p className="fm-note">
-                {section === 1 ? 'Escribe una viñeta por línea. Si dejas el alcance vacío, se usará el asunto.'
-                  : section === 2 ? 'Revisa los plazos y la forma de pago. La última línea de la despedida se centra sobre la firma.'
-                  : 'Revisa los datos del destinatario. Cambiar de empresa conserva las partidas y las condiciones.'}
-              </p>
-            </fieldset>
-          )}
-
-          {!data && (
-            <section className="fm-card fm-info">
-              <h2>Modelo comercial · COM-FR-001</h2>
-              <p>Todas las empresas utilizan el diseño de Kallpa. Gemini completa los aportes, las exclusiones, las condiciones comerciales y el cierre al cargar el PDF.</p>
-              <div><FileText size={19} /><b>PDF</b><span>Logo y firma del gerente</span></div>
-              <div><FileText size={19} /><b>Word</b><span>Tablas editables</span></div>
-            </section>
-          )}
-        </div>
+      {data && fields && <>
+        {differs && <p className="fm-warn">
+          <CircleAlert size={16} /> El cliente original es {data.fields.cliente}. Revisa el destinatario.
+          <button className="fm-link" type="button" disabled={!!busy} onClick={() => {
+            setFields({ ...fields, ...customer(data.fields) });
+            setPendingCustomer(undefined);
+            resetResult();
+          }}>Restaurar</button>
+        </p>}
+        <FormatEditor fields={fields} disabled={!!busy} assistant={assistant} edited={edited}
+          change={next => { setFields(next); resetResult(); }} resetTerms={resetTerms} />
 
         <section className="fm-card fm-preview">
           <div className="fm-row">
-            <h2>{data ? 'Vista previa' : 'Modelo de salida'}</h2>
+            <h2>Vista previa</h2>
             <button type="button" className="fm-link" onClick={() => viewer.current?.showModal()}>
-              <Eye size={16} /> {data ? 'Ver propuesta' : 'Ampliar'}
+              <Eye size={16} /> Ampliar
             </button>
           </div>
-          <FormatPreview data={data} fields={fields} />
-          <p className="fm-note">COM-FR-001 · Logo en cada página y firma del gerente general al final.</p>
-          <button type="button" className="fm-primary" disabled={!data || !!busy} onClick={generate}>
+          <div className="fm-large fm-reader light-scroll" tabIndex={0} role="region" aria-label="Propuesta completa">
+            <FormatPreview data={data} fields={fields} full />
+          </div>
+          <p className="fm-note">La distribución por páginas se ajusta al generar los documentos.</p>
+          <button type="button" className="fm-primary" disabled={!!busy} onClick={generate}>
             {busy === 'write' ? <LoaderCircle className="animate-spin" size={18} /> : <Download size={18} />}
-            {busy === 'write'
-              ? 'Procesando documentos…'
-              : 'Generar PDF y Word'}
+            {busy === 'write' ? 'Procesando documentos…' : 'Generar PDF y Word'}
+            <img src={pdfIcon} alt="" /><img src={wordIcon} alt="" />
           </button>
           {error && <p role="alert" className="fm-warn"><CircleAlert size={16} />{error}</p>}
           {result && (
             <div className="fm-saved" role="status">
               <p><Check size={16} /> Documentos guardados</p>
               <div>
-                <button type="button" onClick={() => open('pdf')}>PDF <ArrowUpRight size={14} /></button>
-                <button type="button" onClick={() => open('docx')}>Word <ArrowUpRight size={14} /></button>
+                <button type="button" onClick={() => open('pdf')}><img src={pdfIcon} alt="" />PDF <ArrowUpRight size={14} /></button>
+                <button type="button" onClick={() => open('docx')}><img src={wordIcon} alt="" />Word <ArrowUpRight size={14} /></button>
                 <button type="button" title={result.folder} onClick={() => open('folder')}><FolderOpen size={15} /> Carpeta</button>
               </div>
             </div>
           )}
         </section>
-      </div>
 
-      <dialog className="fm-dialog fm-large light-scroll" ref={viewer} aria-label="Revisión de la propuesta">
-        <div className="fm-row">
-          <h2>{data ? data.codigo : 'Modelo de salida'}</h2>
-          <button type="button" aria-label="Cerrar vista previa" onClick={() => viewer.current?.close()}><X size={20} /></button>
-        </div>
-        <p>Vista de contenido. La distribución por páginas se ajusta al generar los documentos.</p>
-        <FormatPreview data={data} fields={fields} full />
-      </dialog>
+        <dialog className="fm-dialog fm-large light-scroll" ref={viewer} aria-label="Revisión de la propuesta">
+          <div className="fm-row">
+            <h2>{data.codigo}</h2>
+            <button type="button" aria-label="Cerrar vista previa" onClick={() => viewer.current?.close()}><X size={20} /></button>
+          </div>
+          <FormatPreview data={data} fields={fields} full />
+        </dialog>
+      </>}
     </div>
   );
 }

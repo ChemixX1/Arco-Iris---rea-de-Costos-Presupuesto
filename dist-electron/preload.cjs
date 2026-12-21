@@ -3,7 +3,19 @@
 // electron/preload.ts
 var import_electron = require("electron");
 var formats = {
-  read: (file) => import_electron.ipcRenderer.invoke("formats:read", import_electron.webUtils.getPathForFile(file)),
+  read: async (pdf, original, onStage) => {
+    const handler = (_event, stage) => onStage?.(stage);
+    import_electron.ipcRenderer.on("formats:stage", handler);
+    try {
+      return await import_electron.ipcRenderer.invoke(
+        "formats:read",
+        import_electron.webUtils.getPathForFile(pdf),
+        original ? import_electron.webUtils.getPathForFile(original) : void 0
+      );
+    } finally {
+      import_electron.ipcRenderer.removeListener("formats:stage", handler);
+    }
+  },
   complete: (id) => import_electron.ipcRenderer.invoke("formats:complete", id),
   exportPair: (request) => import_electron.ipcRenderer.invoke("formats:export", request),
   open: (kind) => import_electron.ipcRenderer.invoke("formats:open", kind),

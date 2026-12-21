@@ -10,7 +10,8 @@ from pathlib import Path
 import pdfplumber
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src/components/Script Cotizaciones"))
+COTIZA = ROOT / "src/components/Script Cotizaciones"
+sys.path[:0] = [str(COTIZA), str(COTIZA / ".deps")]
 from cotiza.pdf_erp import _buscar, _fecha, _partidas, _resumen
 from cotiza.descripciones import preparar_descripciones
 from kallpa_format import leer_propuesta, preparar_textos
@@ -120,6 +121,19 @@ def read_erp(source):
         })
 
 
+def read_sources(source, original_path=None, report=None):
+    if not original_path:
+        return read_erp(source)
+    from original_units import apply_original, read_original
+    original = read_original(original_path)
+    if report:
+        report("pdf")
+    data = read_erp(source)
+    if report:
+        report("units")
+    return apply_original(original, data)
+
+
 def export_pair(directory, data):
     from document import write_document
     directory = Path(directory)
@@ -151,7 +165,10 @@ def export_pair(directory, data):
 if __name__ == "__main__":
     try:
         if sys.argv[1] == "read":
-            print(json.dumps(read_erp(sys.argv[2]), ensure_ascii=False))
+            original = sys.argv[3] if len(sys.argv) > 3 else None
+            result = read_sources(sys.argv[2], original,
+                                  lambda stage: print("FM_STAGE:" + stage, file=sys.stderr, flush=True))
+            print(json.dumps(result, ensure_ascii=False))
         elif sys.argv[1] == "export":
             export_pair(sys.argv[2], json.load(sys.stdin))
         else:

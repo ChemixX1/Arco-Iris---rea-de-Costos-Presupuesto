@@ -4,36 +4,49 @@ import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, rm, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import { fieldNames, type ExportResult, type FormatRequest, type FormatSource, type OutputKind } from '../src/formats';
+import { fieldNames, maxFormatBytes, type ExportResult, type FormatRequest, type FormatSource, type FormatStage, type OutputKind } from '../src/formats';
+import { isExcel } from '../src/quotes';
 import { pythonPath } from './quotes';
 import { completeTerms } from './formatAssistant';
 
 const converter = path.resolve(__dirname, '../scripts/formats/convert.py');
 
-async function run(action: 'read' | 'export', target: string, input?: unknown) {
+type Operation = { action: 'read'; original?: string; report: (stage: FormatStage) => void }
+  | { action: 'export'; input: unknown };
+
+async function run(target: string, operation: Operation) {
   const python = await pythonPath(true);
+  const args = ['-B', '-X', 'utf8', converter, operation.action, target];
+  if (operation.action === 'read' && operation.original) args.push(operation.original);
   return new Promise<string>((resolve, reject) => {
-    const child = execFile(python, ['-B', '-X', 'utf8', converter, action, target],
+    const child = execFile(python, args,
       { encoding: 'utf8', windowsHide: true, timeout: 125000, maxBuffer: 12 * 1024 * 1024 },
       (err, out, stderr) => {
         if (!err) return resolve(out);
         const reason = stderr.match(/FORMATO: (.+)/)?.[1];
-        const fallback = action === 'read'
+        const fallback = operation.action === 'read'
           ? 'No se pudo leer la tabla. Comprueba que el PDF tenga texto seleccionable y esté completo y sin contraseña.'
           : 'No se pudo generar el documento. Revisa la instalación de Word y la carpeta de destino.';
         reject(new Error(reason || (stderr.includes('ModuleNotFoundError') || err.code === 'ENOENT'
           ? 'Revisa Python y las dependencias de scripts/formats/requirements.txt.' : fallback)));
       });
+    if (operation.action === 'read' && child.stderr) {
+      createInterface({ input: child.stderr }).on('line', line => {
+        if (line === 'FM_STAGE:pdf') operation.report('pdf');
+        if (line === 'FM_STAGE:units') operation.report('units');
+      });
+    }
     child.stdin?.on('error', () => { /* El error del proceso se comunica en el callback. */ });
-    child.stdin?.end(input ? JSON.stringify(input) : '');
+    child.stdin?.end(operation.action === 'export' ? JSON.stringify(operation.input) : '');
   });
 }
 
 async function savePair(parent: string, name: string, payload: unknown): Promise<ExportResult> {
   const temp = await mkdtemp(path.join(app.getPath('temp'), 'arco-format-'));
   try {
-    await run('export', temp, payload);
+    await run(temp, { action: 'export', input: payload });
     for (let n = 1; n <= 999; n++) {
       const folder = path.join(parent, n === 1 ? name : `${name} (${n})`);
       try {
@@ -62,8 +75,20 @@ async function savePair(parent: string, name: string, payload: unknown): Promise
   }
 }
 
+async function inspectFile(source: string, kind: 'Excel' | 'PDF') {
+  if (typeof source !== 'string' || !path.isAbsolute(source) || path.basename(source).startsWith('~$')
+    || !(kind === 'PDF' ? /\.pdf$/i.test(source) : isExcel(source)))
+    throw new Error(`Selecciona un archivo ${kind} local.`);
+  const stat = await lstat(source).catch(() => null);
+  if (!stat?.isFile() || !stat.size || stat.size > maxFormatBytes)
+    throw new Error(`Selecciona un archivo ${kind} válido de hasta 60 MB.`);
+  return { source, kind, mtime: stat.mtimeMs, size: stat.size };
+}
+
+type FormatFile = Awaited<ReturnType<typeof inspectFile>>;
+
 export function registerFormats(getWindow: () => BrowserWindow | null) {
-  let current: { source: string; data: FormatSource; mtime: number; size: number } | undefined;
+  let current: { files: FormatFile[]; data: FormatSource } | undefined;
   let output: ExportResult | undefined;
   let busy = false;
   let generation = 0;
@@ -79,19 +104,23 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
     generation++;
     current = output = undefined;
   });
-  ipcMain.handle('formats:read', async (event, source: string) => {
-    check(event);
+  ipcMain.handle('formats:read', async (event, source: string, original?: string) => {
+    const win = check(event);
     if (busy) throw new Error('Espera a que termine la operación actual.');
-    if (!path.isAbsolute(source) || !/\.pdf$/i.test(source)) throw new Error('Selecciona un PDF local.');
     const version = generation;
     busy = true;
     try {
-      const stat = await lstat(source);
-      if (!stat.isFile() || !stat.size || stat.size > 60 * 1024 * 1024)
-        throw new Error('Selecciona un PDF válido de hasta 60 MB.');
-      const data: FormatSource = { ...JSON.parse(await run('read', source)), id: randomUUID(), name: path.basename(source) };
+      const files: FormatFile[] = [];
+      if (original !== undefined) files.push(await inspectFile(original, 'Excel'));
+      files.push(await inspectFile(source, 'PDF'));
+      const report = (stage: FormatStage) => {
+        if (generation === version && !win.isDestroyed()) win.webContents.send('formats:stage', stage);
+      };
+      report(original ? 'excel' : 'pdf');
+      const parsed = await run(source, { action: 'read', original, report });
       if (generation !== version) throw new Error('Sesión finalizada.');
-      current = { source, data, mtime: stat.mtimeMs, size: stat.size };
+      const data: FormatSource = { ...JSON.parse(parsed), id: randomUUID(), name: path.basename(source) };
+      current = { files, data };
       output = undefined;
       return data;
     } finally { busy = false; }
@@ -126,9 +155,11 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
         properties: ['openDirectory', 'createDirectory'],
       });
       if (selection.canceled || !selection.filePaths[0] || current !== draft) return null;
-      const stat = await lstat(draft.source);
-      if (stat.mtimeMs !== draft.mtime || stat.size !== draft.size)
-        throw new Error('El PDF cambió después de la lectura. Vuelve a cargarlo.');
+      for (const file of draft.files) {
+        const stat = await lstat(file.source).catch(() => null);
+        if (!stat?.isFile() || stat.mtimeMs !== file.mtime || stat.size !== file.size)
+          throw new Error(`El ${file.kind} cambió o ya no está disponible. Vuelve a cargarlo.`);
+      }
       const name = 'COT ' + draft.data.codigo;
       const result = await savePair(selection.filePaths[0], name, {
         ...draft.data, fields,

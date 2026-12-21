@@ -11,6 +11,8 @@ export const fieldNames = [
   ...termNames,
 ] as const;
 export type Fields = Record<typeof fieldNames[number], string>;
+export type FormatStage = 'excel' | 'pdf' | 'units';
+export const maxFormatBytes = 60 * 1024 * 1024;
 export interface FormatSource {
   plantilla: FormatTerms;
   id: string;
@@ -33,6 +35,12 @@ export interface FormatSource {
   };
   avisos: string[];
   incidencias?: string[];
+  unidades?: {
+    coincidencias: number;
+    cambios: { item: string; erp: string; original: string }[];
+    sinCoincidencia: number;
+    sinUsar: number;
+  };
 }
 
 export interface FormatRequest {
@@ -44,7 +52,7 @@ export interface FormatRequest {
 export interface ExportResult { folder: string; name: string }
 export type OutputKind = 'pdf' | 'docx' | 'folder';
 export interface FormatsAPI {
-  read(file: File): Promise<FormatSource>;
+  read(pdf: File, original?: File, onStage?: (stage: FormatStage) => void): Promise<FormatSource>;
   complete(id: string): Promise<FormatCompletion>;
   exportPair(request: FormatRequest): Promise<ExportResult | null>;
   open(kind: OutputKind): Promise<void>;

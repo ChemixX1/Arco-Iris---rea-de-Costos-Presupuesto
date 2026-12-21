@@ -15,7 +15,6 @@ const additions: Entry[] = [
   ['10405625011', 'Agüero Fernandez', 'AGÜERO FERNANDEZ NILTON JOSE', 'Proveedor'],
   ['20602161987', 'Aguicas', 'AGUICAS SERVICIOS GENERALES ARENADOS Y PINTURAS S.A.C.- AGUICAS S.G.A.P. S.A.C.', 'Cliente'],
   ['20600102100', 'Aire Acond. J&C', 'AIRE ACONDICIONADO J&C E.I.R.L.', 'Cliente'],
-  ['20100085063', 'Ajinomoto del Perú', 'AJINOMOTO DEL PERU S A', 'Cliente'],
   ['20508422408', 'Alarcon Gomez', 'SERVICIOS GENERALES ALARCON GOMEZ E.I.R.L.', 'Cliente'],
   ['20517152171', 'Alpha Manufacturas', 'ALPHA MANUFACTURAS S.A.C.', 'Proveedor'],
   ['10086446877', 'Alvarado Olivera', 'ALVARADO OLIVERA JAIME ROGELIO', 'Proveedor'],
@@ -181,7 +180,13 @@ const additions: Entry[] = [
 ];
 
 // Preservar los objetos compartidos mantiene sus logos y plantillas sin modificar Inicio.
-const byRuc = new Map(companies.map(company => [company.ruc, company]));
+const ajinomoto: Partner = {
+  ruc: '20100085063', slug: 'ajinomoto', label: 'Ajinomoto',
+  name: 'AJINOMOTO DEL PERU S A', role: 'Cliente',
+};
+const featured = [...companies];
+featured.splice(3, 0, ajinomoto);
+const byRuc = new Map(featured.map(company => [company.ruc, company]));
 for (const [ruc, label, name, role] of additions) {
   if (!byRuc.has(ruc)) byRuc.set(ruc, { ruc, label, name, role, slug: `ruc-${ruc}` });
 }

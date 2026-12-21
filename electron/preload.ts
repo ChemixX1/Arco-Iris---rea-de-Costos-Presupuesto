@@ -1,9 +1,18 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { QuotesAPI, QuoteProgressEvent } from '../src/quotes';
-import type { FormatsAPI } from '../src/formats';
+import type { FormatsAPI, FormatStage } from '../src/formats';
 
 const formats: FormatsAPI = {
-  read: file => ipcRenderer.invoke('formats:read', webUtils.getPathForFile(file)),
+  read: async (pdf, original, onStage) => {
+    const handler = (_event: Electron.IpcRendererEvent, stage: FormatStage) => onStage?.(stage);
+    ipcRenderer.on('formats:stage', handler);
+    try {
+      return await ipcRenderer.invoke('formats:read', webUtils.getPathForFile(pdf),
+        original ? webUtils.getPathForFile(original) : undefined);
+    } finally {
+      ipcRenderer.removeListener('formats:stage', handler);
+    }
+  },
   complete: id => ipcRenderer.invoke('formats:complete', id),
   exportPair: request => ipcRenderer.invoke('formats:export', request),
   open: kind => ipcRenderer.invoke('formats:open', kind),

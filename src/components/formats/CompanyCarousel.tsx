@@ -195,7 +195,7 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
         <label className="fm-company-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" aria-label="Buscar empresa por nombre o RUC"
-            placeholder="Buscar empresa o RUC" value={query}
+            placeholder="Buscar por empresa o RUC" value={query}
             onKeyDown={event => {
               if (event.key === 'Enter' && matches.length === 1 && !event.nativeEvent.isComposing) {
                 event.preventDefault();

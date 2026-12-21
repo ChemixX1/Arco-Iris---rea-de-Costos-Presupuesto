@@ -423,6 +423,7 @@ var import_node_crypto = require("node:crypto");
 var import_node_fs2 = require("node:fs");
 var import_promises3 = require("node:fs/promises");
 var import_node_path3 = __toESM(require("node:path"));
+var import_node_readline2 = require("node:readline");
 var import_node_url2 = require("node:url");
 
 // src/formats.ts
@@ -447,6 +448,7 @@ var fieldNames = [
   "alcance",
   ...termNames
 ];
+var maxFormatBytes = 60 * 1024 * 1024;
 
 // electron/formatAssistant.ts
 var headings = {
@@ -506,29 +508,37 @@ async function structureTerms(text, template) {
 
 // electron/formats.ts
 var converter = import_node_path3.default.resolve(__dirname, "../scripts/formats/convert.py");
-async function run2(action, target, input) {
+async function run2(target, operation) {
   const python = await pythonPath(true);
+  const args = ["-B", "-X", "utf8", converter, operation.action, target];
+  if (operation.action === "read" && operation.original) args.push(operation.original);
   return new Promise((resolve, reject) => {
     const child = (0, import_node_child_process2.execFile)(
       python,
-      ["-B", "-X", "utf8", converter, action, target],
+      args,
       { encoding: "utf8", windowsHide: true, timeout: 125e3, maxBuffer: 12 * 1024 * 1024 },
       (err, out, stderr) => {
         if (!err) return resolve(out);
         const reason = stderr.match(/FORMATO: (.+)/)?.[1];
-        const fallback = action === "read" ? "No se pudo leer la tabla. Comprueba que el PDF tenga texto seleccionable y est\xE9 completo y sin contrase\xF1a." : "No se pudo generar el documento. Revisa la instalaci\xF3n de Word y la carpeta de destino.";
+        const fallback = operation.action === "read" ? "No se pudo leer la tabla. Comprueba que el PDF tenga texto seleccionable y est\xE9 completo y sin contrase\xF1a." : "No se pudo generar el documento. Revisa la instalaci\xF3n de Word y la carpeta de destino.";
         reject(new Error(reason || (stderr.includes("ModuleNotFoundError") || err.code === "ENOENT" ? "Revisa Python y las dependencias de scripts/formats/requirements.txt." : fallback)));
       }
     );
+    if (operation.action === "read" && child.stderr) {
+      (0, import_node_readline2.createInterface)({ input: child.stderr }).on("line", (line) => {
+        if (line === "FM_STAGE:pdf") operation.report("pdf");
+        if (line === "FM_STAGE:units") operation.report("units");
+      });
+    }
     child.stdin?.on("error", () => {
     });
-    child.stdin?.end(input ? JSON.stringify(input) : "");
+    child.stdin?.end(operation.action === "export" ? JSON.stringify(operation.input) : "");
   });
 }
 async function savePair(parent, name, payload) {
   const temp = await (0, import_promises3.mkdtemp)(import_node_path3.default.join(import_electron3.app.getPath("temp"), "arco-format-"));
   try {
-    await run2("export", temp, payload);
+    await run2(temp, { action: "export", input: payload });
     for (let n = 1; n <= 999; n++) {
       const folder = import_node_path3.default.join(parent, n === 1 ? name : `${name} (${n})`);
       try {
@@ -558,6 +568,14 @@ async function savePair(parent, name, payload) {
     await (0, import_promises3.rm)(temp, { recursive: true, force: true });
   }
 }
+async function inspectFile(source, kind) {
+  if (typeof source !== "string" || !import_node_path3.default.isAbsolute(source) || import_node_path3.default.basename(source).startsWith("~$") || !(kind === "PDF" ? /\.pdf$/i.test(source) : isExcel(source)))
+    throw new Error(`Selecciona un archivo ${kind} local.`);
+  const stat = await (0, import_promises3.lstat)(source).catch(() => null);
+  if (!stat?.isFile() || !stat.size || stat.size > maxFormatBytes)
+    throw new Error(`Selecciona un archivo ${kind} v\xE1lido de hasta 60 MB.`);
+  return { source, kind, mtime: stat.mtimeMs, size: stat.size };
+}
 function registerFormats(getWindow) {
   let current;
   let output;
@@ -575,19 +593,23 @@ function registerFormats(getWindow) {
     generation++;
     current = output = void 0;
   });
-  import_electron3.ipcMain.handle("formats:read", async (event, source) => {
-    check(event);
+  import_electron3.ipcMain.handle("formats:read", async (event, source, original) => {
+    const win = check(event);
     if (busy2) throw new Error("Espera a que termine la operaci\xF3n actual.");
-    if (!import_node_path3.default.isAbsolute(source) || !/\.pdf$/i.test(source)) throw new Error("Selecciona un PDF local.");
     const version = generation;
     busy2 = true;
     try {
-      const stat = await (0, import_promises3.lstat)(source);
-      if (!stat.isFile() || !stat.size || stat.size > 60 * 1024 * 1024)
-        throw new Error("Selecciona un PDF v\xE1lido de hasta 60 MB.");
-      const data = { ...JSON.parse(await run2("read", source)), id: (0, import_node_crypto.randomUUID)(), name: import_node_path3.default.basename(source) };
+      const files = [];
+      if (original !== void 0) files.push(await inspectFile(original, "Excel"));
+      files.push(await inspectFile(source, "PDF"));
+      const report = (stage) => {
+        if (generation === version && !win.isDestroyed()) win.webContents.send("formats:stage", stage);
+      };
+      report(original ? "excel" : "pdf");
+      const parsed = await run2(source, { action: "read", original, report });
       if (generation !== version) throw new Error("Sesi\xF3n finalizada.");
-      current = { source, data, mtime: stat.mtimeMs, size: stat.size };
+      const data = { ...JSON.parse(parsed), id: (0, import_node_crypto.randomUUID)(), name: import_node_path3.default.basename(source) };
+      current = { files, data };
       output = void 0;
       return data;
     } finally {
@@ -625,9 +647,11 @@ function registerFormats(getWindow) {
         properties: ["openDirectory", "createDirectory"]
       });
       if (selection.canceled || !selection.filePaths[0] || current !== draft) return null;
-      const stat = await (0, import_promises3.lstat)(draft.source);
-      if (stat.mtimeMs !== draft.mtime || stat.size !== draft.size)
-        throw new Error("El PDF cambi\xF3 despu\xE9s de la lectura. Vuelve a cargarlo.");
+      for (const file of draft.files) {
+        const stat = await (0, import_promises3.lstat)(file.source).catch(() => null);
+        if (!stat?.isFile() || stat.mtimeMs !== file.mtime || stat.size !== file.size)
+          throw new Error(`El ${file.kind} cambi\xF3 o ya no est\xE1 disponible. Vuelve a cargarlo.`);
+      }
       const name = "COT " + draft.data.codigo;
       const result = await savePair(selection.filePaths[0], name, {
         ...draft.data,
