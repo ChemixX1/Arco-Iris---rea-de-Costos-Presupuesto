@@ -22,7 +22,7 @@ var formats = {
   clear: () => import_electron.ipcRenderer.invoke("formats:clear")
 };
 var quotes = {
-  ask: (turns) => import_electron.ipcRenderer.invoke("quotes:ask", turns),
+  ask: (turns, allowActions) => import_electron.ipcRenderer.invoke("quotes:ask", turns, allowActions),
   revealRepair: (name) => import_electron.ipcRenderer.invoke("quotes:reveal-repair", name),
   onStage: (callback) => {
     const handler = (_event, stage) => callback(stage);

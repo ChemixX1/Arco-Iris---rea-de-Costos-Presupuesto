@@ -190,13 +190,14 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   return (
     <fieldset className="fm-profiles" disabled={disabled} aria-label="Formato por empresa">
       <div className="fm-company-head">
+        <h2>Empresa</h2>
         <span className="fm-company-count" role="status">
-          {term ? `${matches.length} de ${directory.length} empresas` : selected ? `RUC ${selected.ruc}` : ''}
+          {term ? `${matches.length} de ${directory.length}` : selected ? `${selected.label} · RUC ${selected.ruc}` : 'Opcional'}
         </span>
         <label className="fm-company-search">
-          <Search size={25} aria-hidden="true" />
+          <Search size={18} aria-hidden="true" />
           <input type="search" aria-label="Buscar empresa por nombre o RUC"
-            placeholder="Buscar por empresa o RUC" value={query}
+            placeholder="Buscar por nombre o RUC" value={query}
             onKeyDown={event => {
               if (event.key === 'Enter' && matches.length === 1 && !event.nativeEvent.isComposing) {
                 event.preventDefault();

@@ -1,4 +1,5 @@
-import { CircleAlert, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, ChevronDown, CircleAlert, Upload, X } from 'lucide-react';
 import type { FormatSource, FormatStage } from '../../formats';
 import { FilePicker } from '../quotes/FilePicker';
 import { QuoteProgress } from '../quotes/QuoteProgress';
@@ -12,7 +13,7 @@ const stages = {
 interface Props {
   original?: File;
   pdf?: File;
-  data?: FormatSource;
+  analyzed: boolean;
   disabled: boolean;
   stage?: FormatStage;
   error: string;
@@ -21,82 +22,102 @@ interface Props {
   start: () => void;
 }
 
-export function FormatFiles({ original, pdf, data, disabled, stage, error, select, remove, start }: Props) {
+function fileSize(file: File) {
+  return file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB'
+    : (file.size / 1048576).toLocaleString('es-PE', { maximumFractionDigits: 2 }) + ' MB';
+}
+
+export function FormatFiles({ original, pdf, analyzed, disabled, stage, error, select, remove, start }: Props) {
   return (
-    <section className="fm-card fm-files" aria-label="Archivos de la cotización">
+    <section className="fm-files" aria-label="Archivos de la cotización">
+      <div className="fm-row">
+        <h2>Archivos</h2>
+        <span>Hasta 60 MB por archivo</span>
+      </div>
       <div className="fm-pickers">
         {[false, true].map(isPdf => {
           const file = isPdf ? pdf : original;
-          const title = isPdf ? 'Formato ERP' : 'Archivo original';
+          const title = isPdf ? 'PDF del ERP' : 'Excel original';
           return (
             <div className="fm-file" key={title}>
-              <h2>{title}</h2>
-              <FilePicker pdf={isPdf} disabled={disabled} multiple={false} file={file} onSelect={select} />
-              <div className="fm-file-caption">
-                {file ? <>
-                  <span>{file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB'
-                    : (file.size / 1048576).toLocaleString('es-PE', { maximumFractionDigits: 2 }) + ' MB'}</span>
-                  <button type="button" className="fm-link" disabled={disabled} aria-label={'Quitar ' + file.name}
-                    onClick={() => remove(isPdf)}><X size={14} /> Quitar</button>
-                </> : isPdf ? 'PDF con texto seleccionable · Hasta 60 MB' : 'Excel opcional para recuperar las unidades originales'}
-              </div>
+              <FilePicker pdf={isPdf} disabled={disabled} multiple={false} file={file} onSelect={select}
+                hint={isPdf ? 'Selecciona o arrastra el PDF del ERP con texto seleccionable.'
+                  : 'Selecciona o arrastra el Excel para recuperar las unidades originales.'}>
+                <strong>{file?.name || title}</strong>
+                <span>{file ? title + ' · ' + fileSize(file) : isPdf ? 'Obligatorio' : 'Opcional'}</span>
+                {!file && <Upload aria-hidden="true" size={18} />}
+              </FilePicker>
+              {file && (
+                <button type="button" disabled={disabled} aria-label={'Quitar ' + file.name} title="Quitar archivo"
+                  onClick={() => remove(isPdf)}><X size={17} /></button>
+              )}
             </div>
           );
         })}
       </div>
       {error && <p role="alert" className="fm-warn"><CircleAlert size={16} />{error}</p>}
-      {data ? <FormatSummary data={data} /> : (
-        <div className="fm-start">
-          <QuoteProgress value={stage ? stages[stage].value : 0} />
+      <div className="fm-start">
+        {stage ? <>
+          <QuoteProgress value={stages[stage].value} />
+          <span role="status">{stages[stage].label}</span>
+        </> : (
           <button type="button" className="fm-primary" onClick={start} disabled={!pdf || disabled}>
-            {stage ? stages[stage].label : 'Empezar'}
+            {analyzed ? 'Volver a la revisión' : 'Analizar cotización'} <ArrowRight size={18} />
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }
 
-function FormatSummary({ data }: { data: FormatSource }) {
+export function FormatSummary({ data }: { data: FormatSource }) {
+  const [showUnits, setShowUnits] = useState(false);
   const { unidades, totales, partidas } = data;
   const total = Number(totales.total_con_igv || totales.total).toLocaleString('en-US', { minimumFractionDigits: 2 });
-  const changes = new Map(unidades?.cambios.map(change => [change.item, change.erp]));
+  const changes = unidades?.cambios.length ?? 0;
+  const matched = unidades && `${unidades.coincidencias} de ${partidas.length} partidas vinculadas al Excel`;
+  const notices = [...(data.incidencias || []), ...data.avisos];
+  if (unidades?.sinUsar) notices.push('Partidas del Excel sin vincular al PDF · ' + unidades.sinUsar);
   return (
     <>
       <div className="fm-summary" role="status">
-        <QuoteProgress value={100} />
-        <div>
-          <b>{data.codigo} · {partidas.length === 1 ? '1 partida' : partidas.length + ' partidas'}</b>
-          <p>{unidades
-            ? `${unidades.coincidencias} de ${partidas.length} partidas identificadas en el Excel`
-            : 'Se conservan las unidades del PDF.'}</p>
-        </div>
-        <div className="fm-total-amount">
-          <p>Valor de la oferta{totales.total_con_igv && ' con IGV'}</p>
-          <b>{data.moneda === 'SOLES' ? 'S/' : data.moneda} {total}</b>
-        </div>
+        <b>Total{totales.total_con_igv && ' con IGV'} {data.moneda === 'SOLES' ? 'S/' : data.moneda} {total}</b>
+        <span>{partidas.length === 1 ? '1 partida' : partidas.length + ' partidas'}</span>
+        {unidades && (changes > 0 ? (
+          <button type="button" className="fm-link" aria-expanded={showUnits} onClick={() => setShowUnits(!showUnits)}>
+            {changes === 1 ? '1 unidad corregida' : changes + ' unidades corregidas'} <ChevronDown size={15} />
+          </button>
+        ) : <span>{matched}</span>)}
       </div>
-      {unidades && (changes.size > 0 ? (
-        <details className="fm-unit-changes">
-          <summary>{changes.size === 1 ? '1 unidad corregida' : changes.size + ' unidades corregidas'} según el Excel</summary>
-          <div className="light-scroll">
-            <table>
-              <thead><tr><th>Ítem</th><th>Descripción</th><th>ERP</th><th>Unidad final</th></tr></thead>
-              <tbody>
-                {partidas.filter(row => changes.has(row.item)).map(row => (
-                  <tr key={row.item}>
-                    <td>{row.item}</td><td>{row.descripcion}</td><td>{changes.get(row.item)}</td><td><b>{row.um}</b></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      {showUnits && <div className="fm-unit-changes">
+        <p>{matched}</p>
+        <UnitChanges data={data} />
+      </div>}
+      {notices.length === 1 && <p className="fm-warn"><CircleAlert size={16} />{notices[0]}</p>}
+      {notices.length > 1 && (
+        <details className="fm-notices">
+          <summary>{notices.length} avisos para revisar</summary>
+          <ul className="light-scroll">{notices.map((msg, i) => <li key={i}>{msg}</li>)}</ul>
         </details>
-      ) : <p className="fm-note">No se cambiaron unidades.</p>)}
-      {!!unidades?.sinUsar && <p className="fm-note">Partidas del Excel sin vincular al PDF · {unidades.sinUsar}</p>}
-      {[...(data.incidencias || []), ...data.avisos].map((msg, i) => (
-        <p className="fm-warn" key={i}><CircleAlert size={16} />{msg}</p>
-      ))}
+      )}
     </>
+  );
+}
+
+function UnitChanges({ data }: { data: FormatSource }) {
+  const changes = new Map(data.unidades?.cambios.map(change => [change.item, change.erp]));
+  return (
+    <div className="light-scroll">
+      <table>
+        <thead><tr><th>Ítem</th><th>Descripción</th><th>ERP</th><th>Unidad final</th></tr></thead>
+        <tbody>
+          {data.partidas.filter(row => changes.has(row.item)).map(row => (
+            <tr key={row.item}>
+              <td>{row.item}</td><td>{row.descripcion}</td><td>{changes.get(row.item)}</td><td><b>{row.um}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

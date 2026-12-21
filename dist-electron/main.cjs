@@ -311,9 +311,9 @@ function registerQuotes(getWindow) {
       }
     };
   }
-  import_electron2.ipcMain.handle("quotes:ask", (event, turns) => {
+  import_electron2.ipcMain.handle("quotes:ask", async (event, turns) => {
     checkSender(event);
-    return askAssistant(turns);
+    return { text: await askAssistant(turns) };
   });
   import_electron2.ipcMain.handle("quotes:reveal-repair", async (event, name) => {
     checkSender(event);

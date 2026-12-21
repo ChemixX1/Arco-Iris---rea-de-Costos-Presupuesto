@@ -1,15 +1,17 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { excelExtensions } from '../../quotes';
 import { FileArt } from './FileArt';
 import './quotes.css';
 
-export function FilePicker({ pdf, disabled, onSelect, multiple = true, file }: {
+export function FilePicker({ pdf, disabled, onSelect, multiple = true, file, hint, children }: {
   pdf: boolean;
   disabled: boolean;
   onSelect: (files: File[], pdf: boolean) => void;
   multiple?: boolean;
   file?: File;
+  hint?: string;
+  children?: ReactNode;
 }) {
   const [drag, setDrag] = useState(false);
   const label = (file ? 'Cambiar ' : 'Cargar ') + (pdf ? 'PDF' : 'Excel');
@@ -26,7 +28,7 @@ export function FilePicker({ pdf, disabled, onSelect, multiple = true, file }: {
         setDrag(false);
         if (!disabled) onSelect(Array.from(event.dataTransfer.files), pdf);
       }}>
-      <input type="file" aria-label={label} title={file?.name || label} multiple={multiple}
+      <input type="file" aria-label={label} title={file?.name || hint || label} multiple={multiple}
         accept={pdf ? '.pdf' : excelExtensions.join(',')} disabled={disabled}
         onChange={event => {
           const files = Array.from(event.target.files ?? []);
@@ -35,8 +37,10 @@ export function FilePicker({ pdf, disabled, onSelect, multiple = true, file }: {
         }} />
       <div className="qt-picker-face">
         <FileArt pdf={pdf} />
-        {file && <strong className="qt-picker-name">{file.name}</strong>}
-        <span className="qt-select">{file ? <RefreshCw size={15} /> : <Plus size={17} />} {label}</span>
+        {children ?? <>
+          {file && <strong className="qt-picker-name">{file.name}</strong>}
+          <span className="qt-select">{file ? <RefreshCw size={15} /> : <Plus size={17} />} {label}</span>
+        </>}
       </div>
     </div>
   );

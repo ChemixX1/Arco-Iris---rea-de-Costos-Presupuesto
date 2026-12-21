@@ -86,7 +86,7 @@ export function useQuoteHelp(step: Step, error?: string, file?: File) {
     const timer = window.setTimeout(async () => {
       try {
         const answer = await api.ask([{ role: 'user', text: question }]);
-        if (current) setResult({ question, answer });
+        if (current) setResult({ question, answer: answer.text });
       } catch {
         if (current) setResult({ question });
       }

@@ -180,9 +180,9 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     };
   }
 
-  ipcMain.handle('quotes:ask', (event, turns, allowActions?: boolean) => {
+  ipcMain.handle('quotes:ask', async (event, turns) => {
     checkSender(event);
-    return askAssistant(turns, allowActions === true);
+    return { text: await askAssistant(turns) };
   });
   ipcMain.handle('quotes:reveal-repair', async (event, name:string) => {
     checkSender(event);

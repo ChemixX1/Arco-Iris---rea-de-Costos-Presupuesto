@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUpRight, Check, CircleAlert, Download, Eye, FolderOpen, LoaderCircle, X,
+  ArrowLeft, Check, CircleAlert, Download, FolderOpen, LoaderCircle,
 } from 'lucide-react';
 import { normalize, type Partner } from '../../data/partners';
 import { findFormatPartner } from '../../data/formatPartners';
@@ -10,8 +10,7 @@ import pdfIcon from '../../assets/pdf.svg';
 import wordIcon from '../../assets/word.svg';
 import { CompanyCarousel } from './CompanyCarousel';
 import { FormatEditor, type AssistantState } from './FormatEditor';
-import { FormatFiles } from './FormatFiles';
-import { FormatPreview } from './FormatPreview';
+import { FormatFiles, FormatSummary } from './FormatFiles';
 import './formats.css';
 
 function getError(e: unknown) {
@@ -42,7 +41,7 @@ export function FormatsView({ active }: { active: boolean }) {
   const previousPdf = useRef<FormatSource | undefined>(undefined);
   const request = useRef(0);
   const root = useRef<HTMLDivElement>(null);
-  const viewer = useRef<HTMLDialogElement>(null);
+  const [showFiles, setShowFiles] = useState(true);
   const api = window.electronAPI?.formats;
   const selected = fields ? findFormatPartner(fields.cliente, fields.ruc) : pendingCustomer;
   const differs = !!data && !!fields && (normalize(fields.cliente) !== normalize(data.fields.cliente)
@@ -51,7 +50,7 @@ export function FormatsView({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (active) root.current?.parentElement?.scrollTo(0, 0);
-  }, [active]);
+  }, [active, showFiles]);
   useEffect(() => () => { request.current++; void api?.clear(); }, [api]);
 
   function resetResult() { setResult(undefined); setError(''); }
@@ -126,6 +125,11 @@ export function FormatsView({ active }: { active: boolean }) {
 
   async function read() {
     if (!pdf || busy) return;
+    if (data && fields) {
+      setShowFiles(false);
+      setError('');
+      return;
+    }
     if (!api) return setError('Abre la aplicación de escritorio para analizar los archivos.');
     setBusy('read');
     setStage(original ? 'excel' : 'pdf');
@@ -133,6 +137,7 @@ export function FormatsView({ active }: { active: boolean }) {
     try {
       const parsed = await api.read(pdf, original, setStage);
       setData(parsed);
+      setShowFiles(false);
       const previous = previousPdf.current;
       const samePdf = previous?.codigo === parsed.codigo && previous.fields.cliente === parsed.fields.cliente;
       setFields(current => samePdf && current ? current : { ...parsed.fields, ...customer(parsed.fields, pendingCustomer) });
@@ -150,6 +155,11 @@ export function FormatsView({ active }: { active: boolean }) {
     const conservarImportes = issues.length > 0;
     if (conservarImportes && !window.confirm(issues.join('\n') +
       '\n\n¿Generar los documentos conservando las cantidades, precios y parciales del PDF original?')) return;
+    // Al guardar, una respuesta tardía no debe modificar la versión que se exportó.
+    if (assistant === 'pending') {
+      request.current++;
+      setAssistant('local');
+    }
     setBusy('write');
     setError('');
     try {
@@ -164,60 +174,49 @@ export function FormatsView({ active }: { active: boolean }) {
   if (!active) return null;
   return (
     <div className="fm" ref={root} onDragOver={e => e.preventDefault()} onDrop={e => e.preventDefault()}>
-      <div className="fm-head"><h1>Formato de cotización</h1></div>
-      <CompanyCarousel selected={selected} disabled={!!busy} onSelect={toggleCompany} />
-      <FormatFiles original={original} pdf={pdf} data={data} disabled={!!busy} stage={stage}
-        select={select} remove={changeFile} start={read} error={data ? '' : error} />
-
-      {data && fields && <>
-        {differs && <p className="fm-warn">
-          <CircleAlert size={16} /> El cliente original es {data.fields.cliente}. Revisa el destinatario.
-          <button className="fm-link" type="button" disabled={!!busy} onClick={() => {
-            setFields({ ...fields, ...customer(data.fields) });
-            setPendingCustomer(undefined);
-            resetResult();
-          }}>Restaurar</button>
-        </p>}
-        <FormatEditor fields={fields} disabled={!!busy} assistant={assistant} edited={edited}
-          change={next => { setFields(next); resetResult(); }} resetTerms={resetTerms} />
-
-        <section className="fm-card fm-preview">
-          <div className="fm-row">
-            <h2>Vista previa</h2>
-            <button type="button" className="fm-link" onClick={() => viewer.current?.showModal()}>
-              <Eye size={16} /> Ampliar
+      {showFiles || !data || !fields ? (
+        <div className="fm-setup">
+          <h1>Formato de cotización</h1>
+          <CompanyCarousel selected={selected} disabled={!!busy} onSelect={toggleCompany} />
+          <FormatFiles original={original} pdf={pdf} analyzed={!!data} disabled={!!busy} stage={stage}
+            select={select} remove={changeFile} start={read} error={error} />
+        </div>
+      ) : (
+        <div className="fm-review">
+          <div className="fm-row fm-head">
+            <button type="button" className="fm-back" aria-label="Volver a empresa y archivos"
+              title="Empresa y archivos" disabled={!!busy} onClick={() => { setError(''); setShowFiles(true); }}>
+              <ArrowLeft size={20} />
+            </button>
+            <h1>Cotización {data.codigo}</h1>
+            <button type="button" className="fm-primary" disabled={!!busy} onClick={generate}>
+              {busy === 'write' ? <LoaderCircle className="animate-spin" size={18} /> : <Download size={18} />}
+              {busy === 'write' ? 'Generando…' : 'Generar PDF y Word'}
             </button>
           </div>
-          <div className="fm-large fm-reader light-scroll" tabIndex={0} role="region" aria-label="Propuesta completa">
-            <FormatPreview data={data} fields={fields} full />
-          </div>
-          <p className="fm-note">La distribución por páginas se ajusta al generar los documentos.</p>
-          <button type="button" className="fm-primary" disabled={!!busy} onClick={generate}>
-            {busy === 'write' ? <LoaderCircle className="animate-spin" size={18} /> : <Download size={18} />}
-            {busy === 'write' ? 'Procesando documentos…' : 'Generar PDF y Word'}
-            <img src={pdfIcon} alt="" /><img src={wordIcon} alt="" />
-          </button>
+          <FormatSummary data={data} />
+          {differs && <p className="fm-warn">
+            <CircleAlert size={16} />
+            <span>El cliente del PDF es {data.fields.cliente}. Revisa el destinatario.</span>
+            <button className="fm-link" type="button" disabled={!!busy} onClick={() => {
+              setFields({ ...fields, ...customer(data.fields) });
+              setPendingCustomer(undefined);
+              resetResult();
+            }}>Restaurar</button>
+          </p>}
           {error && <p role="alert" className="fm-warn"><CircleAlert size={16} />{error}</p>}
           {result && (
             <div className="fm-saved" role="status">
-              <p><Check size={16} /> Documentos guardados</p>
-              <div>
-                <button type="button" onClick={() => open('pdf')}><img src={pdfIcon} alt="" />PDF <ArrowUpRight size={14} /></button>
-                <button type="button" onClick={() => open('docx')}><img src={wordIcon} alt="" />Word <ArrowUpRight size={14} /></button>
-                <button type="button" title={result.folder} onClick={() => open('folder')}><FolderOpen size={15} /> Carpeta</button>
-              </div>
+              <span><Check size={16} /> Documentos guardados</span>
+              <button type="button" onClick={() => open('pdf')}><img src={pdfIcon} alt="" />PDF</button>
+              <button type="button" onClick={() => open('docx')}><img src={wordIcon} alt="" />Word</button>
+              <button type="button" title={result.folder} onClick={() => open('folder')}><FolderOpen size={16} /> Carpeta</button>
             </div>
           )}
-        </section>
-
-        <dialog className="fm-dialog fm-large light-scroll" ref={viewer} aria-label="Revisión de la propuesta">
-          <div className="fm-row">
-            <h2>{data.codigo}</h2>
-            <button type="button" aria-label="Cerrar vista previa" onClick={() => viewer.current?.close()}><X size={20} /></button>
-          </div>
-          <FormatPreview data={data} fields={fields} full />
-        </dialog>
-      </>}
+          <FormatEditor data={data} fields={fields} disabled={!!busy} assistant={assistant} edited={edited}
+            change={next => { setFields(next); resetResult(); }} resetTerms={resetTerms} />
+        </div>
+      )}
     </div>
   );
 }

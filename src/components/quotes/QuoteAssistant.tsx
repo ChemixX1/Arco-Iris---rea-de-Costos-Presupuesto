@@ -54,7 +54,7 @@ export function QuoteAssistant({ working, help }: { working: boolean; help: Quot
       ] : [];
       const request = [...context, ...next.slice(context.length - 9)];
       const answer = await api.ask(request.map(turn => ({ ...turn, text: turn.text.slice(0, 12000) })));
-      setTurns([...next, { role: 'model', text: answer }]);
+      setTurns([...next, { role: 'model', text: answer.text }]);
     } catch (err) {
       notify(err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'No se pudo consultar a Gemini.');
       setTurns(turns);
