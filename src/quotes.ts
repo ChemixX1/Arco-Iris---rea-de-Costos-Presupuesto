@@ -5,6 +5,10 @@ export function isExcel(name: string) {
   return excelExtensions.some(ext => name.toLowerCase().endsWith(ext));
 }
 
+export function isMissingConnector(message: string) {
+  return /falta envio_directo\.py|conector del ERP no está instalado/i.test(message);
+}
+
 export interface QuoteModalOptions {
   sheet: string;
   rate: string;
@@ -99,8 +103,13 @@ export interface QuoteReceipt {
   total: string;
   verified: boolean;
 }
+export type AssistantTurn = { role: 'user' | 'model'; text: string };
+export type QuoteStage = 'read' | 'structure' | 'validate' | 'erp' | 'send';
 export interface QuotesAPI {
+  ask: (turns: AssistantTurn[]) => Promise<string>;
+  onStage: (callback: (stage: QuoteStage) => void) => () => void;
   prepare: (file: File, options: QuoteOptions) => Promise<QuotePreparation>;
   send: (token: string, rates: Rates) => Promise<QuoteReceipt>;
-  history: (scope?: 'recent' | 'dashboard') => Promise<QuoteReport[]>;
+  history(scope: 'dashboard'): Promise<QuoteReport[]>;
+  history(scope?: 'recent'): Promise<QuoteReport[] | null>;
 }

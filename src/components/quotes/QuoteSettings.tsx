@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { QuoteModalOptions, RequiredQuoteOptions } from '../../quotes';
+import { useQuoteError } from './QuoteNotices';
 
 export const defaults: QuoteModalOptions = {
   rate: '', sheet: '', area: '', service: '', roundRate: false, squareMeters: false,
@@ -15,6 +16,7 @@ interface SettingsProps {
 
 export function QuoteSettings({ options, required, onClose, onSave }: SettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const notify = useQuoteError();
   const [draft, setDraft] = useState({
     ...options,
     sheet: required.sheets ? '' : options.sheet,
@@ -32,6 +34,9 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+  useEffect(() => {
+    if (!validRate) notify('Ingresa un tipo de cambio entre 0,10 y 10.');
+  }, [validRate, notify]);
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -97,7 +102,6 @@ export function QuoteSettings({ options, required, onClose, onSave }: SettingsPr
             )}
           </label>
         </div>
-        {!validRate && <p className="qt-warning" role="alert">Ingresa un tipo de cambio entre 0,10 y 10.</p>}
         <label className="qt-check">
           <input type="checkbox" checked={!!rate && draft.roundRate} disabled={!rate}
             onChange={e => setDraft({ ...draft, roundRate: e.target.checked })} />

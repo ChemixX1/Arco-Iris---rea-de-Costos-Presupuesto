@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { QuotesAPI } from '../src/quotes';
+import type { QuotesAPI, QuoteStage } from '../src/quotes';
 import type { FormatsAPI } from '../src/formats';
 
 const formats: FormatsAPI = {
@@ -10,6 +10,12 @@ const formats: FormatsAPI = {
 };
 
 const quotes: QuotesAPI = {
+  ask: turns => ipcRenderer.invoke('quotes:ask', turns),
+  onStage: callback => {
+    const handler = (_event: Electron.IpcRendererEvent, stage: QuoteStage) => callback(stage);
+    ipcRenderer.on('quotes:stage', handler);
+    return () => { ipcRenderer.removeListener('quotes:stage', handler); };
+  },
   prepare: (file, options) => ipcRenderer.invoke('quotes:prepare', webUtils.getPathForFile(file), options),
   send: (token, rates) => ipcRenderer.invoke('quotes:send', token, rates),
   history: (scope = 'recent') => ipcRenderer.invoke('quotes:history', scope),

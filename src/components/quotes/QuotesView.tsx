@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowRight, ArrowUp, Check, CircleAlert, CloudUpload,
+  Check, CloudUpload,
   LoaderCircle, Plus, RotateCw, X,
 } from 'lucide-react';
-import '@fontsource/anta/400.css';
 import '@fontsource/montserrat/600.css';
 import { QuoteFilePreview } from './QuoteFilePreview';
+import { QuoteAssistant } from './QuoteAssistant';
+import { QuoteNotices, useQuoteError } from './QuoteNotices';
+import { useQuoteHelp } from './quoteHelp';
+import { QuoteActivity, useQuoteActivity } from './QuoteActivity';
+import { QuoteProgress } from './QuoteProgress';
 import { QuoteReviewDialog } from './QuoteReviewDialog';
 import { QuoteSend } from './QuoteSend';
 import type { QuoteErpMode, QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
-import { excelExtensions, isExcel } from '../../quotes';
+import { excelExtensions, isExcel, isMissingConnector } from '../../quotes';
 import { FileArt } from './FileArt';
 import { QuoteHistory } from './QuoteHistory';
 import { defaults, QuoteSettings } from './QuoteSettings';
@@ -28,7 +32,6 @@ interface Attempt {
 interface Entry {
   file: File;
   state: 'pending' | 'reading' | 'done' | 'kept' | 'error';
-  error?: string;
   receipt?: string;
 }
 
@@ -70,32 +73,10 @@ function FilePicker({ pdf, disabled, onSelect }: {
           event.target.value = '';
           if (files.length) onSelect(files, pdf);
         }} />
-      <FileArt pdf={pdf} />
-      <span className="qt-select"><Plus size={17} /> {label}</span>
-    </div>
-  );
-}
-
-function AssistantPreview({ working }: { working: boolean }) {
-  return (
-    <aside className="qt-assistant" aria-labelledby="qt-assistant-title">
-      <h2 id="qt-assistant-title">Asistente IA</h2>
-      <span className="qt-mascot" data-working={working} role="img"
-        aria-label={working ? 'Mascota de Codex trabajando' : 'Mascota de Codex'} />
-      <div className="qt-prompt">
-        <input disabled placeholder="Pregunta sobre tu cotización…" aria-label="Pregunta al asistente" />
-        <button type="button" disabled aria-label="Enviar pregunta"><ArrowUp size={18} /></button>
+      <div className="qt-picker-face">
+        <FileArt pdf={pdf} />
+        <span className="qt-select"><Plus size={17} /> {label}</span>
       </div>
-    </aside>
-  );
-}
-
-function ProgressRing({ value, running }: { value: number; running: boolean }) {
-  return (
-    <div className={`qt-ring${running ? ' is-running' : ''}`} role="progressbar"
-      aria-label="Avance de la revisión" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
-      <div className="qt-orbit" aria-hidden="true" />
-      <span>{value}<span>%</span></span>
     </div>
   );
 }
@@ -103,6 +84,11 @@ function ProgressRing({ value, running }: { value: number; running: boolean }) {
 const desktopMessage = 'Abre la aplicación de escritorio para procesar archivos y consultar los informes.';
 
 export function QuotesView({ active }: { active: boolean }) {
+  return <QuoteNotices active={active}><QuotesPanel active={active} /></QuoteNotices>;
+}
+
+function QuotesPanel({ active }: { active: boolean }) {
+  const notify = useQuoteError();
   const panel = useRef<HTMLDivElement>(null);
   const queueRef = useRef<HTMLUListElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
@@ -115,7 +101,9 @@ export function QuotesView({ active }: { active: boolean }) {
   const [profitPct, setProfitPct] = useState('');
 
   const [entries, setEntries] = useState<Entry[]>([]);
+  const activity = useQuoteActivity();
   const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const [previewNames, setPreviewNames] = useState({ pdf: '', excel: '' });
   const [pendingOptions, setPendingOptions] = useState<(Attempt & {required: RequiredQuoteOptions}) | null>(null);
   const [review, setReview] = useState<(Attempt & {data: QuoteReview}) | null>(null);
   const [running, setRunning] = useState(false);
@@ -123,20 +111,34 @@ export function QuotesView({ active }: { active: boolean }) {
   const [plan,setPlan] = useState<{file:File;data:QuotePreview}|null>(null);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
+  const failedStep = activity.rows.find(row => row.state === 'error');
+  const help = useQuoteHelp(
+    message ? 'parameters' : failedStep?.key ?? 'analyze',
+    active ? message || failedStep?.error : undefined,
+    message ? undefined : activity.file,
+  );
+
+  // Solo se conserva un visor por formato. Quitar el archivo desmonta su visor.
+  const previews = (['pdf', 'excel'] as const).map(kind => {
+    const files = entries.filter(({ file }) => isExcel(file.name) === (kind === 'excel'));
+    return (files.find(({ file }) => file.name === previewNames[kind]) ?? files[0])?.file;
+  });
 
   const count = entries.length;
-  const kept = entries.filter(item => item.state === 'kept').length;
-  const completed = kept + entries.filter(item => item.state === 'done').length;
-  const failures = entries.filter(item => item.state === 'error').length;
-  const reading = entries.find(item => item.state === 'reading');
+  const completed = entries.filter(item => item.state === 'kept' || item.state === 'done').length;
   const success = !!count && completed === count && !running;
-  const progress = count ? Math.floor((completed + failures + (reading ? 0.5 : 0)) * 100 / count) : 0;
-  const status = running ? `${reading ? 'Leyendo' : 'Preparando'} ${Math.min(count, completed + failures + 1)}/${count}`
-    : success ? (kept === count ? 'Sin cambios' : kept ? 'Completado' : 'Registrado') : failures ? (completed ? `Parcial · ${completed}/${count}` : 'Con errores') : count ? 'Listo' : 'En espera';
+  const current = entries.find(item => item.file === activity.file);
+  const partial = current && current.state !== 'done' && current.state !== 'kept' ? activity.fraction : 0;
+  const progress = count ? Math.floor((completed + partial) * 100 / count) : 0;
 
   useEffect(() => {
     if (active) panel.current?.parentElement?.scrollTo(0, 0);
-  }, [active, message]);
+  }, [active]);
+
+  function warn(text: string) {
+    setMessage(text);
+    notify(text);
+  }
 
   useEffect(() => {
     const current = queueRef.current?.querySelector<HTMLElement>(running ? '[data-state="reading"]' : '[data-state="error"]');
@@ -144,7 +146,14 @@ export function QuotesView({ active }: { active: boolean }) {
     current?.scrollIntoView(scrollOptions);
   }, [entries, running]);
 
+  function warmPreview(file: File) {
+    if (previews.includes(file)) return;
+    const kind = isExcel(file.name) ? 'excel' : 'pdf';
+    setPreviewNames(current => ({ ...current, [kind]: file.name }));
+  }
+
   function removeFile(file: File) {
+    if (activity.file === file) activity.reset();
     setEntries(items => items.filter(item => item.file !== file));
     setErpCode('');
     setMessage('');
@@ -172,31 +181,33 @@ export function QuotesView({ active }: { active: boolean }) {
       }
     }
     if (selected.length) {
+      if (success) activity.reset();
       setEntries(selected);
       if (success || !erpCode.trim() || selected.length > 1) setErpCode(selected.length === 1 ? detectedCode : '');
     }
-    setMessage([...rejected].join(' '));
+    warn([...rejected].join(' '));
   }
 
-  function update(file:File,state:Entry['state'],error?:string,receipt?:string) {
-    setEntries(prev=>prev.map(item=>item.file===file?{file,state,error,receipt}:item));
+  function update(file: File, state: Entry['state'], receipt?: string) {
+    setEntries(prev => prev.map(item => item.file === file ? { file, state, receipt } : item));
   }
 
   function detail(err:unknown) {
-    return err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'No se pudo consultar el ERP.';
+    const text = err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'No se pudo consultar el ERP.';
+    return isMissingConnector(text) ? 'El envío al ERP no está disponible. No se envió la cotización.' : text;
   }
 
   async function prepare(file:File, settings = defaults, resolution?: QuoteResolution) {
     const api=window.electronAPI?.quotes;
-    if (!api) return setMessage(desktopMessage);
+    if (!api) return warn(desktopMessage);
     if (running || plan) return;
     if (mode==='completar' && erpCode.trim() && !validErpCode(erpCode)) {
-      setMessage('Revisa el código ERP.');
-      codeInputRef.current?.focus();
+      warn('Revisa el código ERP.');
+      codeInputRef.current?.focus({ preventScroll: true });
       return;
     }
     if (mode==='crear' && (!validPercent(overheadPct) || !validPercent(profitPct))) {
-      setMessage('Gastos generales y utilidad deben ser porcentajes entre 0 y 100.');
+      warn('Gastos generales y utilidad deben ser porcentajes entre 0 y 100.');
       return;
     }
     const options:QuoteOptions={
@@ -206,28 +217,36 @@ export function QuotesView({ active }: { active: boolean }) {
     };
     setMessage('');
     setRunning(true);
+    activity.start(file);
     update(file,'reading');
     try {
       const data=await api.prepare(file,options);
       if ('required' in data) {
+        activity.advance('structure', 'paused', 'Completar datos de la cotización');
         update(file,'pending');
         setPendingOptions({ file, settings, resolution, required: data.required });
         return;
       }
       if ('review' in data) {
+        activity.advance('erp', 'paused', 'Revisar coincidencias con el ERP');
         update(file,'pending');
         setReview({ file, settings, data: data.review });
         return;
       }
       if (data.previous === data.count) {
-        update(file, data.kept ? 'kept' : 'done', undefined, data.code);
+        activity.advance('send', 'skipped', 'Cotización ya registrada');
+        update(file, data.kept ? 'kept' : 'done', data.code);
         setErpCode('');
       } else {
+        activity.advance('send', 'paused');
         update(file, 'pending');
       }
       setPlan({file,data});
     } catch(err) {
-      update(file,'error',detail(err));
+      const reason = detail(err);
+      activity.fail(reason);
+      notify(reason);
+      update(file,'error');
     } finally {setRunning(false);}
   }
 
@@ -236,15 +255,20 @@ export function QuotesView({ active }: { active: boolean }) {
     if(!api || !plan || running) return;
     const {file,data}=plan;
     setRunning(true);
+    activity.advance('send');
     update(file,'reading');
     try{
       const receipt=await api.send(data.token,rates);
       if(!receipt.verified) throw new Error('El ERP no confirmó el registro.');
-      update(file,'done',undefined,receipt.code);
+      activity.advance('send', 'done');
+      update(file,'done',receipt.code);
       setRevision(v=>v+1);
       setErpCode('');
     } catch(err){
-      update(file,'error',detail(err));
+      const reason = detail(err);
+      activity.fail(reason);
+      notify(reason);
+      update(file,'error');
     } finally {
       setRunning(false);
       setPlan(null);
@@ -299,13 +323,6 @@ export function QuotesView({ active }: { active: boolean }) {
           Explorar archivos
         </button>
       </div>
-
-      {message && (
-        <div className="qt-row qt-warning" role="alert">
-          <CircleAlert size={17} /> <span>{message}</span>
-          <button className="qt-icon" aria-label="Cerrar aviso" onClick={() => setMessage('')}><X size={16} /></button>
-        </div>
-      )}
 
       {/* Contenedor horizontal superior a todo el ancho con subcontenedores de destino ERP */}
       <motion.section
@@ -426,19 +443,18 @@ export function QuotesView({ active }: { active: boolean }) {
         <div className="qt-pickers">
           <FilePicker pdf disabled={running} onSelect={selectFiles} />
           <FilePicker pdf={false} disabled={running} onSelect={selectFiles} />
-          <AssistantPreview working={running} />
+          <QuoteAssistant working={running} help={help} />
         </div>
         {count > 0 && (
           <ul className="qt-queue light-scroll" ref={queueRef}>
-            {entries.map(({ file, state, error, receipt }) => (
+            {entries.map(({ file, state, receipt }) => (
               <li key={file.name} data-state={state}>
                 <button type="button" className="qt-preview-trigger" disabled={running}
-                  aria-label={`Previsualizar ${file.name}`} onClick={() => setPreviewFile(file)}>
+                  aria-label={`Previsualizar ${file.name}`}
+                  onPointerEnter={() => warmPreview(file)} onFocus={() => warmPreview(file)}
+                  onClick={() => { warmPreview(file); setPreviewFile(file); }}>
                   <FileArt small pdf={/\.pdf$/i.test(file.name)} />
-                  <span className="qt-file-info">
-                    <span title={file.name}>{file.name}</span>
-                    {error && <span role="alert">{error}</span>}
-                  </span>
+                  <span className="qt-file-info" title={file.name}>{file.name}</span>
                   <span className="qt-size">{fileSize(file.size)}</span>
                 </button>
                 {state === 'reading' && <LoaderCircle className="qt-spin" size={17} aria-label="Leyendo" />}
@@ -457,32 +473,28 @@ export function QuotesView({ active }: { active: boolean }) {
         )}
       </section>
 
-      <section className="qt-state" aria-labelledby="qt-state-title">
-        <ProgressRing value={progress} running={running} />
-        <div className="qt-state-info">
-          <div className="qt-row">
-            <h2 id="qt-state-title">Estado de carga</h2>
-            <span role="status" className="qt-badge" data-state={running ? 'busy' : failures ? 'error' : count ? 'ready' : 'idle'}>
-              {status}
-            </span>
-          </div>
-          <p>{!count ? 'Selecciona un PDF o Excel para empezar.'
-            : reading ? reading.file.name
-            : `Archivos revisados · ${completed + failures} de ${count}${failures ? ` · ${failures} con error` : ''}`}</p>
+      <section className="qt-state" aria-label="Carga de cotizaciones">
+        <QuoteProgress value={progress} />
+        <QuoteActivity rows={activity.rows} file={activity.file} />
+        <div className="qt-state-actions">
+          {success ? <button className="qt-primary" onClick={() => {
+            activity.reset(); setEntries([]); setErpCode(''); setMessage('');
+          }}>
+            Nueva carga <Plus size={17}/></button> :
+            <button className="qt-primary" disabled={!next || running} onClick={()=>next && prepare(next.file)}>
+              {running ? (plan?'Enviando…':'Preparando…') : retrying ? 'Reintentar' : 'Preparar envío'}
+              {!running && retrying && <RotateCw size={17}/>}
+            </button>}
         </div>
-        {success ? <button className="qt-primary" onClick={()=>{setEntries([]);setErpCode('');setMessage('');}}>
-          Nueva carga <Plus size={17}/></button> :
-          <button className="qt-primary" disabled={!next || running} onClick={()=>next && prepare(next.file)}>
-            {running ? (plan?'Enviando…':'Preparando…') : retrying ? 'Reintentar' : 'Preparar envío'}
-            {!running && (retrying ? <RotateCw size={17}/> : <ArrowRight size={18}/>)}
-          </button>}
       </section>
       <QuoteHistory revision={revision} disabled={running} select={code=>{
         setMode('completar'); setErpCode(code.replace(/^CS-001-/,''));
         setMessage(''); codeInputRef.current?.focus();
         panel.current?.parentElement?.scrollTo(0,0);
       }}/>
-      {previewFile && <QuoteFilePreview file={previewFile} close={() => setPreviewFile(null)} />}
+      {previews.map(file => file && (
+        <QuoteFilePreview key={file.name} file={file} open={previewFile === file} close={() => setPreviewFile(null)} />
+      ))}
       {pendingOptions && <QuoteSettings options={pendingOptions.settings} required={pendingOptions.required}
         onClose={() => setPendingOptions(null)}
         onSave={nextOptions => {

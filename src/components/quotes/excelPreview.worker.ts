@@ -18,7 +18,7 @@ export type ExcelPreviewData = SheetPage & {
 
 let workbook: WorkBook;
 let names: string[];
-const cellsPerPage = 32_768;
+const cellsPerPage = 4096;
 
 function displayCell(cell?: CellObject): PreviewCell {
   if (!cell) return { text: '' };
@@ -46,9 +46,9 @@ function preview(sheet: WorkSheet, { index, page }: SheetPage): ExcelPreviewData
   }
   const { s, e } = range;
   // Evita montar toda la hoja en el DOM a la vez, sin descartar filas.
-  const rowCount = Math.floor(cellsPerPage / (e.c - s.c + 1));
+  const rowCount = Math.max(1, Math.min(180, Math.floor(cellsPerPage / (e.c - s.c + 1))));
   const pages = Math.ceil((e.r - s.r + 1) / rowCount);
-  if (rowCount < 1 || page < 0 || page >= pages) return null;
+  if (page < 0 || page >= pages) return null;
   const first = s.r + page * rowCount;
   const last = Math.min(e.r, first + rowCount - 1);
 
@@ -60,7 +60,7 @@ function preview(sheet: WorkSheet, { index, page }: SheetPage): ExcelPreviewData
     const start = Math.max(first, s.r);
     const end = Math.min(last, e.r);
     mergedCells += (end - start + 1) * (e.c - s.c + 1);
-    if (mergedCells > cellsPerPage) return null;
+    if (mergedCells > rowCount * (e.c - s.c + 1)) return null;
     let rowSpan = 0, colSpan = 0;
     let anchor = '';
     for (let r = start; r <= end; r++) {

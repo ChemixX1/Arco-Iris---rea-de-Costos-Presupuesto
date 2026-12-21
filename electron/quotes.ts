@@ -4,9 +4,12 @@ import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isExcel, type QuoteOptions, type QuotePreparation, type QuoteReceipt, type QuoteReport, type Rates } from '../src/quotes';
+import { createInterface } from 'node:readline';
+import { askAssistant } from './quoteAssistant';
+import { isExcel, type QuoteOptions, type QuotePreparation, type QuoteReceipt, type QuoteReport, type QuoteStage, type Rates } from '../src/quotes';
 
 const root = path.join(__dirname, '..', 'src', 'components', 'Script Cotizaciones');
+const connector = path.join(root, 'envio_directo.py');
 
 export async function pythonPath(preferRuntime = false) {
   // Mismo orden de búsqueda que Revisar.cmd.
@@ -23,10 +26,15 @@ export async function pythonPath(preferRuntime = false) {
 
 type Operation = {action:'history'; scope:'recent'|'dashboard'} | {action:'preview'|'send'; source:string; options:QuoteOptions};
 
-async function run<T>(request: Operation): Promise<T> {
+async function run<T>(request: Operation, report?: (stage: QuoteStage) => void): Promise<T> {
+  const direct = existsSync(connector);
+  if (!direct && request.action !== 'preview') {
+    throw new Error('El conector del ERP no está instalado. Falta envio_directo.py.');
+  }
+  const script = direct ? 'envio_directo.py' : path.resolve(__dirname, '../scripts/quotes/local_review.py');
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
-    const child = execFile(python,['-B','-X','utf8','-u','envio_directo.py'],{
+    const child = execFile(python,['-B','-X','utf8','-u',script],{
       cwd:root, windowsHide:true, encoding:'utf8', maxBuffer:4*1024*1024,
     }, (err,out) => {
       if (err) return reject(new Error('No se pudo ejecutar Cotizaciones. Revisa la instalación.'));
@@ -39,6 +47,13 @@ async function run<T>(request: Operation): Promise<T> {
         reject(new Error('La respuesta de Cotizaciones no es válida.'));
       }
     });
+    if (report && child.stderr) {
+      // Solo se muestran fases conocidas. El stderr puede incluir rutas o información privada.
+      createInterface({ input: child.stderr }).on('line', line => {
+        const match = /^QT_STAGE:(read|structure|validate|erp|send)$/.exec(line);
+        if (match) report(match[1] as QuoteStage);
+      });
+    }
     child.stdin?.on('error', () => {});
     child.stdin?.end(JSON.stringify(request), 'utf8');
   });
@@ -63,8 +78,23 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
   let plan: { source:string; options:QuoteOptions; stamp:string; token:string;
     frame:Electron.WebFrameMain; expires:number } | null = null;
 
+  function reporter(event: IpcMainInvokeEvent) {
+    const frame = event.senderFrame;
+    return (stage: QuoteStage) => {
+      if (frame && frame === getWindow()?.webContents.mainFrame && frame.url === url) {
+        frame.send('quotes:stage', stage);
+      }
+    };
+  }
+
+  ipcMain.handle('quotes:ask', (event, turns) => {
+    checkSender(event);
+    return askAssistant(turns);
+  });
   ipcMain.handle('quotes:history', (event, scope?: string) => {
     checkSender(event);
+    // El historial de Cotizaciones distingue la ausencia del archivo de una lista vacía.
+    if (scope === 'recent' && !existsSync(connector)) return null;
     return run<QuoteReport[]>({action:'history', scope:scope === 'dashboard' ? 'dashboard' : 'recent'});
   });
   ipcMain.handle('quotes:prepare', async (event, source:string, options:QuoteOptions) => {
@@ -74,7 +104,9 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     plan = null;
     try {
       const stamp = await validFile(source);
-      const preview = await run<QuotePreparation>({action:'preview',source,options});
+      const report = reporter(event);
+      report('read');
+      const preview = await run<QuotePreparation>({action:'preview',source,options}, report);
       checkSender(event);
       if ('token' in preview && preview.previous < preview.count && event.senderFrame) {
         plan = {source, stamp, options, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
@@ -93,7 +125,9 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     try {
       if (stamp !== await validFile(source)) throw new Error('El archivo cambió. Vuelve a seleccionarlo.');
       const selected = {...options,token,rates};
-      return await run<QuoteReceipt>({action:'send',source,options:selected});
+      const report = reporter(event);
+      report('send');
+      return await run<QuoteReceipt>({action:'send',source,options:selected}, report);
     } finally { busy = false; }
   });
 }

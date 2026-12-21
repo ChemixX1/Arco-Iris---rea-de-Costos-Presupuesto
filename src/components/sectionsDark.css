@@ -1,4 +1,3 @@
-/* El documento de la vista previa y los logotipos conservan sus colores originales. */
 @media screen {
   [data-theme="dark"] main:is([data-section="quotes"], [data-section="formats"], [data-section="orders"], [data-section="projects"]) {
     color-scheme: dark;
@@ -25,9 +24,9 @@
       color: var(--ink);
     }
     & dialog::backdrop { background: #000000a8; }
-    & :focus-visible, & :is(.qt-picker, .qt-search, .fm-drop):focus-within { outline-color: var(--app-accent); }
+    & :focus-visible, & :is(.qt-picker, .fm-drop):focus-within { outline-color: var(--app-accent); }
     & :is(.qt-primary, .fm-primary) { background: var(--action); color: white; }
-    & :is(.qt-primary, .fm-primary):enabled:hover { background: #004ad9; }
+    & :is(.qt-dialog .qt-primary, .fm-primary):enabled:hover { background: #004ad9; }
     & :is(.qt-primary, .fm-primary):disabled { background: var(--app-border); color: var(--app-muted); }
     & :is(.qt-subbox, .qt-search, .fm-company-search),
     & .qt-fields :is(input, select), & .fm-fields :is(input, textarea) {
@@ -56,13 +55,16 @@
       color: #ededed;
     }
     & .fm-saved button { background: #123d36; color: var(--success); }
-    & .qt-warning, & .qt-subbox:has(input[aria-invalid="true"]) {
+    & .qt-subbox:has(input[aria-invalid="true"]) {
       background: #48232b;
       color: var(--danger);
     }
     & .qt-subbox:has(input[aria-invalid="true"]) { border-color: var(--danger); }
-    & .qt-file-info [role="alert"] { color: var(--danger); }
+    & .qt-wheel-center { fill: none; }
+    & .qt-counter { color: white; }
     & .qt-prompt input::placeholder { color: #535f7c; }
+    & .qt-prompt input { color: #171e2e; }
+    & .qt-toolbar h2 img { filter: invert(1); }
     & .qt-history tbody tr + tr, & .qt-rates label { border-color: var(--edge); }
     & .qt-history tbody tr:hover { background: var(--hover); }
     & .qt-live .qt-open:enabled:hover, & .qt-version + .qt-version h3 { color: var(--accent); }

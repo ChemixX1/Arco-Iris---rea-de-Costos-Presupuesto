@@ -9,6 +9,14 @@ var formats = {
   clear: () => import_electron.ipcRenderer.invoke("formats:clear")
 };
 var quotes = {
+  ask: (turns) => import_electron.ipcRenderer.invoke("quotes:ask", turns),
+  onStage: (callback) => {
+    const handler = (_event, stage) => callback(stage);
+    import_electron.ipcRenderer.on("quotes:stage", handler);
+    return () => {
+      import_electron.ipcRenderer.removeListener("quotes:stage", handler);
+    };
+  },
   prepare: (file, options) => import_electron.ipcRenderer.invoke("quotes:prepare", import_electron.webUtils.getPathForFile(file), options),
   send: (token, rates) => import_electron.ipcRenderer.invoke("quotes:send", token, rates),
   history: (scope = "recent") => import_electron.ipcRenderer.invoke("quotes:history", scope)

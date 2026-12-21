@@ -23,16 +23,72 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // electron/main.ts
-var import_electron3 = require("electron");
-var import_node_path3 = __toESM(require("node:path"));
+var import_electron4 = require("electron");
+var import_node_path4 = __toESM(require("node:path"));
 
 // electron/quotes.ts
-var import_electron = require("electron");
+var import_electron2 = require("electron");
 var import_node_child_process = require("node:child_process");
 var import_node_fs = require("node:fs");
+var import_promises2 = require("node:fs/promises");
+var import_node_path2 = __toESM(require("node:path"));
+var import_node_url = require("node:url");
+var import_node_readline = require("node:readline");
+
+// electron/quoteAssistant.ts
+var import_electron = require("electron");
 var import_promises = require("node:fs/promises");
 var import_node_path = __toESM(require("node:path"));
-var import_node_url = require("node:url");
+var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent";
+var instructions = `Eres el asistente de Cotizaciones de Arco Iris. Responde en espa\xF1ol claro y breve, en texto plano.
+Ayuda con presupuestos, partidas, cantidades, precios unitarios, gastos generales, utilidad y preparaci\xF3n de archivos.
+Para calcular, muestra las operaciones y pregunta por datos o unidades que falten. No inventes tasas, precios ni resultados.
+En la aplicaci\xF3n se puede crear una cotizaci\xF3n o completar una existente, cargar PDF o Excel, pulsar su nombre para verlo y preparar el env\xEDo.
+Solo recibes el texto del chat. No puedes ver archivos ni consultar, cambiar o enviar datos al ERP. No pidas credenciales ni informaci\xF3n confidencial.`;
+async function getKey() {
+  const env = process.env.GEMINI_API_KEY?.trim();
+  if (env) return env;
+  try {
+    const encrypted = await (0, import_promises.readFile)(import_node_path.default.join(import_electron.app.getPath("userData"), "gemini.bin"));
+    return import_electron.safeStorage.decryptString(encrypted);
+  } catch {
+    throw new Error("Configura la clave de Gemini en este equipo.");
+  }
+}
+var busy = false;
+async function askAssistant(turns) {
+  if (busy) throw new Error("Espera a que termine la consulta.");
+  if (!Array.isArray(turns) || turns.length > 9 || turns.length % 2 !== 1 || !turns.every((turn, i) => turn?.role === (i % 2 ? "model" : "user") && typeof turn.text === "string" && turn.text.trim() && turn.text.length <= (i % 2 ? 12e3 : 2e3))) {
+    throw new Error("Revisa el mensaje.");
+  }
+  busy = true;
+  try {
+    const key = await getKey();
+    const response = await fetch(endpoint, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(45e3),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instructions }] },
+        contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
+        generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "LOW" } }
+      })
+    }).catch(() => {
+      throw new Error("No se pudo conectar con Gemini. Revisa tu conexi\xF3n.");
+    });
+    if (response.status === 429) throw new Error("Se alcanz\xF3 el l\xEDmite de Gemini. Int\xE9ntalo m\xE1s tarde.");
+    if ([400, 401, 403].includes(response.status)) throw new Error("Gemini rechaz\xF3 la consulta. Revisa la clave y sus permisos.");
+    if (!response.ok) throw new Error("Gemini no est\xE1 disponible en este momento.");
+    const result = await response.json().catch(() => null);
+    const parts = result?.candidates?.[0]?.content?.parts ?? [];
+    const answer = parts.filter((part) => !part.thought).map((part) => part.text).join("").trim();
+    if (!answer) throw new Error("Gemini no devolvi\xF3 una respuesta. Prueba con otra pregunta.");
+    return answer;
+  } finally {
+    busy = false;
+  }
+}
 
 // src/quotes.ts
 var excelExtensions = [".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".xltm"];
@@ -41,22 +97,28 @@ function isExcel(name) {
 }
 
 // electron/quotes.ts
-var root = import_node_path.default.join(__dirname, "..", "src", "components", "Script Cotizaciones");
+var root = import_node_path2.default.join(__dirname, "..", "src", "components", "Script Cotizaciones");
+var connector = import_node_path2.default.join(root, "envio_directo.py");
 async function pythonPath(preferRuntime = false) {
-  const venv = import_node_path.default.join(root, ".venv", "Scripts", "python.exe");
+  const venv = import_node_path2.default.join(root, ".venv", "Scripts", "python.exe");
   if (!preferRuntime && (0, import_node_fs.existsSync)(venv)) return venv;
-  const runtime = import_node_path.default.join(import_electron.app.getPath("home"), ".cache", "codex-runtimes", "codex-primary-runtime", "selected-framework");
+  const runtime = import_node_path2.default.join(import_electron2.app.getPath("home"), ".cache", "codex-runtimes", "codex-primary-runtime", "selected-framework");
   if ((0, import_node_fs.existsSync)(runtime)) {
-    const prefix = (await (0, import_promises.readFile)(runtime, "utf8")).trim();
-    const python = import_node_path.default.join(prefix, "dependencies", "python", "python.exe");
+    const prefix = (await (0, import_promises2.readFile)(runtime, "utf8")).trim();
+    const python = import_node_path2.default.join(prefix, "dependencies", "python", "python.exe");
     if ((0, import_node_fs.existsSync)(python)) return python;
   }
   return (0, import_node_fs.existsSync)(venv) ? venv : "python";
 }
-async function run(request) {
+async function run(request, report) {
+  const direct = (0, import_node_fs.existsSync)(connector);
+  if (!direct && request.action !== "preview") {
+    throw new Error("El conector del ERP no est\xE1 instalado. Falta envio_directo.py.");
+  }
+  const script = direct ? "envio_directo.py" : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
   const python = await pythonPath();
   return new Promise((resolve, reject) => {
-    const child = (0, import_node_child_process.execFile)(python, ["-B", "-X", "utf8", "-u", "envio_directo.py"], {
+    const child = (0, import_node_child_process.execFile)(python, ["-B", "-X", "utf8", "-u", script], {
       cwd: root,
       windowsHide: true,
       encoding: "utf8",
@@ -72,70 +134,93 @@ async function run(request) {
         reject(new Error("La respuesta de Cotizaciones no es v\xE1lida."));
       }
     });
+    if (report && child.stderr) {
+      (0, import_node_readline.createInterface)({ input: child.stderr }).on("line", (line) => {
+        const match = /^QT_STAGE:(read|structure|validate|erp|send)$/.exec(line);
+        if (match) report(match[1]);
+      });
+    }
     child.stdin?.on("error", () => {
     });
     child.stdin?.end(JSON.stringify(request), "utf8");
   });
 }
 async function validFile(source) {
-  if (!import_node_path.default.isAbsolute(source) || !/\.pdf$/i.test(source) && !isExcel(source) || import_node_path.default.basename(source).startsWith("~$")) throw new Error("Selecciona un PDF o Excel.");
-  const stat = await (0, import_promises.lstat)(source).catch(() => null);
+  if (!import_node_path2.default.isAbsolute(source) || !/\.pdf$/i.test(source) && !isExcel(source) || import_node_path2.default.basename(source).startsWith("~$")) throw new Error("Selecciona un PDF o Excel.");
+  const stat = await (0, import_promises2.lstat)(source).catch(() => null);
   if (!stat?.isFile()) throw new Error("El archivo ya no est\xE1 disponible.");
   return [stat.size, stat.mtimeMs].join("/");
 }
 function registerQuotes(getWindow) {
-  const url = process.env.VITE_DEV_SERVER_URL ?? (0, import_node_url.pathToFileURL)(import_node_path.default.join(__dirname, "../dist/index.html")).href;
+  const url = process.env.VITE_DEV_SERVER_URL ?? (0, import_node_url.pathToFileURL)(import_node_path2.default.join(__dirname, "../dist/index.html")).href;
   function checkSender(event) {
     const frame = getWindow()?.webContents.mainFrame;
     if (!frame || event.senderFrame !== frame || frame.url !== url) throw new Error("Acceso no autorizado.");
   }
-  let busy = false;
+  let busy2 = false;
   let plan = null;
-  import_electron.ipcMain.handle("quotes:history", (event, scope) => {
+  function reporter(event) {
+    const frame = event.senderFrame;
+    return (stage) => {
+      if (frame && frame === getWindow()?.webContents.mainFrame && frame.url === url) {
+        frame.send("quotes:stage", stage);
+      }
+    };
+  }
+  import_electron2.ipcMain.handle("quotes:ask", (event, turns) => {
     checkSender(event);
+    return askAssistant(turns);
+  });
+  import_electron2.ipcMain.handle("quotes:history", (event, scope) => {
+    checkSender(event);
+    if (scope === "recent" && !(0, import_node_fs.existsSync)(connector)) return null;
     return run({ action: "history", scope: scope === "dashboard" ? "dashboard" : "recent" });
   });
-  import_electron.ipcMain.handle("quotes:prepare", async (event, source, options) => {
+  import_electron2.ipcMain.handle("quotes:prepare", async (event, source, options) => {
     checkSender(event);
-    if (busy) throw new Error("Hay otra operaci\xF3n en curso.");
-    busy = true;
+    if (busy2) throw new Error("Hay otra operaci\xF3n en curso.");
+    busy2 = true;
     plan = null;
     try {
       const stamp = await validFile(source);
-      const preview = await run({ action: "preview", source, options });
+      const report = reporter(event);
+      report("read");
+      const preview = await run({ action: "preview", source, options }, report);
       checkSender(event);
       if ("token" in preview && preview.previous < preview.count && event.senderFrame) {
         plan = { source, stamp, options, token: preview.token, frame: event.senderFrame, expires: Date.now() + 6e5 };
       }
       return preview;
     } finally {
-      busy = false;
+      busy2 = false;
     }
   });
-  import_electron.ipcMain.handle("quotes:send", async (event, token, rates) => {
+  import_electron2.ipcMain.handle("quotes:send", async (event, token, rates) => {
     checkSender(event);
-    if (busy || !plan || plan.frame !== event.senderFrame || !token || token !== plan.token || Date.now() > plan.expires || rates !== "file" && rates !== "erp")
+    if (busy2 || !plan || plan.frame !== event.senderFrame || !token || token !== plan.token || Date.now() > plan.expires || rates !== "file" && rates !== "erp")
       throw new Error("Actualiza la cotizaci\xF3n antes de enviarla.");
     const { source, options, stamp } = plan;
     plan = null;
-    busy = true;
+    busy2 = true;
     try {
       if (stamp !== await validFile(source)) throw new Error("El archivo cambi\xF3. Vuelve a seleccionarlo.");
       const selected = { ...options, token, rates };
-      return await run({ action: "send", source, options: selected });
+      const report = reporter(event);
+      report("send");
+      return await run({ action: "send", source, options: selected }, report);
     } finally {
-      busy = false;
+      busy2 = false;
     }
   });
 }
 
 // electron/formats.ts
-var import_electron2 = require("electron");
+var import_electron3 = require("electron");
 var import_node_child_process2 = require("node:child_process");
 var import_node_crypto = require("node:crypto");
 var import_node_fs2 = require("node:fs");
-var import_promises2 = require("node:fs/promises");
-var import_node_path2 = __toESM(require("node:path"));
+var import_promises3 = require("node:fs/promises");
+var import_node_path3 = __toESM(require("node:path"));
 var import_node_url2 = require("node:url");
 
 // src/formats.ts
@@ -158,7 +243,7 @@ var fieldNames = [
 ];
 
 // electron/formats.ts
-var converter = import_node_path2.default.resolve(__dirname, "../scripts/formats/convert.py");
+var converter = import_node_path3.default.resolve(__dirname, "../scripts/formats/convert.py");
 async function run2(action, target, input) {
   const python = await pythonPath(true);
   return new Promise((resolve, reject) => {
@@ -179,13 +264,13 @@ async function run2(action, target, input) {
   });
 }
 async function savePair(parent, name, payload) {
-  const temp = await (0, import_promises2.mkdtemp)(import_node_path2.default.join(import_electron2.app.getPath("temp"), "arco-format-"));
+  const temp = await (0, import_promises3.mkdtemp)(import_node_path3.default.join(import_electron3.app.getPath("temp"), "arco-format-"));
   try {
     await run2("export", temp, payload);
     for (let n = 1; n <= 999; n++) {
-      const folder = import_node_path2.default.join(parent, n === 1 ? name : `${name} (${n})`);
+      const folder = import_node_path3.default.join(parent, n === 1 ? name : `${name} (${n})`);
       try {
-        await (0, import_promises2.mkdir)(folder);
+        await (0, import_promises3.mkdir)(folder);
       } catch (error) {
         if (error.code === "EEXIST") continue;
         throw error;
@@ -193,63 +278,63 @@ async function savePair(parent, name, payload) {
       const written = [];
       try {
         for (const ext of ["docx", "pdf"]) {
-          const dest = import_node_path2.default.join(folder, name + "." + ext);
-          await (0, import_promises2.copyFile)(import_node_path2.default.join(temp, "documento." + ext), dest, import_node_fs2.constants.COPYFILE_EXCL);
+          const dest = import_node_path3.default.join(folder, name + "." + ext);
+          await (0, import_promises3.copyFile)(import_node_path3.default.join(temp, "documento." + ext), dest, import_node_fs2.constants.COPYFILE_EXCL);
           written.push(dest);
         }
         return { folder, name };
       } catch (error) {
-        for (const file of written) await (0, import_promises2.unlink)(file).catch(() => {
+        for (const file of written) await (0, import_promises3.unlink)(file).catch(() => {
         });
-        await (0, import_promises2.rmdir)(folder).catch(() => {
+        await (0, import_promises3.rmdir)(folder).catch(() => {
         });
         throw error;
       }
     }
     throw new Error("Elige otra carpeta de destino.");
   } finally {
-    await (0, import_promises2.rm)(temp, { recursive: true, force: true });
+    await (0, import_promises3.rm)(temp, { recursive: true, force: true });
   }
 }
 function registerFormats(getWindow) {
   let current;
   let output;
-  let busy = false;
+  let busy2 = false;
   let generation = 0;
   function check(event) {
     const win = getWindow();
-    const url = process.env.VITE_DEV_SERVER_URL || (0, import_node_url2.pathToFileURL)(import_node_path2.default.join(__dirname, "../dist/index.html")).href;
+    const url = process.env.VITE_DEV_SERVER_URL || (0, import_node_url2.pathToFileURL)(import_node_path3.default.join(__dirname, "../dist/index.html")).href;
     if (!win || event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== url)
       throw new Error("Acceso no autorizado.");
     return win;
   }
-  import_electron2.ipcMain.handle("formats:clear", (event) => {
+  import_electron3.ipcMain.handle("formats:clear", (event) => {
     check(event);
     generation++;
     current = output = void 0;
   });
-  import_electron2.ipcMain.handle("formats:read", async (event, source) => {
+  import_electron3.ipcMain.handle("formats:read", async (event, source) => {
     check(event);
-    if (busy) throw new Error("Espera a que termine la operaci\xF3n actual.");
-    if (!import_node_path2.default.isAbsolute(source) || !/\.pdf$/i.test(source)) throw new Error("Selecciona un PDF local.");
+    if (busy2) throw new Error("Espera a que termine la operaci\xF3n actual.");
+    if (!import_node_path3.default.isAbsolute(source) || !/\.pdf$/i.test(source)) throw new Error("Selecciona un PDF local.");
     const version = generation;
-    busy = true;
+    busy2 = true;
     try {
-      const stat = await (0, import_promises2.lstat)(source);
+      const stat = await (0, import_promises3.lstat)(source);
       if (!stat.isFile() || !stat.size || stat.size > 60 * 1024 * 1024)
         throw new Error("Selecciona un PDF v\xE1lido de hasta 60 MB.");
-      const data = { ...JSON.parse(await run2("read", source)), id: (0, import_node_crypto.randomUUID)(), name: import_node_path2.default.basename(source) };
+      const data = { ...JSON.parse(await run2("read", source)), id: (0, import_node_crypto.randomUUID)(), name: import_node_path3.default.basename(source) };
       if (generation !== version) throw new Error("Sesi\xF3n finalizada.");
       current = { source, data, mtime: stat.mtimeMs, size: stat.size };
       output = void 0;
       return data;
     } finally {
-      busy = false;
+      busy2 = false;
     }
   });
-  import_electron2.ipcMain.handle("formats:export", async (event, request) => {
+  import_electron3.ipcMain.handle("formats:export", async (event, request) => {
     const win = check(event);
-    if (busy) throw new Error("La exportaci\xF3n est\xE1 en curso.");
+    if (busy2) throw new Error("La exportaci\xF3n est\xE1 en curso.");
     const draft = current;
     if (!draft || request.id !== draft.data.id) throw new Error("Vuelve a cargar el PDF del ERP.");
     const layout = request.layout;
@@ -264,15 +349,15 @@ function registerFormats(getWindow) {
       if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error("Completa el cliente, la fecha y el asunto.");
       if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error("El RUC debe tener 11 d\xEDgitos.");
     }
-    busy = true;
+    busy2 = true;
     try {
-      const selection = await import_electron2.dialog.showOpenDialog(win, {
+      const selection = await import_electron3.dialog.showOpenDialog(win, {
         title: "Guardar PDF y Word en una carpeta nueva",
         buttonLabel: "Guardar aqu\xED",
         properties: ["openDirectory", "createDirectory"]
       });
       if (selection.canceled || !selection.filePaths[0] || current !== draft) return null;
-      const stat = await (0, import_promises2.lstat)(draft.source);
+      const stat = await (0, import_promises3.lstat)(draft.source);
       if (stat.mtimeMs !== draft.mtime || stat.size !== draft.size)
         throw new Error("El PDF cambi\xF3 despu\xE9s de la lectura. Vuelve a cargarlo.");
       const prefix = layout === "gloria" ? "GLORIA " : layout === "erp" ? "ERP " : "COT ";
@@ -286,22 +371,22 @@ function registerFormats(getWindow) {
       if (current === draft) output = result;
       return result;
     } finally {
-      busy = false;
+      busy2 = false;
     }
   });
-  import_electron2.ipcMain.handle("formats:open", async (event, kind) => {
+  import_electron3.ipcMain.handle("formats:open", async (event, kind) => {
     check(event);
     if (!output || !["folder", "docx", "pdf"].includes(kind)) throw new Error("Genera los documentos primero.");
-    const target = kind === "folder" ? output.folder : import_node_path2.default.join(output.folder, output.name + "." + kind);
-    if (await import_electron2.shell.openPath(target)) throw new Error("No se pudo abrir el resultado.");
+    const target = kind === "folder" ? output.folder : import_node_path3.default.join(output.folder, output.name + "." + kind);
+    if (await import_electron3.shell.openPath(target)) throw new Error("No se pudo abrir el resultado.");
   });
 }
 
 // electron/main.ts
-import_electron3.app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+import_electron4.app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 var mainWindow = null;
 function createMainWindow() {
-  mainWindow = new import_electron3.BrowserWindow({
+  mainWindow = new import_electron4.BrowserWindow({
     width: 1360,
     height: 860,
     minWidth: 1060,
@@ -312,7 +397,7 @@ function createMainWindow() {
     backgroundColor: "#FFFFFF",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: import_node_path3.default.join(__dirname, "preload.cjs"),
+      preload: import_node_path4.default.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -330,7 +415,7 @@ function createMainWindow() {
   if (devServerUrl) {
     mainWindow.loadURL(devServerUrl);
   } else {
-    mainWindow.loadFile(import_node_path3.default.join(__dirname, "../dist/index.html"));
+    mainWindow.loadFile(import_node_path4.default.join(__dirname, "../dist/index.html"));
   }
   mainWindow.on("maximize", () => {
     mainWindow?.webContents.send("window:maximized-changed", true);
@@ -342,10 +427,10 @@ function createMainWindow() {
     mainWindow = null;
   });
 }
-import_electron3.ipcMain.handle("window:minimize", () => {
+import_electron4.ipcMain.handle("window:minimize", () => {
   mainWindow?.minimize();
 });
-import_electron3.ipcMain.handle("window:toggle-maximize", () => {
+import_electron4.ipcMain.handle("window:toggle-maximize", () => {
   if (!mainWindow) return false;
   if (mainWindow.isMaximized()) {
     mainWindow.unmaximize();
@@ -354,27 +439,27 @@ import_electron3.ipcMain.handle("window:toggle-maximize", () => {
   mainWindow.maximize();
   return true;
 });
-import_electron3.ipcMain.handle("window:is-maximized", () => {
+import_electron4.ipcMain.handle("window:is-maximized", () => {
   return mainWindow?.isMaximized() ?? false;
 });
-import_electron3.ipcMain.handle("window:close", () => {
+import_electron4.ipcMain.handle("window:close", () => {
   mainWindow?.close();
 });
-import_electron3.ipcMain.handle("window:set-titlebar", () => {
+import_electron4.ipcMain.handle("window:set-titlebar", () => {
 });
-import_electron3.app.whenReady().then(() => {
+import_electron4.app.whenReady().then(() => {
   registerQuotes(() => mainWindow);
   registerFormats(() => mainWindow);
   createMainWindow();
-  import_electron3.app.on("activate", () => {
-    if (import_electron3.BrowserWindow.getAllWindows().length === 0) {
+  import_electron4.app.on("activate", () => {
+    if (import_electron4.BrowserWindow.getAllWindows().length === 0) {
       createMainWindow();
     }
   });
 });
-import_electron3.app.on("window-all-closed", () => {
+import_electron4.app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
-    import_electron3.app.quit();
+    import_electron4.app.quit();
   }
 });
 //# sourceMappingURL=main.cjs.map
