@@ -20,7 +20,7 @@ const formats: FormatsAPI = {
 };
 
 const quotes: QuotesAPI = {
-  ask: turns => ipcRenderer.invoke('quotes:ask', turns),
+  ask: (turns, allowActions) => ipcRenderer.invoke('quotes:ask', turns, allowActions),
   revealRepair: name => ipcRenderer.invoke('quotes:reveal-repair', name),
   onStage: callback => {
     const handler = (_event: Electron.IpcRendererEvent, stage: QuoteProgressEvent) => callback(stage);

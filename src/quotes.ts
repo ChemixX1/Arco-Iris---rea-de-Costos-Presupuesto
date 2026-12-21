@@ -1,4 +1,6 @@
 export type QuoteErpMode = 'crear' | 'completar';
+export type QuoteCurrency = 'PEN' | 'USD';
+export type QuoteStrategy = 'missing' | 'replaceAll';
 
 export const excelExtensions = ['.xls', '.xlsx', '.xlsm', '.xlsb', '.xlt', '.xltx', '.xltm'];
 export function isExcel(name: string) {
@@ -21,6 +23,8 @@ export interface QuoteModalOptions {
 
 export interface QuoteOptions extends QuoteModalOptions {
   mode: QuoteErpMode;
+  currency?: QuoteCurrency;
+  strategy?: QuoteStrategy;
   erpCode: string;
   resolution?: QuoteResolution;
   ruc: string;
@@ -114,6 +118,9 @@ export interface QuotePreview {
   previous: number; // Partidas conservadas sin cambios.
   updated: number;
   kept: number;
+  removed?: number;
+  globalized?: number;
+  squareMeters?: number;
   conversionRate?: string | null;
   erpTotal: string;
   fileTotal: string;
@@ -129,10 +136,13 @@ export interface QuoteReceipt {
   verified: boolean;
 }
 export type AssistantTurn = { role: 'user' | 'model'; text: string };
+export type AssistantPatch = Partial<Pick<QuoteOptions,
+  'mode' | 'erpCode' | 'currency' | 'rate' | 'strategy' | 'profitPct' | 'overheadPct'>>;
+export type AssistantReply = { text: string; patch?: AssistantPatch };
 export type QuoteStage = 'read' | 'structure' | 'validate' | 'erp' | 'send';
 export type QuoteProgressEvent = QuoteStage | 'repair';
 export interface QuotesAPI {
-  ask: (turns: AssistantTurn[]) => Promise<string>;
+  ask: (turns: AssistantTurn[], allowActions?: boolean) => Promise<AssistantReply>;
   revealRepair: (name: string) => Promise<void>;
   onStage: (callback: (stage: QuoteProgressEvent) => void) => () => void;
   prepare: (file: File, options: QuoteOptions) => Promise<QuotePreparation>;

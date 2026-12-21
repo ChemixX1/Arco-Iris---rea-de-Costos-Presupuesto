@@ -39,6 +39,7 @@ export function FormatsView({ active }: { active: boolean }) {
   const [error, setError] = useState('');
   const [result, setResult] = useState<ExportResult>();
   const [pendingCustomer, setPendingCustomer] = useState<Partner>();
+  const previousPdf = useRef<FormatSource | undefined>(undefined);
   const request = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDialogElement>(null);
@@ -57,9 +58,9 @@ export function FormatsView({ active }: { active: boolean }) {
 
   function toggleCompany(p: Partner) {
     const next = p === selected ? undefined : p;
-    setPendingCustomer(next);
-    if (data && fields) setFields({ ...fields, ...customer(data.fields, next) });
-    else setFields(undefined);
+    const source = data ?? previousPdf.current;
+    if (source && fields) setFields({ ...fields, ...customer(source.fields, next) });
+    else setPendingCustomer(next);
     resetResult();
   }
 
@@ -100,11 +101,14 @@ export function FormatsView({ active }: { active: boolean }) {
     setData(undefined);
     resetResult();
     if (isPdf) {
+      // Una nueva cotización nunca hereda el Excel de una ya procesada.
+      if (data || previousPdf.current) setOriginal(undefined);
+      previousPdf.current = undefined;
       setPdf(file);
       setFields(undefined);
-      if (data) setPendingCustomer(undefined);
     } else {
       // Corregir o quitar el Excel conserva la edición del mismo PDF.
+      if (data) previousPdf.current = data;
       setOriginal(file);
     }
     if (data) void api?.clear();
@@ -124,11 +128,15 @@ export function FormatsView({ active }: { active: boolean }) {
     if (!pdf || busy) return;
     if (!api) return setError('Abre la aplicación de escritorio para analizar los archivos.');
     setBusy('read');
+    setStage(original ? 'excel' : 'pdf');
     resetResult();
     try {
       const parsed = await api.read(pdf, original, setStage);
       setData(parsed);
-      setFields(current => current ?? { ...parsed.fields, ...customer(parsed.fields, pendingCustomer) });
+      const previous = previousPdf.current;
+      const samePdf = previous?.codigo === parsed.codigo && previous.fields.cliente === parsed.fields.cliente;
+      setFields(current => samePdf && current ? current : { ...parsed.fields, ...customer(parsed.fields, pendingCustomer) });
+      previousPdf.current = undefined;
       setPendingCustomer(undefined);
       void complete(parsed);
     } catch (e) { setError(getError(e)); }

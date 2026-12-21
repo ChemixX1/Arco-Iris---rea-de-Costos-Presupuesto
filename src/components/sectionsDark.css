@@ -77,14 +77,9 @@
     & .fm-company-search:focus-within { border-color: var(--accent); }
     & .fm-profiles .fm-arrow, & .fm-logos button { color: var(--ink); }
     & .fm-arrow:enabled:is(:hover, :focus-visible) { background: var(--hover); }
-    & .fm-logo-ring, & .fm-info div:last-of-type svg { color: var(--accent); }
-    & .fm-drop {
-      border-color: #707070;
-      background: radial-gradient(ellipse at 50% 30%, #292929, transparent 73%), var(--app-surface);
-    }
-    & .fm-drop:is(:hover, .over) { border-color: var(--accent); background-color: var(--selected); }
+    & .fm-logo-ring { color: var(--accent); }
+    & .fm-file .qt-picker-face { background: var(--app-surface); }
     & .fm-warn { background: #483021; color: #ffd09b; }
-    & .fm-info div:first-of-type svg { color: var(--danger); }
     & .fm-fields label { color: var(--muted); }
     & .fm-canvas { background: var(--app-bg); }
     & .fm-paper { color-scheme: light; }

@@ -180,9 +180,9 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     };
   }
 
-  ipcMain.handle('quotes:ask', (event, turns) => {
+  ipcMain.handle('quotes:ask', (event, turns, allowActions?: boolean) => {
     checkSender(event);
-    return askAssistant(turns);
+    return askAssistant(turns, allowActions === true);
   });
   ipcMain.handle('quotes:reveal-repair', async (event, name:string) => {
     checkSender(event);
@@ -238,7 +238,7 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
         const { name } = preview.repair;
         lastRepair = { name, path:path.join(path.dirname(source), name) };
       }
-      if ('token' in preview && preview.previous < preview.count && event.senderFrame) {
+      if ('token' in preview && (preview.previous < preview.count || (preview.removed ?? 0) > 0) && event.senderFrame) {
         plan = {source:prepared.source, stamp:prepared.stamp, original:source, originalStamp:stamp,
           options, preview, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
       }

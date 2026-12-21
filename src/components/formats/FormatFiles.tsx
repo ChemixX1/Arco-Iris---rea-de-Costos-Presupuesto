@@ -34,7 +34,8 @@ export function FormatFiles({ original, pdf, data, disabled, stage, error, selec
               <FilePicker pdf={isPdf} disabled={disabled} multiple={false} file={file} onSelect={select} />
               <div className="fm-file-caption">
                 {file ? <>
-                  <span>{(file.size / 1048576).toLocaleString('es-PE', { maximumFractionDigits: 2 })} MB</span>
+                  <span>{file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB'
+                    : (file.size / 1048576).toLocaleString('es-PE', { maximumFractionDigits: 2 }) + ' MB'}</span>
                   <button type="button" className="fm-link" disabled={disabled} aria-label={'Quitar ' + file.name}
                     onClick={() => remove(isPdf)}><X size={14} /> Quitar</button>
                 </> : isPdf ? 'PDF con texto seleccionable · Hasta 60 MB' : 'Excel opcional para recuperar las unidades originales'}

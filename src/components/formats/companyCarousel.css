@@ -1,16 +1,9 @@
 .fm-company-count {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 3px 8px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--muted) 10%, transparent);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
+  font: 500 14px/1.4 'Montserrat', sans-serif;
   font-variant-numeric: tabular-nums;
-  vertical-align: middle;
 }
+.fm-company-count:empty { display: none; }
 
 /* Evita reservar una capa gráfica por cada empresa fuera de pantalla. */
 .fm-logos .fm-logo-slot {
@@ -39,26 +32,7 @@
   border-color: hsl(var(--tone) 32% 31%);
 }
 
-.fm-company-caption {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 2.44em auto;
-  gap: 4px;
-  place-items: center;
-}
-
-.fm-company-caption .fm-company-label {
-  overflow-wrap: anywhere;
-}
-
-.fm-company-ruc {
-  color: var(--muted);
-  font-size: clamp(10px, 1cqw, 12px);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+.fm-logos .fm-company-logo[data-company="ajinomoto"] img { width: 72%; object-fit: contain; }
 
 @container format (max-width: 560px) {
   .fm .fm-logos { --visible: 3; }

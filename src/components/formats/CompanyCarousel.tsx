@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { formatCompanies, findFormatPartner } from '../../data/formatPartners';
 import { normalize, type Partner } from '../../data/partners';
 import { getCompanyLogo } from './companyLogos';
+import '@fontsource/montserrat-alternates/latin-500.css';
 import './companyCarousel.css';
 
 interface Props {
@@ -189,11 +190,11 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   return (
     <fieldset className="fm-profiles" disabled={disabled} aria-label="Formato por empresa">
       <div className="fm-company-head">
-        <h2>Empresas <span className="fm-company-count" role="status">
-          {term ? `${matches.length} de ${directory.length}` : directory.length}
-        </span></h2>
+        <span className="fm-company-count" role="status">
+          {term ? `${matches.length} de ${directory.length} empresas` : selected ? `RUC ${selected.ruc}` : ''}
+        </span>
         <label className="fm-company-search">
-          <Search size={16} aria-hidden="true" />
+          <Search size={25} aria-hidden="true" />
           <input type="search" aria-label="Buscar empresa por nombre o RUC"
             placeholder="Buscar por empresa o RUC" value={query}
             onKeyDown={event => {
@@ -275,7 +276,7 @@ const CompanyOptions = memo(function CompanyOptions({ matches, selected }: {
       >
         <span className="fm-logo-slot" aria-hidden="true">
           {logoUrl ? (
-            <span className="fm-company-logo">
+            <span className="fm-company-logo" data-company={company.slug}>
               <img src={logoUrl} alt="" width={124} height={124} loading={index < 10 ? 'eager' : 'lazy'}
                 decoding="async" draggable={false} />
             </span>
@@ -291,10 +292,7 @@ const CompanyOptions = memo(function CompanyOptions({ matches, selected }: {
             </svg>
           )}
         </span>
-        <span className="fm-company-caption">
-          <span className="fm-company-label">{company.label}</span>
-          <span className="fm-company-ruc">RUC {company.ruc}</span>
-        </span>
+        <span className="fm-company-label">{company.label}</span>
       </button>
     );
   });

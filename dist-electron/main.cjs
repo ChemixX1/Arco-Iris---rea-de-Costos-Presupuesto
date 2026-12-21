@@ -367,7 +367,7 @@ function registerQuotes(getWindow) {
         const { name } = preview.repair;
         lastRepair = { name, path: import_node_path2.default.join(import_node_path2.default.dirname(source), name) };
       }
-      if ("token" in preview && preview.previous < preview.count && event.senderFrame) {
+      if ("token" in preview && (preview.previous < preview.count || (preview.removed ?? 0) > 0) && event.senderFrame) {
         plan = {
           source: prepared.source,
           stamp: prepared.stamp,
