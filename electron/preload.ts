@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { QuotesAPI, QuoteStage } from '../src/quotes';
+import type { QuotesAPI, QuoteProgressEvent } from '../src/quotes';
 import type { FormatsAPI } from '../src/formats';
 
 const formats: FormatsAPI = {
@@ -11,8 +11,9 @@ const formats: FormatsAPI = {
 
 const quotes: QuotesAPI = {
   ask: turns => ipcRenderer.invoke('quotes:ask', turns),
+  revealRepair: name => ipcRenderer.invoke('quotes:reveal-repair', name),
   onStage: callback => {
-    const handler = (_event: Electron.IpcRendererEvent, stage: QuoteStage) => callback(stage);
+    const handler = (_event: Electron.IpcRendererEvent, stage: QuoteProgressEvent) => callback(stage);
     ipcRenderer.on('quotes:stage', handler);
     return () => { ipcRenderer.removeListener('quotes:stage', handler); };
   },

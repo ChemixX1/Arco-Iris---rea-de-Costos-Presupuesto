@@ -1,12 +1,13 @@
-import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
-import { askAssistant } from './quoteAssistant';
-import { isExcel, type QuoteOptions, type QuotePreparation, type QuoteReceipt, type QuoteReport, type QuoteStage, type Rates } from '../src/quotes';
+import { askAssistant, chooseExcelRepairs } from './quoteAssistant';
+import { isExcel, type ExcelRepair, type QuoteOptions, type QuotePreparation, type QuoteProgressEvent,
+  type QuoteReceipt, type QuoteReport, type QuoteStage, type Rates, type RepairCounts, type RepairTool } from '../src/quotes';
 
 const root = path.join(__dirname, '..', 'src', 'components', 'Script Cotizaciones');
 const connector = path.join(root, 'envio_directo.py');
@@ -24,14 +25,19 @@ export async function pythonPath(preferRuntime = false) {
   return existsSync(venv) ? venv : 'python';
 }
 
-type Operation = {action:'history'; scope:'recent'|'dashboard'} | {action:'preview'|'send'; source:string; options:QuoteOptions};
+type Operation = {action:'history'; scope:'recent'|'dashboard'}
+  | {action:'preview'|'send'|'inspect'; source:string; options:QuoteOptions}
+  | {action:'repair'; source:string; options:QuoteOptions; tools:RepairTool[]; column?:string};
+type Inspection = { counts: RepairCounts; hint: { words:string[]; field:string } | null };
 
 async function run<T>(request: Operation, report?: (stage: QuoteStage) => void): Promise<T> {
   const direct = existsSync(connector);
-  if (!direct && request.action !== 'preview') {
+  if (!direct && (request.action === 'send' || request.action === 'history')) {
     throw new Error('El conector del ERP no está instalado. Falta envio_directo.py.');
   }
-  const script = direct ? 'envio_directo.py' : path.resolve(__dirname, '../scripts/quotes/local_review.py');
+  const script = request.action === 'inspect' || request.action === 'repair'
+    ? path.resolve(__dirname, '../scripts/quotes/repair_excel.py')
+    : direct ? 'envio_directo.py' : path.resolve(__dirname, '../scripts/quotes/local_review.py');
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
     const child = execFile(python,['-B','-X','utf8','-u',script],{
@@ -67,6 +73,48 @@ async function validFile(source:string) {
   return [stat.size,stat.mtimeMs].join('/');
 }
 
+async function prepareFile(source: string, stamp: string, options: QuoteOptions, report: (stage: QuoteProgressEvent) => void) {
+  let stage: QuoteStage = 'read';
+  const track = (next: QuoteStage) => { stage = next; report(next); };
+  report(stage);
+  try {
+    const preview = await run<QuotePreparation>({action:'preview', source, options}, track);
+    return { preview, source, stamp };
+  } catch (original) {
+    // La reparación solo se intenta durante la lectura. No reintentar envíos ni fallos de conexión.
+    if (!/\.(xlsx|xlsm)$/i.test(source) || !['read', 'structure', 'validate'].includes(stage)) throw original;
+    const scan = await run<Inspection>({ action:'inspect', source, options }).catch(() => null);
+    if (!scan?.counts || !Object.keys(scan.counts).length) throw original;
+    report('repair');
+    const selected = await chooseExcelRepairs(scan.counts, scan.hint?.words).catch(() => null);
+    // Las correcciones pueden depender entre sí. No guardar una reparación parcial.
+    const localTools = Object.keys(scan.counts) as RepairTool[];
+    if (scan.hint && selected?.column !== scan.hint.field) throw original;
+    if (selected && !localTools.every(tool => selected.tools.includes(tool))) throw original;
+    if (stamp !== await validFile(source)) throw new Error('El archivo cambió. Vuelve a seleccionarlo.');
+    const copy = await run<Omit<ExcelRepair, 'withAI'>>({
+      action:'repair', source, options, tools: selected?.tools ?? localTools, column: selected?.column,
+    }, track);
+    if (!copy.name || path.basename(copy.name) !== copy.name || !copy.changes || !(copy.count > 0)) {
+      throw new Error('No se pudo confirmar la copia corregida.');
+    }
+    const repair = { ...copy, withAI: !!selected };
+    if (!existsSync(connector)) {
+      report('erp');
+      return { preview: { repair, local: {count:repair.count} }, source, stamp };
+    }
+    const corrected = path.join(path.dirname(source), repair.name);
+    const correctedStamp = await validFile(corrected);
+    try {
+      const preview = await run<QuotePreparation>({action:'preview', source:corrected, options}, track);
+      return { preview: { ...preview, repair }, source:corrected, stamp:correctedStamp };
+    } catch (error) {
+      const blocked = error instanceof Error ? error.message : 'No se pudo preparar el envío de la copia.';
+      return { preview: { repair, blocked }, source, stamp };
+    }
+  }
+}
+
 export function registerQuotes(getWindow: () => BrowserWindow | null) {
   const url = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
   function checkSender(event: IpcMainInvokeEvent) {
@@ -75,12 +123,14 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
   }
 
   let busy = false;
+  let lastRepair: { name:string; path:string } | undefined;
   let plan: { source:string; options:QuoteOptions; stamp:string; token:string;
+    original:string; originalStamp:string;
     frame:Electron.WebFrameMain; expires:number } | null = null;
 
   function reporter(event: IpcMainInvokeEvent) {
     const frame = event.senderFrame;
-    return (stage: QuoteStage) => {
+    return (stage: QuoteProgressEvent) => {
       if (frame && frame === getWindow()?.webContents.mainFrame && frame.url === url) {
         frame.send('quotes:stage', stage);
       }
@@ -90,6 +140,13 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('quotes:ask', (event, turns) => {
     checkSender(event);
     return askAssistant(turns);
+  });
+  ipcMain.handle('quotes:reveal-repair', async (event, name:string) => {
+    checkSender(event);
+    const copy = lastRepair;
+    if (!copy || name !== copy.name) throw new Error('Vuelve a preparar el archivo para localizar la copia.');
+    await validFile(copy.path);
+    shell.showItemInFolder(copy.path);
   });
   ipcMain.handle('quotes:history', (event, scope?: string) => {
     checkSender(event);
@@ -104,12 +161,16 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     plan = null;
     try {
       const stamp = await validFile(source);
-      const report = reporter(event);
-      report('read');
-      const preview = await run<QuotePreparation>({action:'preview',source,options}, report);
+      const prepared = await prepareFile(source, stamp, options, reporter(event));
+      const { preview } = prepared;
       checkSender(event);
+      if (preview.repair) {
+        const { name } = preview.repair;
+        lastRepair = { name, path:path.join(path.dirname(source), name) };
+      }
       if ('token' in preview && preview.previous < preview.count && event.senderFrame) {
-        plan = {source, stamp, options, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
+        plan = {source:prepared.source, stamp:prepared.stamp, original:source, originalStamp:stamp,
+          options, token:preview.token, frame:event.senderFrame, expires:Date.now()+600000};
       }
       return preview;
     } finally { busy = false; }
@@ -119,11 +180,13 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     if (busy || !plan || plan.frame !== event.senderFrame || !token || token !== plan.token ||
         Date.now() > plan.expires || (rates !== 'file' && rates !== 'erp'))
       throw new Error('Actualiza la cotización antes de enviarla.');
-    const {source, options, stamp} = plan;
+    const {source, options, stamp, original, originalStamp} = plan;
     plan = null;
     busy = true;
     try {
-      if (stamp !== await validFile(source)) throw new Error('El archivo cambió. Vuelve a seleccionarlo.');
+      if (stamp !== await validFile(source) || (source !== original && originalStamp !== await validFile(original))) {
+        throw new Error('El archivo cambió. Vuelve a seleccionarlo.');
+      }
       const selected = {...options,token,rates};
       const report = reporter(event);
       report('send');

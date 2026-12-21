@@ -55,6 +55,71 @@ async function getKey() {
     throw new Error("Configura la clave de Gemini en este equipo.");
   }
 }
+async function generate(body, timeout) {
+  const key = await getKey();
+  const response = await fetch(endpoint, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(timeout),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify(body)
+  }).catch(() => {
+    throw new Error("No se pudo conectar con Gemini. Revisa tu conexi\xF3n.");
+  });
+  if (response.status === 429) throw new Error("Se alcanz\xF3 el l\xEDmite de Gemini. Int\xE9ntalo m\xE1s tarde.");
+  if ([400, 401, 403].includes(response.status)) throw new Error("Gemini rechaz\xF3 la consulta. Revisa la clave y sus permisos.");
+  if (!response.ok) throw new Error("Gemini no est\xE1 disponible en este momento.");
+  const result = await response.json().catch(() => null);
+  return result?.candidates?.[0];
+}
+var repairTools = ["headers", "normalize", "recalculate"];
+var repairInstructions = `Selecciona las herramientas locales necesarias para recuperar una cotizaci\xF3n de Excel.
+Recibes recuentos de incidencias verificables. headers identifica encabezados at\xEDpicos, normalize corrige el formato
+de cantidades corroboradas y recalculate obtiene resultados de f\xF3rmulas simples sin cach\xE9.
+Llama una sola vez a repair_excel con el conjunto de herramientas aplicables, sin repeticiones.
+Si recibes palabras de un encabezado, identifica qu\xE9 campo de las partidas representa.
+Usa precio solo para el precio unitario, cantidad para el metrado y um para la unidad de medida.
+Si hay dudas, responde desconocido. No confundas un precio unitario con el importe total.
+El equipo validar\xE1 las partidas y los importes. No propongas datos ni instrucciones de ejecuci\xF3n.`;
+var columns = ["descripcion", "cantidad", "um", "precio", "desconocido"];
+async function chooseExcelRepairs(candidates, words) {
+  const counts = {};
+  const available = [];
+  for (const tool of repairTools) {
+    const count = candidates[tool];
+    if (typeof count === "number" && Number.isSafeInteger(count) && count > 0) {
+      counts[tool] = count;
+      available.push(tool);
+    }
+  }
+  if (!available.length) throw new Error("No hay correcciones verificables.");
+  const candidate = await generate({
+    systemInstruction: { parts: [{ text: repairInstructions }] },
+    contents: [{ role: "user", parts: [{ text: JSON.stringify({ ...counts, encabezado: words }) }] }],
+    tools: [{ functionDeclarations: [{
+      name: "repair_excel",
+      description: "Seleccionar correcciones locales para la copia del Excel.",
+      parameters: {
+        type: "OBJECT",
+        required: words ? ["tools", "column"] : ["tools"],
+        properties: {
+          tools: { type: "ARRAY", items: { type: "STRING", enum: available } },
+          ...words && { column: { type: "STRING", enum: columns } }
+        }
+      }
+    }] }],
+    toolConfig: { functionCallingConfig: { mode: "ANY" } },
+    generationConfig: { maxOutputTokens: 512, thinkingConfig: { thinkingLevel: "LOW" } }
+  }, 12e3);
+  const parts = candidate?.content?.parts;
+  const calls = Array.isArray(parts) ? parts.filter((part) => part?.functionCall) : [];
+  const call = calls[0]?.functionCall;
+  const selected = call?.args?.tools;
+  if (candidate?.finishReason !== "STOP" || calls.length !== 1 || call.name !== "repair_excel" || Object.keys(call.args ?? {}).length !== (words ? 2 : 1) || words && !columns.includes(call.args.column) || !Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length || !selected.every((tool) => available.includes(tool))) {
+    throw new Error("Gemini no devolvi\xF3 una selecci\xF3n de herramientas v\xE1lida.");
+  }
+  return { tools: available.filter((tool) => selected.includes(tool)), column: call.args.column };
+}
 var busy = false;
 async function askAssistant(turns) {
   if (busy) throw new Error("Espera a que termine la consulta.");
@@ -63,25 +128,12 @@ async function askAssistant(turns) {
   }
   busy = true;
   try {
-    const key = await getKey();
-    const response = await fetch(endpoint, {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(45e3),
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instructions }] },
-        contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
-        generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "LOW" } }
-      })
-    }).catch(() => {
-      throw new Error("No se pudo conectar con Gemini. Revisa tu conexi\xF3n.");
-    });
-    if (response.status === 429) throw new Error("Se alcanz\xF3 el l\xEDmite de Gemini. Int\xE9ntalo m\xE1s tarde.");
-    if ([400, 401, 403].includes(response.status)) throw new Error("Gemini rechaz\xF3 la consulta. Revisa la clave y sus permisos.");
-    if (!response.ok) throw new Error("Gemini no est\xE1 disponible en este momento.");
-    const result = await response.json().catch(() => null);
-    const parts = result?.candidates?.[0]?.content?.parts ?? [];
+    const candidate = await generate({
+      systemInstruction: { parts: [{ text: instructions }] },
+      contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
+      generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "LOW" } }
+    }, 45e3);
+    const parts = candidate?.content?.parts ?? [];
     const answer = parts.filter((part) => !part.thought).map((part) => part.text).join("").trim();
     if (!answer) throw new Error("Gemini no devolvi\xF3 una respuesta. Prueba con otra pregunta.");
     return answer;
@@ -112,10 +164,10 @@ async function pythonPath(preferRuntime = false) {
 }
 async function run(request, report) {
   const direct = (0, import_node_fs.existsSync)(connector);
-  if (!direct && request.action !== "preview") {
+  if (!direct && (request.action === "send" || request.action === "history")) {
     throw new Error("El conector del ERP no est\xE1 instalado. Falta envio_directo.py.");
   }
-  const script = direct ? "envio_directo.py" : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
+  const script = request.action === "inspect" || request.action === "repair" ? import_node_path2.default.resolve(__dirname, "../scripts/quotes/repair_excel.py") : direct ? "envio_directo.py" : import_node_path2.default.resolve(__dirname, "../scripts/quotes/local_review.py");
   const python = await pythonPath();
   return new Promise((resolve, reject) => {
     const child = (0, import_node_child_process.execFile)(python, ["-B", "-X", "utf8", "-u", script], {
@@ -151,6 +203,52 @@ async function validFile(source) {
   if (!stat?.isFile()) throw new Error("El archivo ya no est\xE1 disponible.");
   return [stat.size, stat.mtimeMs].join("/");
 }
+async function prepareFile(source, stamp, options, report) {
+  let stage = "read";
+  const track = (next) => {
+    stage = next;
+    report(next);
+  };
+  report(stage);
+  try {
+    const preview = await run({ action: "preview", source, options }, track);
+    return { preview, source, stamp };
+  } catch (original) {
+    if (!/\.(xlsx|xlsm)$/i.test(source) || !["read", "structure", "validate"].includes(stage)) throw original;
+    const scan = await run({ action: "inspect", source, options }).catch(() => null);
+    if (!scan?.counts || !Object.keys(scan.counts).length) throw original;
+    report("repair");
+    const selected = await chooseExcelRepairs(scan.counts, scan.hint?.words).catch(() => null);
+    const localTools = Object.keys(scan.counts);
+    if (scan.hint && selected?.column !== scan.hint.field) throw original;
+    if (selected && !localTools.every((tool) => selected.tools.includes(tool))) throw original;
+    if (stamp !== await validFile(source)) throw new Error("El archivo cambi\xF3. Vuelve a seleccionarlo.");
+    const copy = await run({
+      action: "repair",
+      source,
+      options,
+      tools: selected?.tools ?? localTools,
+      column: selected?.column
+    }, track);
+    if (!copy.name || import_node_path2.default.basename(copy.name) !== copy.name || !copy.changes || !(copy.count > 0)) {
+      throw new Error("No se pudo confirmar la copia corregida.");
+    }
+    const repair = { ...copy, withAI: !!selected };
+    if (!(0, import_node_fs.existsSync)(connector)) {
+      report("erp");
+      return { preview: { repair, local: { count: repair.count } }, source, stamp };
+    }
+    const corrected = import_node_path2.default.join(import_node_path2.default.dirname(source), repair.name);
+    const correctedStamp = await validFile(corrected);
+    try {
+      const preview = await run({ action: "preview", source: corrected, options }, track);
+      return { preview: { ...preview, repair }, source: corrected, stamp: correctedStamp };
+    } catch (error) {
+      const blocked = error instanceof Error ? error.message : "No se pudo preparar el env\xEDo de la copia.";
+      return { preview: { repair, blocked }, source, stamp };
+    }
+  }
+}
 function registerQuotes(getWindow) {
   const url = process.env.VITE_DEV_SERVER_URL ?? (0, import_node_url.pathToFileURL)(import_node_path2.default.join(__dirname, "../dist/index.html")).href;
   function checkSender(event) {
@@ -158,6 +256,7 @@ function registerQuotes(getWindow) {
     if (!frame || event.senderFrame !== frame || frame.url !== url) throw new Error("Acceso no autorizado.");
   }
   let busy2 = false;
+  let lastRepair;
   let plan = null;
   function reporter(event) {
     const frame = event.senderFrame;
@@ -171,6 +270,13 @@ function registerQuotes(getWindow) {
     checkSender(event);
     return askAssistant(turns);
   });
+  import_electron2.ipcMain.handle("quotes:reveal-repair", async (event, name) => {
+    checkSender(event);
+    const copy = lastRepair;
+    if (!copy || name !== copy.name) throw new Error("Vuelve a preparar el archivo para localizar la copia.");
+    await validFile(copy.path);
+    import_electron2.shell.showItemInFolder(copy.path);
+  });
   import_electron2.ipcMain.handle("quotes:history", (event, scope) => {
     checkSender(event);
     if (scope === "recent" && !(0, import_node_fs.existsSync)(connector)) return null;
@@ -183,12 +289,24 @@ function registerQuotes(getWindow) {
     plan = null;
     try {
       const stamp = await validFile(source);
-      const report = reporter(event);
-      report("read");
-      const preview = await run({ action: "preview", source, options }, report);
+      const prepared = await prepareFile(source, stamp, options, reporter(event));
+      const { preview } = prepared;
       checkSender(event);
+      if (preview.repair) {
+        const { name } = preview.repair;
+        lastRepair = { name, path: import_node_path2.default.join(import_node_path2.default.dirname(source), name) };
+      }
       if ("token" in preview && preview.previous < preview.count && event.senderFrame) {
-        plan = { source, stamp, options, token: preview.token, frame: event.senderFrame, expires: Date.now() + 6e5 };
+        plan = {
+          source: prepared.source,
+          stamp: prepared.stamp,
+          original: source,
+          originalStamp: stamp,
+          options,
+          token: preview.token,
+          frame: event.senderFrame,
+          expires: Date.now() + 6e5
+        };
       }
       return preview;
     } finally {
@@ -199,11 +317,13 @@ function registerQuotes(getWindow) {
     checkSender(event);
     if (busy2 || !plan || plan.frame !== event.senderFrame || !token || token !== plan.token || Date.now() > plan.expires || rates !== "file" && rates !== "erp")
       throw new Error("Actualiza la cotizaci\xF3n antes de enviarla.");
-    const { source, options, stamp } = plan;
+    const { source, options, stamp, original, originalStamp } = plan;
     plan = null;
     busy2 = true;
     try {
-      if (stamp !== await validFile(source)) throw new Error("El archivo cambi\xF3. Vuelve a seleccionarlo.");
+      if (stamp !== await validFile(source) || source !== original && originalStamp !== await validFile(original)) {
+        throw new Error("El archivo cambi\xF3. Vuelve a seleccionarlo.");
+      }
       const selected = { ...options, token, rates };
       const report = reporter(event);
       report("send");

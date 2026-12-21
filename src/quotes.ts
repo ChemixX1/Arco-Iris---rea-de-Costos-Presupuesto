@@ -80,7 +80,23 @@ export interface QuoteReview {
     target: QuoteLine;
   }[];
 }
-export type QuotePreparation = QuotePreview | { required: RequiredQuoteOptions } | { review: QuoteReview };
+export type RepairTool = 'headers' | 'normalize' | 'recalculate';
+export type RepairCounts = Partial<Record<RepairTool, number>>;
+export interface ExcelRepair {
+  name: string;
+  changes: RepairCounts;
+  count: number;
+  withAI: boolean;
+}
+export interface LocalQuoteReview {
+  count: number;
+  date?: string;
+  total?: string;
+}
+export type QuotePreparation =
+  | ((QuotePreview | { required: RequiredQuoteOptions } | { review: QuoteReview }) & { repair?: ExcelRepair })
+  | { local: LocalQuoteReview; repair?: ExcelRepair }
+  | { repair: ExcelRepair; blocked: string };
 
 export interface QuotePreview {
   code: string;
@@ -105,9 +121,11 @@ export interface QuoteReceipt {
 }
 export type AssistantTurn = { role: 'user' | 'model'; text: string };
 export type QuoteStage = 'read' | 'structure' | 'validate' | 'erp' | 'send';
+export type QuoteProgressEvent = QuoteStage | 'repair';
 export interface QuotesAPI {
   ask: (turns: AssistantTurn[]) => Promise<string>;
-  onStage: (callback: (stage: QuoteStage) => void) => () => void;
+  revealRepair: (name: string) => Promise<void>;
+  onStage: (callback: (stage: QuoteProgressEvent) => void) => () => void;
   prepare: (file: File, options: QuoteOptions) => Promise<QuotePreparation>;
   send: (token: string, rates: Rates) => Promise<QuoteReceipt>;
   history(scope: 'dashboard'): Promise<QuoteReport[]>;

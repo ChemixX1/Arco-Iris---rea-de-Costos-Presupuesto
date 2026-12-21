@@ -10,6 +10,7 @@ var formats = {
 };
 var quotes = {
   ask: (turns) => import_electron.ipcRenderer.invoke("quotes:ask", turns),
+  revealRepair: (name) => import_electron.ipcRenderer.invoke("quotes:reveal-repair", name),
   onStage: (callback) => {
     const handler = (_event, stage) => callback(stage);
     import_electron.ipcRenderer.on("quotes:stage", handler);

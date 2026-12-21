@@ -46,7 +46,6 @@
     & .qt-mode-pill, & .qt-filters [aria-pressed="true"] { background: var(--action); color: white; }
     & .qt-filters button:hover { color: white; }
     & .qt-subbox:has(input:disabled) { background: var(--app-raised); }
-    & .qt-subbox-stroke rect { stroke: var(--accent); }
     & .qt-mode-btn:not(.is-selected), & .qt-subbox-title, & .qt-pct-wrap span, & .qt-summary p,
     & .qt-figures div, & .qt-rates :is(legend, small) { color: var(--muted); }
     & :is(.qt-req-tag, .qt-count) {
@@ -55,11 +54,8 @@
       color: #ededed;
     }
     & .fm-saved button { background: #123d36; color: var(--success); }
-    & .qt-subbox:has(input[aria-invalid="true"]) {
-      background: #48232b;
-      color: var(--danger);
-    }
-    & .qt-subbox:has(input[aria-invalid="true"]) { border-color: var(--danger); }
+    & .qt-subbox:has(input[aria-invalid="true"]) { background: #48232b; }
+    & .qt-subbox:has(input[aria-invalid="true"]) .qt-subbox-title { color: var(--danger); }
     & .qt-wheel-center { fill: none; }
     & .qt-counter { color: white; }
     & .qt-prompt input::placeholder { color: #535f7c; }

@@ -74,7 +74,7 @@
 .qt-row { justify-content: space-between; }
 .qt-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: 1fr auto;
   gap: 12px;
   align-items: center;
   margin-bottom: var(--gap);
@@ -108,18 +108,17 @@
 .qt .qt-explore img { flex: none; }
 .qt-mode-switch {
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(108px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 3px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 13px;
   background: #f0f1f5;
-  border: 1px solid var(--edge);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--qt-field-shadow);
 }
 .qt .qt-mode-btn {
   position: relative;
-  height: 34px;
-  padding: 0 18px;
+  min-height: 34px;
+  padding: 0 6px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -148,28 +147,30 @@
 }
 
 .qt-erp-bar {
+  --qt-field-shadow: 0 6px 10px -4px rgb(15 23 42 / 28%);
+  position: relative;
   width: 100%;
   min-height: 102px;
-  display: flex;
-  align-items: center;
-  padding: 16px var(--space);
+  display: grid;
+  grid-template-columns: clamp(172px, 20cqw, 225px) minmax(0, 1fr);
+  gap: 12px;
+  align-content: center;
   margin-bottom: var(--gap);
   overflow: hidden;
 }
 .qt-erp-fields {
-  width: 100%;
   display: grid;
-  grid-template-columns: minmax(150px, 1.05fr) minmax(0, 4.15fr);
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 4.15fr);
   gap: 12px;
   align-items: stretch;
 }
 .qt-erp-fields.is-single {
-  grid-template-columns: minmax(215px, 275px);
+  grid-template-columns: minmax(0, 275px);
 }
 .qt-erp-extras {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(150px, 1.55fr) minmax(150px, 1.4fr) minmax(128px, 0.74fr) minmax(94px, 0.64fr);
+  grid-template-columns: minmax(100px, 1.55fr) minmax(140px, 1.4fr) minmax(130px, .74fr) minmax(80px, .64fr);
   gap: 12px;
   align-items: stretch;
 }
@@ -184,48 +185,16 @@
   padding: 9px 13px;
   border-radius: 13px;
   background: #ffffff;
-  border: 1px solid #dfe3ec;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  box-shadow: var(--qt-field-shadow);
   cursor: text;
-  transition: border-color var(--fast), box-shadow var(--fast);
+  transition: box-shadow var(--fast);
 }
 .qt-subbox:has(input:disabled) {
   background: #f7f8fa;
   cursor: default;
 }
-.qt-subbox-stroke {
-  position: absolute;
-  inset: -1px;
-  width: calc(100% + 2px);
-  height: calc(100% + 2px);
-  pointer-events: none;
-  overflow: visible;
-}
-.qt-subbox-stroke rect {
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  fill: none;
-  stroke: #111317;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  opacity: 0;
-  transition:
-    stroke-dashoffset 720ms cubic-bezier(.38, .04, .2, 1),
-    opacity 280ms ease-in-out;
-}
 .qt-subbox:focus-within {
-  border-color: #dfe3ec;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-}
-.qt-subbox:focus-within .qt-subbox-stroke rect {
-  stroke-dashoffset: 0;
-  opacity: 1;
-}
-.qt-subbox-code {
-  background: #ffffff;
-  border-color: #d6dce7;
+  box-shadow: 0 7px 12px -4px rgb(0 91 255 / 38%);
 }
 .qt-subbox-code input {
   font-weight: 600 !important;
@@ -269,8 +238,11 @@
   font-weight: 400;
 }
 .qt-subbox:has(input[aria-invalid="true"]) {
-  border-color: #dc2626;
+  box-shadow: 0 6px 10px -4px rgb(220 38 38 / 46%);
   background: #fff8f8;
+}
+.qt-subbox:has(input[aria-invalid="true"]) .qt-subbox-title {
+  color: #b91c1c;
 }
 .qt-pct-wrap {
   display: flex;
@@ -578,6 +550,7 @@
 .qt-file-info, .qt-name span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qt-size { font-size: 12px; color: var(--muted); }
 .qt .qt-remove { color: inherit; }
+.qt-reading { display: grid; place-items: center; flex: 0 0 32px; height: 32px; }
 
 /* Proceso de carga */
 .qt-state {
@@ -652,6 +625,23 @@
   line-height: 1.3;
 }
 .qt-log strong { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--step-color); }
+.qt-log li[data-state="error"] strong {
+  color: var(--danger, #bd2437);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qt-repair {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.qt-repair strong { color: var(--success, #13754e); font-size: 15px; }
+.qt-repair button { justify-self: center; margin-top: 4px; padding: 6px 12px; background: var(--subtle); }
+.qt-repair button:hover { text-decoration: underline; }
 
 .qt-ring {
   display: grid;
@@ -845,29 +835,26 @@
 .qt-dialog-actions { border-top: 1px solid var(--edge); margin-top: 18px; padding-top: 18px; }
 
 @container quotes (max-width: 940px) {
-  .qt-header { grid-template-columns: 1fr auto auto; }
+  .qt-erp-bar, .qt-erp-fields, .qt-erp-extras { gap: 8px; }
+  .qt-subbox { padding-inline: 9px; }
   .qt-assistant { padding: 12px 10px; }
   .qt-assistant h2 { font-size: 16px; }
   .qt-prompt { padding-left: 8px; }
   .qt-prompt input { font-size: 11.5px; }
   .qt-pickers { gap: 12px; }
-
-
-
   .qt-history table { font-size: 13px; }
 }
-@container quotes (706px <= width <= 860px) {
-  .qt-erp-fields:not(.is-single) { grid-template-columns: 1fr 4.5fr; gap: 8px; }
-  .qt-erp-extras { grid-template-columns: 1.25fr 1.35fr 1.07fr .8fr; gap: 8px; }
-  .qt-subbox { padding-inline: 9px; }
+@container quotes (max-width: 860px) {
+  .qt-erp-fields:not(.is-single) { display: contents; }
+  .qt-erp-extras { grid-column: 1 / -1; }
 }
-@container quotes (max-width: 705px) {
-  .qt-erp-fields:not(.is-single) { grid-template-columns: 1fr; }
+@container quotes (max-width: 560px) {
+  .qt-header { grid-template-columns: 1fr; }
+  .qt-header .qt-explore { justify-self: start; }
   .qt-erp-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container quotes (max-width: 735px) {
-  .qt-header { grid-template-columns: 1fr auto; }
-  .qt-mode-switch { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+@container quotes (max-width: 410px) {
+  .qt-erp-bar { grid-template-columns: 1fr; }
 }
 @container quotes (max-width: 705px) {
   .qt-erp-fields.is-single { grid-template-columns: 1fr; }

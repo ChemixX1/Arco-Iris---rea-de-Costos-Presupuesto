@@ -63,7 +63,9 @@ function describe(step: Step, error: string, file?: File) {
 
 export function useQuoteHelp(step: Step, error?: string, file?: File) {
   const issue = error ? describe(step, error, file) : null;
-  const question = issue?.question;
+  // La preparación de Excel ya dispone de herramientas. Evita una segunda
+  // llamada automática al chat tras la reparación o un bloqueo del ERP.
+  const question = file && isExcel(file.name) && step !== 'send' ? undefined : issue?.question;
   const [result, setResult] = useState<{ question: string; answer?: string }>();
 
   useEffect(() => {
@@ -91,7 +93,7 @@ export function useQuoteHelp(step: Step, error?: string, file?: File) {
   return {
     ...issue,
     text: response?.answer || issue.tip,
-    pending: !response && !!window.electronAPI?.quotes.ask,
+    pending: !!question && !response && !!window.electronAPI?.quotes.ask,
     generated: !!response?.answer,
   };
 }

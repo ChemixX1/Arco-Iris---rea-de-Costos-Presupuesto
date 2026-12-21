@@ -11,11 +11,10 @@ def stage(name):
     print("QT_STAGE:" + name, file=sys.stderr, flush=True)
 
 
-def review(request):
+def validate_file(source, options):
     from cotiza.control import cambio, leer, usar_m2, validar
 
-    options = request["options"]
-    doc = leer(request["source"], options.get("sheet") or None)
+    doc = leer(source, options.get("sheet") or None)
     stage("structure")
     if options.get("squareMeters"):
         usar_m2(doc)
@@ -31,19 +30,24 @@ def review(request):
     result = validar(doc)
     count = len(doc["partidas"])
     if result["diferencias"] or result["desvios"]:
-        return "Hay diferencias entre los importes calculados y los del archivo. Revisa las partidas y los totales."
+        raise ValueError("Hay diferencias entre los importes calculados y los del archivo. Revisa las partidas y los totales.")
+    return {"count": count, "date": header.get("fecha") or "", "total": result["calculado"]["total"]}
+
+
+def review(request):
+    local = validate_file(request["source"], request["options"])
     stage("erp")
-    return f"Se revisaron {count} partidas. Falta envio_directo.py para conectar con el ERP. No se envió el archivo."
+    # Una revisión correcta solo acredita la lectura y el cotejo. Nunca autoriza un envío.
+    return {"local": local}
 
 
 if __name__ == "__main__":
     try:
-        message = review(json.load(sys.stdin))
+        response = {"data": review(json.load(sys.stdin))}
     except ImportError:
-        message = "Revisa la instalación de Script Cotizaciones y sus dependencias de Python."
+        response = {"error": "Revisa la instalación de Script Cotizaciones y sus dependencias de Python."}
     except ValueError as exc:
-        message = str(exc)
+        response = {"error": str(exc)}
     except Exception:
-        message = "No se pudo revisar el archivo. Comprueba el formato de la cotización."
-    # Una revisión local nunca debe generar un token ni habilitar un envío.
-    print(json.dumps({"error": message}))
+        response = {"error": "No se pudo revisar el archivo. Comprueba el formato de la cotización."}
+    print(json.dumps(response))

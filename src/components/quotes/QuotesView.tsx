@@ -9,7 +9,7 @@ import { QuoteFilePreview } from './QuoteFilePreview';
 import { QuoteAssistant } from './QuoteAssistant';
 import { QuoteNotices, useQuoteError } from './QuoteNotices';
 import { useQuoteHelp } from './quoteHelp';
-import { QuoteActivity, useQuoteActivity } from './QuoteActivity';
+import { LocalSummary, QuoteActivity, RepairSummary, useQuoteActivity } from './QuoteActivity';
 import { QuoteProgress } from './QuoteProgress';
 import { QuoteReviewDialog } from './QuoteReviewDialog';
 import { QuoteSend } from './QuoteSend';
@@ -31,7 +31,7 @@ interface Attempt {
 
 interface Entry {
   file: File;
-  state: 'pending' | 'reading' | 'done' | 'kept' | 'error';
+  state: 'pending' | 'reading' | 'done' | 'kept' | 'error' | 'local';
   receipt?: string;
 }
 
@@ -221,6 +221,17 @@ function QuotesPanel({ active }: { active: boolean }) {
     update(file,'reading');
     try {
       const data=await api.prepare(file,options);
+      activity.setRepair(data.repair);
+      if ('local' in data) {
+        activity.setLocal(data.local);
+        activity.advance('erp', 'unavailable', 'Falta el conector del ERP');
+        update(file, 'local');
+        return;
+      }
+      if ('blocked' in data) {
+        activity.advance('erp', 'active');
+        throw new Error(data.blocked);
+      }
       if ('required' in data) {
         activity.advance('structure', 'paused', 'Completar datos de la cotización');
         update(file,'pending');
@@ -275,8 +286,9 @@ function QuotesPanel({ active }: { active: boolean }) {
     }
   }
 
-  const next=entries.find(entry=>entry.state==='pending') ?? entries.find(entry=>entry.state==='error');
-  const retrying = next?.state === 'error';
+  const next=entries.find(entry=>entry.state==='pending') ?? entries.find(entry=>entry.state==='error')
+    ?? entries.find(entry=>entry.state==='local');
+  const retrying = next?.state === 'error' || next?.state === 'local';
   useEffect(()=>{
     if (!active) setPreviewFile(null);
     if(!active && !running) {
@@ -291,6 +303,19 @@ function QuotesPanel({ active }: { active: boolean }) {
     <div ref={panel} className="qt" onDragOver={e => e.preventDefault()} onDrop={e => e.preventDefault()}>
       <div className="qt-header">
         <h1><img src={uploadIcon} alt="" draggable={false} />Subir Cotización</h1>
+        <button type="button" className="qt-folder qt-explore" title="Explorar archivos Excel generados para la lectura">
+          <img src={excelIcon} alt="" width={18} height={18} draggable={false} />
+          Explorar archivos
+        </button>
+      </div>
+
+      <motion.section
+        layout
+        layoutDependency={mode}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="qt-panel qt-erp-bar"
+        aria-label="Datos de destino ERP"
+      >
         <div className="qt-mode-switch" role="group" aria-label="Modo de carga ERP">
           {([
             { id: 'crear', label: 'Crear' },
@@ -318,25 +343,9 @@ function QuotesPanel({ active }: { active: boolean }) {
             );
           })}
         </div>
-        <button type="button" className="qt-folder qt-explore" title="Explorar archivos Excel generados para la lectura">
-          <img src={excelIcon} alt="" width={18} height={18} draggable={false} />
-          Explorar archivos
-        </button>
-      </div>
 
-      {/* Contenedor horizontal superior a todo el ancho con subcontenedores de destino ERP */}
-      <motion.section
-        layout
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className={`qt-panel qt-erp-bar${mode === 'completar' ? ' is-completar' : ''}`}
-        aria-label="Datos de destino ERP"
-      >
         <div className={`qt-erp-fields${mode === 'completar' ? ' is-single' : ''}`}>
-          {/* Subcontenedor principal obligatorio: Código ERP */}
           <label className="qt-subbox qt-subbox-code">
-            <svg className="qt-subbox-stroke" aria-hidden="true">
-              <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
-            </svg>
             <span className="qt-subbox-title">
               {mode==='completar'?'Código':'RUC'} <span className="qt-req-tag">{mode==='completar'?'Destino ERP':'Cliente'}</span>
             </span>
@@ -356,16 +365,13 @@ function QuotesPanel({ active }: { active: boolean }) {
             {mode === 'crear' && (
               <motion.div
                 key="crear-extra-fields"
-                initial={{ opacity: 0, x: -10 }}
+                initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="qt-erp-extras"
               >
                 <label className="qt-subbox">
-                  <svg className="qt-subbox-stroke" aria-hidden="true">
-                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
-                  </svg>
                   <span className="qt-subbox-title">Solicitante</span>
                   <input
                     type="text"
@@ -377,9 +383,6 @@ function QuotesPanel({ active }: { active: boolean }) {
                 </label>
 
                 <label className="qt-subbox">
-                  <svg className="qt-subbox-stroke" aria-hidden="true">
-                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
-                  </svg>
                   <span className="qt-subbox-title">Condición de Pago</span>
                   <input
                     type="text"
@@ -391,9 +394,6 @@ function QuotesPanel({ active }: { active: boolean }) {
                 </label>
 
                 <label className="qt-subbox qt-subbox-pct">
-                  <svg className="qt-subbox-stroke" aria-hidden="true">
-                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
-                  </svg>
                   <span className="qt-subbox-title">Gastos Generales</span>
                   <div className="qt-pct-wrap">
                     <input
@@ -411,9 +411,6 @@ function QuotesPanel({ active }: { active: boolean }) {
                 </label>
 
                 <label className="qt-subbox qt-subbox-pct">
-                  <svg className="qt-subbox-stroke" aria-hidden="true">
-                    <rect x="1" y="1" rx="12" ry="12" pathLength="100" />
-                  </svg>
                   <span className="qt-subbox-title">Utilidad</span>
                   <div className="qt-pct-wrap">
                     <input
@@ -457,13 +454,16 @@ function QuotesPanel({ active }: { active: boolean }) {
                   <span className="qt-file-info" title={file.name}>{file.name}</span>
                   <span className="qt-size">{fileSize(file.size)}</span>
                 </button>
-                {state === 'reading' && <LoaderCircle className="qt-spin" size={17} aria-label="Leyendo" />}
+                {state === 'reading' && (
+                  <span className="qt-reading"><LoaderCircle className="qt-spin" size={17} aria-label="Leyendo" /></span>
+                )}
                 {receipt && <b className="qt-erp-code">{receipt}</b>}
                 {state === 'done' && <Check size={18} color="#138457" aria-label="Registrada en el ERP" />}
                 {state === 'kept' && <span className="qt-size">Sin cambios</span>}
-                {(state === 'pending' || state === 'error') && count > 1 && <button className="qt-icon" disabled={running}
+                {state === 'local' && <span className="qt-size" title="Validado localmente, sin enviar al ERP">Validado</span>}
+                {(state === 'pending' || state === 'error' || state === 'local') && count > 1 && <button className="qt-icon" disabled={running}
                   aria-label="Preparar envío" onClick={()=>prepare(file)}><CloudUpload size={18}/></button>}
-                {!running && <button className="qt-icon qt-remove" aria-label={`Quitar ${file.name}`}
+                {(count > 1 || state !== 'reading') && <button className="qt-icon qt-remove" disabled={running} aria-label={`Quitar ${file.name}`}
                   onClick={() => removeFile(file)}>
                   <X size={18} strokeWidth={3} />
                 </button>}
@@ -476,6 +476,8 @@ function QuotesPanel({ active }: { active: boolean }) {
       <section className="qt-state" aria-label="Carga de cotizaciones">
         <QuoteProgress value={progress} />
         <QuoteActivity rows={activity.rows} file={activity.file} />
+        {activity.repair && <RepairSummary repair={activity.repair} />}
+        {activity.local && !activity.repair && <LocalSummary review={activity.local} />}
         <div className="qt-state-actions">
           {success ? <button className="qt-primary" onClick={() => {
             activity.reset(); setEntries([]); setErpCode(''); setMessage('');
