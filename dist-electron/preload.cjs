@@ -18,6 +18,7 @@ var formats = {
   },
   complete: (id) => import_electron.ipcRenderer.invoke("formats:complete", id),
   exportPair: (request) => import_electron.ipcRenderer.invoke("formats:export", request),
+  preview: () => import_electron.ipcRenderer.invoke("formats:preview"),
   open: (kind) => import_electron.ipcRenderer.invoke("formats:open", kind),
   clear: () => import_electron.ipcRenderer.invoke("formats:clear")
 };

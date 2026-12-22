@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, CircleAlert, Upload, X } from 'lucide-react';
+import { ChevronDown, CircleAlert, Plus, RefreshCw, WandSparkles, X } from 'lucide-react';
 import type { FormatSource, FormatStage } from '../../formats';
 import { FilePicker } from '../quotes/FilePicker';
 import { QuoteProgress } from '../quotes/QuoteProgress';
@@ -7,13 +7,14 @@ import { QuoteProgress } from '../quotes/QuoteProgress';
 const stages = {
   excel: { value: 15, label: 'Leyendo Excel…' },
   pdf: { value: 55, label: 'Leyendo PDF…' },
-  units: { value: 85, label: 'Comparando unidades…' },
+  units: { value: 70, label: 'Comparando unidades…' },
+  export: { value: 90, label: 'Generando y guardando en OneDrive…' },
 };
 
 interface Props {
   original?: File;
   pdf?: File;
-  analyzed: boolean;
+  simulate?: boolean;
   disabled: boolean;
   stage?: FormatStage;
   error: string;
@@ -27,42 +28,47 @@ function fileSize(file: File) {
     : (file.size / 1048576).toLocaleString('es-PE', { maximumFractionDigits: 2 }) + ' MB';
 }
 
-export function FormatFiles({ original, pdf, analyzed, disabled, stage, error, select, remove, start }: Props) {
+export function FormatFiles({ original, pdf, disabled, stage, error, select, remove, start, simulate }: Props) {
   return (
     <section className="fm-files" aria-label="Archivos de la cotización">
-      <div className="fm-row">
-        <h2>Archivos</h2>
-        <span>Hasta 60 MB por archivo</span>
-      </div>
       <div className="fm-pickers">
         {[false, true].map(isPdf => {
           const file = isPdf ? pdf : original;
-          const title = isPdf ? 'PDF del ERP' : 'Excel original';
+          const title = isPdf ? 'Cotización del ERP' : 'Cotización original';
           return (
-            <div className="fm-file" key={title}>
-              <FilePicker pdf={isPdf} disabled={disabled} multiple={false} file={file} onSelect={select}
-                hint={isPdf ? 'Selecciona o arrastra el PDF del ERP con texto seleccionable.'
-                  : 'Selecciona o arrastra el Excel para recuperar las unidades y los metrados originales.'}>
-                <strong>{file?.name || title}</strong>
-                <span>{file ? title + ' · ' + fileSize(file) : isPdf ? 'Obligatorio' : 'Opcional'}</span>
-                {!file && <Upload aria-hidden="true" size={18} />}
-              </FilePicker>
-              {file && (
-                <button type="button" disabled={disabled} aria-label={'Quitar ' + file.name} title="Quitar archivo"
-                  onClick={() => remove(isPdf)}><X size={17} /></button>
-              )}
-            </div>
+            <section className="fm-file" key={title}>
+              <div className="fm-row">
+                <h2>{title}</h2>
+                <span>{isPdf ? 'PDF' : 'Excel · opcional'}</span>
+              </div>
+              <div className="fm-drop">
+                <FilePicker pdf={isPdf} disabled={disabled} multiple={false} file={file} onSelect={select}
+                  hint={isPdf ? 'Selecciona o arrastra el PDF del ERP con texto seleccionable.'
+                    : 'Se comparan las unidades y metrados. El Excel se guarda junto al PDF sin modificarlo.'}>
+                  {file && <strong title={file.name}>{file.name} · {fileSize(file)}</strong>}
+                  <span className="qt-select">
+                    {file ? <><RefreshCw size={16} />Cambiar archivo</> : <><Plus size={18} />Añadir archivo</>}
+                  </span>
+                </FilePicker>
+                {file && (
+                  <button type="button" disabled={disabled} aria-label={'Quitar ' + file.name} title="Quitar archivo"
+                    onClick={() => remove(isPdf)}><X size={17} /></button>
+                )}
+              </div>
+            </section>
           );
         })}
       </div>
+      <p className="fm-hint">{simulate ? 'Simulación con Ajinomoto · Sin procesar adjuntos ni guardar en OneDrive'
+        : 'Hasta 60 MB por archivo. Si adjuntas el Excel, se usará para comparar y se guardará junto al PDF y al Word.'}</p>
       {error && <p role="alert" className="fm-warn"><CircleAlert size={16} />{error}</p>}
       <div className="fm-start">
         {stage ? <>
           <QuoteProgress value={stages[stage].value} />
-          <span role="status">{stages[stage].label}</span>
+          <span role="status">{simulate && stage === 'export' ? 'Preparando la vista previa…' : stages[stage].label}</span>
         </> : (
-          <button type="button" className="fm-primary" onClick={start} disabled={!pdf || disabled}>
-            {analyzed ? 'Volver a la revisión' : 'Analizar cotización'} <ArrowRight size={18} />
+          <button type="button" className="fm-primary" onClick={start} disabled={(!simulate && !pdf) || disabled}>
+            <WandSparkles size={20} aria-hidden="true" /> Generar cotización
           </button>
         )}
       </div>

@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft, Check, CircleAlert, Download, FolderOpen, LoaderCircle,
-} from 'lucide-react';
+import { FilePlus2, FolderOpen } from 'lucide-react';
 import { normalize, type Partner } from '../../data/partners';
 import { findFormatPartner } from '../../data/formatPartners';
 import { isExcel } from '../../quotes';
-import { maxFormatBytes, termNames, type Fields, type FormatSource, type FormatStage, type ExportResult, type OutputKind } from '../../formats';
-import pdfIcon from '../../assets/pdf.svg';
-import wordIcon from '../../assets/word.svg';
+import { maxFormatBytes, type Fields, type FormatSource, type FormatStage, type ExportResult, type OutputKind } from '../../formats';
+import formatIcon from '../../assets/quote-format.svg';
+import { FormatSimulation, simulation } from './FormatSimulation';
+import { FormatReview } from './FormatReview';
 import { CompanyCarousel } from './CompanyCarousel';
-import { FormatEditor, type AssistantState } from './FormatEditor';
-import { FormatFiles, FormatSummary } from './FormatFiles';
+import { FormatFiles } from './FormatFiles';
 import './formats.css';
 
 function getError(e: unknown) {
@@ -27,94 +25,59 @@ function customer(original: Fields, choice?: Partner) {
   };
 }
 
+interface SavedQuote {
+  data: FormatSource;
+  result: ExportResult;
+}
+
 export function FormatsView({ active }: { active: boolean }) {
-  const [data, setData] = useState<FormatSource>();
-  const [fields, setFields] = useState<Fields>();
+  const [example, setExample] = useState<SavedQuote>();
   const [original, setOriginal] = useState<File>();
   const [pdf, setPdf] = useState<File>();
   const [stage, setStage] = useState<FormatStage>();
-  const [busy, setBusy] = useState<'read' | 'write'>();
-  const [assistant, setAssistant] = useState<AssistantState>();
   const [error, setError] = useState('');
-  const [result, setResult] = useState<ExportResult>();
-  const [pendingCustomer, setPendingCustomer] = useState<Partner>();
-  const previousPdf = useRef<FormatSource | undefined>(undefined);
-  const request = useRef(0);
+  const [saved, setSaved] = useState<SavedQuote>();
+  const [selected, setSelected] = useState<Partner>();
   const root = useRef<HTMLDivElement>(null);
-  const [showFiles, setShowFiles] = useState(true);
-  const api = window.electronAPI?.formats;
-  const selected = fields ? findFormatPartner(fields.cliente, fields.ruc) : pendingCustomer;
-  const differs = !!data && !!fields && (normalize(fields.cliente) !== normalize(data.fields.cliente)
-    || (!!data.fields.ruc && fields.ruc !== data.fields.ruc));
-  const edited = !!data && !!fields && termNames.some(key => fields[key] !== data.plantilla[key]);
+  const api = simulation ? undefined : window.electronAPI?.formats;
+  const preview = simulation ?? api;
 
   useEffect(() => {
     if (active) root.current?.parentElement?.scrollTo(0, 0);
-  }, [active, showFiles]);
-  useEffect(() => () => { request.current++; void api?.clear(); }, [api]);
+  }, [active, saved]);
+  useEffect(() => () => { void api?.clear(); }, [api]);
 
-  function resetResult() { setResult(undefined); setError(''); }
+  useEffect(() => {
+    if (!example || !stage) return;
+    const next = { excel: 'pdf', pdf: 'units', units: 'export', export: undefined } as const;
+    const timer = window.setTimeout(() => {
+      setStage(next[stage]);
+      if (stage === 'export') {
+        setSaved(example);
+        setExample(undefined);
+      }
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [example, stage]);
 
-  function toggleCompany(p: Partner) {
-    const next = p === selected ? undefined : p;
-    const source = data ?? previousPdf.current;
-    if (source && fields) setFields({ ...fields, ...customer(source.fields, next) });
-    else setPendingCustomer(next);
-    resetResult();
-  }
-
-  async function complete(parsed: FormatSource) {
-    if (!api?.complete) return setAssistant('local');
-    const token = ++request.current;
-    setAssistant('pending');
-    try {
-      const reply = await api.complete(parsed.id);
-      if (token !== request.current) return;
-      // La espera nunca bloquea la edición y ninguna respuesta pisa cambios del usuario.
-      setFields(current => {
-        if (!current) return current;
-        const next = { ...current };
-        for (const key of termNames) {
-          if (current[key] === parsed.plantilla[key]) next[key] = reply.fields[key];
-        }
-        return next;
-      });
-      setAssistant(reply.source);
-    } catch {
-      if (token === request.current) setAssistant('local');
-    }
-  }
-
-  function resetTerms() {
-    if (!data || !fields) return;
-    if (edited && !window.confirm('¿Restaurar los aportes, exclusiones, condiciones y despedida del modelo? Se conservarán los datos de la obra y las partidas.')) return;
-    setFields({ ...fields, ...data.plantilla });
-    resetResult();
-    void complete(data);
+  function reset() {
+    setSelected(undefined);
+    setOriginal(undefined);
+    setPdf(undefined);
+    setSaved(undefined);
+    setError('');
+    void api?.clear();
   }
 
   function changeFile(isPdf: boolean, file?: File) {
-    if (busy) return;
-    request.current++;
-    setAssistant(undefined);
-    setData(undefined);
-    resetResult();
-    if (isPdf) {
-      // Una nueva cotización nunca hereda el Excel de una ya procesada.
-      if (data || previousPdf.current) setOriginal(undefined);
-      previousPdf.current = undefined;
-      setPdf(file);
-      setFields(undefined);
-    } else {
-      // Corregir o quitar el Excel conserva la edición del mismo PDF.
-      if (data) previousPdf.current = data;
-      setOriginal(file);
-    }
-    if (data) void api?.clear();
+    if (stage) return;
+    setError('');
+    if (isPdf) setPdf(file);
+    else setOriginal(file);
   }
 
   function select(files: File[], isPdf: boolean) {
-    if (busy) return;
+    if (stage) return;
     const file = files[0];
     if (files.length !== 1) return setError('Selecciona un solo archivo por recuadro.');
     if (file.name.startsWith('~$') || !(isPdf ? /\.pdf$/i.test(file.name) : isExcel(file.name)))
@@ -123,100 +86,68 @@ export function FormatsView({ active }: { active: boolean }) {
     changeFile(isPdf, file);
   }
 
-  async function read() {
-    if (!pdf || busy) return;
-    if (data && fields) {
-      setShowFiles(false);
+  async function generate() {
+    if (stage || example) return;
+    if (simulation) {
       setError('');
+      try { setExample(await simulation.sample()); }
+      catch (e) { setError(getError(e)); }
       return;
     }
-    if (!api) return setError('Abre la aplicación de escritorio para analizar los archivos.');
-    setBusy('read');
+    if (!pdf) return;
+    if (!api) return setError('Abre la aplicación de escritorio para generar la cotización.');
     setStage(original ? 'excel' : 'pdf');
-    resetResult();
-    try {
-      const parsed = await api.read(pdf, original, setStage);
-      setData(parsed);
-      setShowFiles(false);
-      const previous = previousPdf.current;
-      const samePdf = previous?.codigo === parsed.codigo && previous.fields.cliente === parsed.fields.cliente;
-      setFields(current => samePdf && current ? current : { ...parsed.fields, ...customer(parsed.fields, pendingCustomer) });
-      previousPdf.current = undefined;
-      setPendingCustomer(undefined);
-      void complete(parsed);
-    } catch (e) { setError(getError(e)); }
-    finally { setBusy(undefined); setStage(undefined); }
-  }
-
-  async function generate() {
-    if (!data || !fields || !api || busy) return;
-    if (differs && !window.confirm('El destinatario cambió. ¿Generar la propuesta para ' + fields.cliente + ' con las partidas del archivo original?')) return;
-    const issues = data.incidencias || [];
-    const conservarImportes = issues.length > 0;
-    if (conservarImportes && !window.confirm(issues.join('\n') +
-      '\n\n¿Generar los documentos con las partidas de la vista previa y los parciales del PDF original?')) return;
-    // Al guardar, una respuesta tardía no debe modificar la versión que se exportó.
-    if (assistant === 'pending') {
-      request.current++;
-      setAssistant('local');
-    }
-    setBusy('write');
     setError('');
     try {
-      const saved = await api.exportPair({ id: data.id, fields, conservarImportes });
-      if (saved) setResult(saved);
+      const parsed = await api.read(pdf, original, setStage);
+      const fields = { ...parsed.fields, ...customer(parsed.fields, selected) };
+      const differs = normalize(fields.cliente) !== normalize(parsed.fields.cliente)
+        || (parsed.fields.ruc && fields.ruc !== parsed.fields.ruc);
+      if (differs && !window.confirm('El PDF indica ' + (parsed.fields.cliente || 'un cliente sin identificar')
+        + '. ¿Generar y guardar la cotización para ' + fields.cliente + '?')) return;
+      const issues = parsed.incidencias || [];
+      if (issues.length && !window.confirm(issues.join('\n') +
+        '\n\n¿Generar la cotización conservando los parciales del PDF original?')) return;
+      setStage('export');
+      const result = await api.exportPair({ id: parsed.id, fields, conservarImportes: issues.length > 0 });
+      setSaved({ data: { ...parsed, fields }, result });
     } catch (e) { setError(getError(e)); }
-    finally { setBusy(undefined); }
+    finally { setStage(undefined); }
   }
+
   function open(kind: OutputKind) {
-    api?.open(kind).catch(e => setError(getError(e)));
+    if (simulation) {
+      if (saved) simulation.download(saved.result, kind);
+      return;
+    }
+    if (!api) return setError('Abre la aplicación de escritorio para acceder a los archivos.');
+    setError('');
+    api.open(kind).catch(e => setError(getError(e)));
   }
+
   if (!active) return null;
   return (
     <div className="fm" ref={root} onDragOver={e => e.preventDefault()} onDrop={e => e.preventDefault()}>
-      {showFiles || !data || !fields ? (
-        <div className="fm-setup">
-          <h1>Formato de cotización</h1>
-          <CompanyCarousel selected={selected} disabled={!!busy} onSelect={toggleCompany} />
-          <FormatFiles original={original} pdf={pdf} analyzed={!!data} disabled={!!busy} stage={stage}
-            select={select} remove={changeFile} start={read} error={error} />
-        </div>
+      <header className="fm-row fm-head">
+        <button type="button" disabled={!!stage || (!!simulation && !saved)} onClick={saved ? reset : () => open('proformas')}>
+          {saved ? <><FilePlus2 size={18} />Nueva cotización</> : <><FolderOpen size={18} />Abrir proformas</>}
+        </button>
+        <h1><img src={formatIcon} alt="" draggable={false} />Formato de cotización</h1>
+      </header>
+      {saved && preview ? (
+        <FormatReview saved={saved} api={preview} demo={!!simulation} error={error} open={open} />
       ) : (
-        <div className="fm-review">
-          <div className="fm-row fm-head">
-            <button type="button" className="fm-back" aria-label="Volver a empresa y archivos"
-              title="Empresa y archivos" disabled={!!busy} onClick={() => { setError(''); setShowFiles(true); }}>
-              <ArrowLeft size={20} />
-            </button>
-            <h1>Cotización {data.codigo}</h1>
-            <button type="button" className="fm-primary" disabled={!!busy} onClick={generate}>
-              {busy === 'write' ? <LoaderCircle className="animate-spin" size={18} /> : <Download size={18} />}
-              {busy === 'write' ? 'Generando…' : 'Generar PDF y Word'}
-            </button>
-          </div>
-          <FormatSummary data={data} />
-          {differs && <p className="fm-warn">
-            <CircleAlert size={16} />
-            <span>El cliente del PDF es {data.fields.cliente}. Revisa el destinatario.</span>
-            <button className="fm-link" type="button" disabled={!!busy} onClick={() => {
-              setFields({ ...fields, ...customer(data.fields) });
-              setPendingCustomer(undefined);
-              resetResult();
-            }}>Restaurar</button>
-          </p>}
-          {error && <p role="alert" className="fm-warn"><CircleAlert size={16} />{error}</p>}
-          {result && (
-            <div className="fm-saved" role="status">
-              <span><Check size={16} /> Documentos guardados</span>
-              <button type="button" onClick={() => open('pdf')}><img src={pdfIcon} alt="" />PDF</button>
-              <button type="button" onClick={() => open('docx')}><img src={wordIcon} alt="" />Word</button>
-              <button type="button" title={result.folder} onClick={() => open('folder')}><FolderOpen size={16} /> Carpeta</button>
-            </div>
-          )}
-          <FormatEditor data={data} fields={fields} disabled={!!busy} assistant={assistant} edited={edited}
-            change={next => { setFields(next); resetResult(); }} resetTerms={resetTerms} />
+        <div className="fm-setup">
+          <CompanyCarousel selected={selected} disabled={!!stage} onSelect={company => {
+            setSelected(company === selected ? undefined : company);
+            setError('');
+          }} />
+          <FormatFiles original={original} pdf={pdf} disabled={!!stage} stage={stage} simulate={!!simulation}
+            select={select} remove={changeFile} start={generate} error={error} />
         </div>
       )}
+      {simulation && example && !stage && <FormatSimulation data={example.data}
+        close={() => setExample(undefined)} start={() => setStage('excel')} />}
     </div>
   );
 }

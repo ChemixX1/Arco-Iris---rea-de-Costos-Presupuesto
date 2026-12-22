@@ -19,20 +19,19 @@
   align-items: center;
   gap: 9px;
   margin-left: auto;
-  width: min(48%, 302px);
+  width: min(57%, 360px);
   flex-shrink: 0;
-  height: 40px;
-  padding-inline: 12px;
-  font: 500 13px/1.4 Montserrat, sans-serif;
-  background: var(--subtle);
-  border: 1px solid var(--edge);
+  height: 50px;
+  padding-inline: 16px;
+  font: 500 14px/1.4 Montserrat, sans-serif;
+  background: white;
+  border: none;
+  box-shadow: 0 2px 8px 2px #1927461c;
   border-radius: 10px;
   color: var(--muted);
 }
 .fm-company-search:focus-within {
-  background: var(--app-surface, white);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px #005bff14;
+  box-shadow: 0 2px 8px 2px #005bff33;
 }
 .fm .fm-company-search input {
   min-width: 0;
@@ -75,12 +74,12 @@
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
 }
-.fm-logos button {
+.fm .fm-logos button {
   flex-direction: column;
   justify-content: flex-start;
   min-width: 0;
-  padding: 10px 5px 6px;
-  gap: 12px;
+  padding: 15px 11px 8px;
+  gap: 16px;
   scroll-snap-align: start;
   color: var(--ink);
   font: 500 clamp(13px, 1.52cqw, 16px)/1.25 'Montserrat Alternates', Montserrat, sans-serif;
@@ -95,7 +94,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: min(90%, clamp(76px, 11.8vh, 112px));
+  width: min(100%, clamp(86px, 12.5vh, 122px));
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   aspect-ratio: 1;
   flex: none;
   transition: transform 420ms cubic-bezier(.16, 1, .3, 1);
@@ -124,6 +124,8 @@
   width: calc(100% + 15px);
   height: calc(100% + 15px);
   pointer-events: none;
+  max-width: none;
+  overflow: visible;
   color: var(--accent);
   transform: rotate(-90deg);
 }
@@ -177,15 +179,6 @@
   .fm-logo-slot, .fm-company-logo, .fm-arrow svg { transition: none; }
   .fm-logo-ring circle, .fm .qt-ring circle { animation: none; }
 }
-.fm-company-count {
-  color: var(--muted);
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.fm-company-count:empty { display: none; }
 
 .fm-company-logo.fm-monogram {
   --tone: 248;
@@ -212,7 +205,6 @@
 @container format (max-width: 610px) {
   .fm .fm-company-head { flex-wrap: wrap; gap: 8px; }
   .fm .fm-company-search { width: 100%; }
-  .fm-company-count { max-width: calc(100% - 94px); }
   .fm-profiles { grid-template-columns: 26px minmax(0, 1fr) 26px; }
 }
 @container format (max-width: 560px) {

@@ -15,6 +15,7 @@ const formats: FormatsAPI = {
   },
   complete: id => ipcRenderer.invoke('formats:complete', id),
   exportPair: request => ipcRenderer.invoke('formats:export', request),
+  preview: () => ipcRenderer.invoke('formats:preview'),
   open: kind => ipcRenderer.invoke('formats:open', kind),
   clear: () => ipcRenderer.invoke('formats:clear'),
 };

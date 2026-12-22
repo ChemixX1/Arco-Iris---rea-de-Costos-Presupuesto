@@ -1,14 +1,14 @@
-import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, mkdtemp, rm, rmdir, unlink } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { fieldNames, maxFormatBytes, type ExportResult, type FormatRequest, type FormatSource, type FormatStage, type OutputKind } from '../src/formats';
 import { isExcel } from '../src/quotes';
 import { pythonPath } from './quotes';
+import { archiveQuote } from './formatArchive';
 import { completeTerms } from './formatAssistant';
 
 const converter = path.resolve(__dirname, '../scripts/formats/convert.py');
@@ -43,38 +43,6 @@ async function run(target: string, operation: Operation) {
   });
 }
 
-async function savePair(parent: string, name: string, payload: unknown): Promise<ExportResult> {
-  const temp = await mkdtemp(path.join(app.getPath('temp'), 'arco-format-'));
-  try {
-    await run(temp, { action: 'export', input: payload });
-    for (let n = 1; n <= 999; n++) {
-      const folder = path.join(parent, n === 1 ? name : `${name} (${n})`);
-      try {
-        await mkdir(folder);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
-        throw error;
-      }
-      const written: string[] = [];
-      try {
-        for (const ext of ['docx', 'pdf']) {
-          const dest = path.join(folder, name + '.' + ext);
-          await copyFile(path.join(temp, 'documento.' + ext), dest, constants.COPYFILE_EXCL);
-          written.push(dest);
-        }
-        return { folder, name };
-      } catch (error) {
-        for (const file of written) await unlink(file).catch(() => {});
-        await rmdir(folder).catch(() => {});
-        throw error;
-      }
-    }
-    throw new Error('Elige otra carpeta de destino.');
-  } finally {
-    await rm(temp, { recursive: true, force: true });
-  }
-}
-
 async function inspectFile(source: string, kind: 'Excel' | 'PDF') {
   if (typeof source !== 'string' || !path.isAbsolute(source) || path.basename(source).startsWith('~$')
     || !(kind === 'PDF' ? /\.pdf$/i.test(source) : isExcel(source)))
@@ -88,6 +56,7 @@ async function inspectFile(source: string, kind: 'Excel' | 'PDF') {
 type FormatFile = Awaited<ReturnType<typeof inspectFile>>;
 
 export function registerFormats(getWindow: () => BrowserWindow | null) {
+  const root = path.join(app.getPath('home'), 'OneDrive', 'COSTOS Y PRESUPUESTOS - 2026', '1 PROFORMAS');
   let current: { files: FormatFile[]; data: FormatSource } | undefined;
   let output: ExportResult | undefined;
   let busy = false;
@@ -134,7 +103,7 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
     return completion;
   });
   ipcMain.handle('formats:export', async (event, request: FormatRequest) => {
-    const win = check(event);
+    check(event);
     if (busy) throw new Error('La exportación está en curso.');
     const draft = current;
     if (!draft || request.id !== draft.data.id) throw new Error('Vuelve a cargar el PDF.');
@@ -146,32 +115,45 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
       if (typeof value !== 'string' || value.length > 8000) throw new Error('Revisa la extensión de los campos.');
       fields[key] = value.trim();
     }
-    if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error('Completa el cliente, la fecha y el asunto.');
+    if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error('Revisa que el PDF contenga el cliente, la fecha y el asunto del servicio.');
     if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error('El RUC debe tener 11 dígitos.');
     busy = true;
     try {
-      const selection = await dialog.showOpenDialog(win, {
-        title: 'Guardar PDF y Word en una carpeta nueva', buttonLabel: 'Guardar aquí',
-        properties: ['openDirectory', 'createDirectory'],
-      });
-      if (selection.canceled || !selection.filePaths[0] || current !== draft) return null;
-      for (const file of draft.files) {
-        const stat = await lstat(file.source).catch(() => null);
-        if (!stat?.isFile() || stat.mtimeMs !== file.mtime || stat.size !== file.size)
-          throw new Error(`El ${file.kind} cambió o ya no está disponible. Vuelve a cargarlo.`);
+      if (!(await lstat(root).catch(() => null))?.isDirectory())
+        throw new Error('No se encontró la carpeta de OneDrive. Comprueba el acceso a ' + root);
+      const temp = await mkdtemp(path.join(app.getPath('temp'), 'arco-format-'));
+      try {
+        await run(temp, { action: 'export', input: { ...draft.data, fields } });
+        if (current !== draft) throw new Error('Sesión finalizada.');
+        for (const file of draft.files) {
+          const stat = await lstat(file.source).catch(() => null);
+          if (!stat?.isFile() || stat.mtimeMs !== file.mtime || stat.size !== file.size)
+            throw new Error(`El ${file.kind} cambió o ya no está disponible. Vuelve a cargarlo.`);
+        }
+        const original = draft.files.find(file => file.kind === 'Excel');
+        const result = await archiveQuote(root, draft.data.codigo, fields, temp, original?.source);
+        if (current === draft) output = result;
+        return result;
+      } finally {
+        await rm(temp, { recursive: true, force: true }).catch(() => {});
       }
-      const name = 'COT ' + draft.data.codigo;
-      const result = await savePair(selection.filePaths[0], name, {
-        ...draft.data, fields,
-      });
-      if (current === draft) output = result;
-      return result;
     } finally { busy = false; }
+  });
+  ipcMain.handle('formats:preview', async event => {
+    check(event);
+    if (!output) throw new Error('Genera la cotización primero.');
+    return readFile(path.join(output.folder, output.name + '.pdf'));
   });
   ipcMain.handle('formats:open', async (event, kind: OutputKind) => {
     check(event);
-    if (!output || !['folder', 'docx', 'pdf'].includes(kind)) throw new Error('Genera los documentos primero.');
-    const target = kind === 'folder' ? output.folder : path.join(output.folder, output.name + '.' + kind);
+    if (kind === 'proformas') {
+      if (await shell.openPath(root)) throw new Error('No se pudo abrir ' + root);
+      return;
+    }
+    if (!output || !['folder', 'docx', 'pdf', 'excel'].includes(kind)) throw new Error('Genera los documentos primero.');
+    const name = kind === 'excel' ? output.excel : output.name + '.' + kind;
+    if (!name) throw new Error('Esta cotización no tiene Excel adjunto.');
+    const target = kind === 'folder' ? output.folder : path.join(output.folder, name);
     if (await shell.openPath(target)) throw new Error('No se pudo abrir el resultado.');
   });
 }

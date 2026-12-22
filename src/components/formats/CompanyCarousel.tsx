@@ -191,8 +191,8 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
     <fieldset className="fm-profiles" disabled={disabled} aria-label="Formato por empresa">
       <div className="fm-company-head">
         <h2>Empresa</h2>
-        <span className="fm-company-count" role="status">
-          {term ? `${matches.length} de ${directory.length}` : selected ? `${selected.label} · RUC ${selected.ruc}` : 'Opcional'}
+        <span className="sr-only" role="status">
+          {term ? `${matches.length} empresas encontradas` : selected?.label}
         </span>
         <label className="fm-company-search">
           <Search size={18} aria-hidden="true" />
@@ -248,7 +248,7 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   );
 }
 
-// Evita reconstruir todo el directorio al editar los campos del documento.
+// Evita reconstruir el directorio al cambiar el estado de los archivos.
 const CompanyOptions = memo(function CompanyOptions({ matches, selected }: {
   matches: typeof directory;
   selected?: Partner;

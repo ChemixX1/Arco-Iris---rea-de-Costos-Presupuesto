@@ -80,11 +80,9 @@
     }
 
     /* Formato */
-    & .fm-company-search:focus-within { border-color: var(--accent); }
     & .fm-profiles .fm-arrow, & .fm-logos button { color: var(--ink); }
     & .fm-arrow:enabled:is(:hover, :focus-visible) { background: var(--hover); }
     & .fm-logo-ring { color: var(--accent); }
-    & .fm-file:not(:has(button)) .qt-picker:not(:hover, :focus-within, .is-dragging) .qt-picker-face { background: var(--app-raised); }
     & :is(.fm-warn, .fm-notices) { background: #483021; color: #ffd09b; }
     & .fm-fields label { color: var(--muted); }
     & .fm-canvas { background: var(--app-bg); }

@@ -24,7 +24,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 
 // electron/main.ts
 var import_electron4 = require("electron");
-var import_node_path4 = __toESM(require("node:path"));
+var import_node_path5 = __toESM(require("node:path"));
 
 // electron/quotes.ts
 var import_electron2 = require("electron");
@@ -454,9 +454,8 @@ function registerQuotes(getWindow) {
 var import_electron3 = require("electron");
 var import_node_child_process2 = require("node:child_process");
 var import_node_crypto = require("node:crypto");
-var import_node_fs2 = require("node:fs");
-var import_promises3 = require("node:fs/promises");
-var import_node_path3 = __toESM(require("node:path"));
+var import_promises4 = require("node:fs/promises");
+var import_node_path4 = __toESM(require("node:path"));
 var import_node_readline2 = require("node:readline");
 var import_node_url2 = require("node:url");
 
@@ -483,6 +482,356 @@ var fieldNames = [
   ...termNames
 ];
 var maxFormatBytes = 60 * 1024 * 1024;
+
+// electron/formatArchive.ts
+var import_node_fs2 = require("node:fs");
+var import_promises3 = require("node:fs/promises");
+var import_node_path3 = __toESM(require("node:path"));
+
+// src/data/partners.ts
+var directory = [
+  ["20100359619", "gratry", "Gratry", "GRATRY PERU S.A.", "Ambos"],
+  ["20603125135", "maq-center", "Maq-Center", "MAQ-CENTER SERVICE PERU S.A.C.", "Ambos"],
+  ["20100073723", "cppq", "CPPQ", "CPPQ S.A."],
+  ["20102167296", "codiza", "Codiza", "CODIZA S.A."],
+  ["20544751108", "tesin-peru", "Tesin Per\xFA", "TESIN PERU S.A.C."],
+  ["20506591431", "mechanical-world", "Mechanical World", "MECHANICAL WORLD S.A.C."],
+  ["20601341256", "monicolor", "Monicolor", "DISTRIBUIDORA MONICOLOR S.A.C."],
+  ["20538637280", "la-economica", "La Econ\xF3mica", "INVERSIONES LA ECONOMICA A & E S.A.C."],
+  ["20516863146", "plasticos-janpax", "Pl\xE1sticos Janpax", "PLASTICOS JANPAX E.I.R.L."],
+  ["20524878209", "grupo-peredas", "Grupo Pereda\u2019s", "GRUPO PEREDA'S S.A.C."],
+  ["20537321190", "dimerc-peru", "Dimerc Per\xFA", "DIMERC PERU S.A.C."],
+  ["20603633441", "life-equipos", "Life Equipos", "LIFE EQUIPOS INDUSTRIALES S.A.C."],
+  ["20451653611", "seguridad-industrial-el-sol", "Seguridad El Sol", "SEGURIDAD INDUSTRIAL & AFINES EL SOL E.I.R.L"],
+  ["20380289360", "mixercon", "Mixercon", "MIXERCON S.A"],
+  ["20254053822", "prodac", "Prodac", "PRODAC SA"],
+  ["20548175501", "grouperu", "Grouperu", "GROUPERU S.A.C."],
+  ["20510027508", "cerrigan", "Cerrigan", "CERRIGAN S.R.L."],
+  ["20601847486", "corporacion-texas", "Corporaci\xF3n Texas", "CORPORACION TEXAS S.R.L."],
+  ["20503151694", "aceros-paredes", "Aceros Paredes", "ACEROS PAREDES E.I.R.L."],
+  ["20602117139", "linalta-colors", "Linalta Color\u2019s", "LINALTA COLOR\xB4S E.I.R.L."],
+  ["20601607167", "filmarg", "Filmarg", "FILMARG S.A.C."],
+  ["20544552083", "lins-brenton", "Lins Brenton", "LINS BRENTON S.A.C.", "Ambos"],
+  ["20392484681", "comercial-cm-hnos", "Comercial CM Hnos", "COMERCIAL CM HNOS S.A.C."],
+  ["20601353173", "industrias-k-c", "Industrias K & C", "INDUSTRIAS K & C S.A.C."],
+  ["20515773887", "guibal", "Guibal", "GUIBAL E.I.R.L"],
+  ["10096398005", "florencia-torres-de-sanchez", "Florencia Torres", "FLORENCIA TORRES DE SANCHEZ"],
+  ["10414002981", "zamora-quilca-medardo-cleofe", "Medardo Zamora", "ZAMORA QUILCA MEDARDO CLEOFE"],
+  ["10068977369", "flores-contreras-artemio", "Artemio Flores", "FLORES CONTRERAS ARTEMIO MESIAS"],
+  ["10322833810", "quinones-montalvo-virgilio-santos", "Virgilio Qui\xF1ones", "QUI\xD1ONES MONTALVO VIRGILIO SANTOS"],
+  ["10102933791", "yupanqui-rojas-marcelo-silvano", "Marcelo Yupanqui", "YUPANQUI ROJAS MARCELO SILVANO"]
+];
+var partners = directory.map(([ruc, slug, label, name, role]) => ({
+  slug,
+  ruc,
+  label,
+  name,
+  role: role ?? "Proveedor"
+}));
+var gloria = {
+  slug: "gloria",
+  name: "LECHE GLORIA SOCIEDAD ANONIMA - GLORIA S.A.",
+  label: "Gloria",
+  ruc: "20100190797",
+  role: "Cliente"
+};
+var kallpa = {
+  slug: "kallpa",
+  label: "Kallpa",
+  name: "KALLPA GENERACION S.A.",
+  ruc: "20538810682",
+  address: "CALLE LAS PALMERAS N\xB0 435, PISO 7, URB. EL ROSARIO, SAN ISIDRO - LIMA",
+  role: "Cliente"
+};
+var peruana = {
+  slug: "peruana-de-moldeados",
+  name: "PERUANA DE MOLDEADOS S.A.C.",
+  label: "Pamolsa",
+  ruc: "20100166659",
+  role: "Cliente"
+};
+var companies = [
+  gloria,
+  kallpa,
+  peruana,
+  ...partners
+];
+var normalize = (value) => value.normalize("NFD").replace(new RegExp("\\p{M}|[^a-z0-9]", "giu"), "").toUpperCase();
+var isGloria = (name) => /\bGLORIA\b/i.test(name);
+
+// src/data/formatPartners.ts
+var additions = [
+  ["20549129863", "A & C Construcci\xF3n", "A & C CONSTRUCCION E INGENIERIA E.I.R.L", "Cliente"],
+  ["20207809676", "AC Technology", "AC TECHNOLOGY S.A.C.", "Cliente"],
+  ["20513420545", "Aceros CP", "ACEROS CP S.A.C.", "Proveedor"],
+  ["20524346703", "Aceros Miya", "ACEROS MIYA S.A.", "Proveedor"],
+  ["20102011873", "Aceros Procesados", "ACEROS PROCESADOS S A", "Proveedor"],
+  ["20347120856", "Acoielsac", "ACOIELSAC", "Cliente"],
+  ["20554148078", "Acr\xEDlico Yamamoto", "ACRILICO YAMAMOTO S.A.C.", "Proveedor"],
+  ["10405625011", "Ag\xFCero Fernandez", "AG\xDCERO FERNANDEZ NILTON JOSE", "Proveedor"],
+  ["20602161987", "Aguicas", "AGUICAS SERVICIOS GENERALES ARENADOS Y PINTURAS S.A.C.- AGUICAS S.G.A.P. S.A.C.", "Cliente"],
+  ["20600102100", "Aire Acond. J&C", "AIRE ACONDICIONADO J&C E.I.R.L.", "Cliente"],
+  ["20508422408", "Alarcon Gomez", "SERVICIOS GENERALES ALARCON GOMEZ E.I.R.L.", "Cliente"],
+  ["20517152171", "Alpha Manufacturas", "ALPHA MANUFACTURAS S.A.C.", "Proveedor"],
+  ["10086446877", "Alvarado Olivera", "ALVARADO OLIVERA JAIME ROGELIO", "Proveedor"],
+  ["20548072281", "APM Contratistas", "APM CONTRATISTAS GENERALES S.A.C.", "Cliente"],
+  ["20550185378", "Apsaper", "APSAPER S.A.C.", "Proveedor"],
+  ["20502475623", "Arco Iris Maquiservicios", "ARCO IRIS MAQUISERVICIOS E.I.R.L.", "Cliente"],
+  ["20556620963", "Arcus Construcciones", "ARCUS CONSTRUCCIONES GENERALES S.A.C.", "Cliente"],
+  ["20543713733", "Argos Proyectos", "ARGOS PROYECTOS S.A.C.", "Proveedor"],
+  ["20546919987", "Art\xEDculos de Seguridad", "PROVEEDORES DE ARTICULOS DE SEGURIDAD S.A.C.", "Proveedor"],
+  ["20508830603", "Asenflo Consultor\xEDa", "ASENFLO CONSULTORIA Y DESARROLLO DE PROYECTOS S.A.C.", "Ambos"],
+  ["20256602343", "Bragagnini", "BRAGAGNINI CONSTRUCTORES S.A.C.", "Ambos"],
+  ["20515487281", "C&F", "C&F CONSTRUCCINES METALICAS S.A.C.", "Proveedor"],
+  ["20101232671", "Calienes Ingenier\xEDa", "CALIENES INGENIERIA S.A.C.", "Cliente"],
+  ["20299985238", "Carrasco Hermanos", "DISTRIBUIDORA DE ALUMINIOS, VIDRIOS Y ACCESORIOS EN GENERAL CARRASCO HERMANOS S.A.C.", "Ambos"],
+  ["20506808350", "Caryant", "CARYANT E.I.R.L", "Cliente"],
+  ["20602499007", "Celkes Per\xFA", "CELKES PERU S.A.C.", "Proveedor"],
+  ["10074651271", "Cerdan Almonacid", "CERDAN ALMONACID MARCO ANTONIO", "Proveedor"],
+  ["20531655835", "Cl\xEDnica Carrion", "CLINICA MEDICO OCUPACIONAL CARRION S.A.C.", "Proveedor"],
+  ["20551680089", "Coinsumaq", "COINSUMAQ S.A.C.", "Proveedor"],
+  ["20194316497", "Comanpar", "COMANPAR S.A.", "Proveedor"],
+  ["20601207304", "Comercial Tapia Import", "COMERCIAL TAPIA IMPORT S.A.C.", "Proveedor"],
+  ["20604406901", "Consorcio ARA Vexcon", "CONSORCIO ARA VEXCON", "Cliente"],
+  ["20499131331", "Consorcio Electroclima", "CONSORCIO ELECTROCLIMA S.R.L.", "Cliente"],
+  ["20515008145", "Consorcio Huachipa", "CONSORCIO HUACHIPA SAC", "Proveedor"],
+  ["20510149280", "Consorcio Per\xFA", "CONSORCIO PERU S.A.C.", "Proveedor"],
+  ["20552331878", "Construcci\xF3n el Roble", "CONSULTORIA Y CONSTRUCCION EL ROBLE S.A.C.", "Cliente"],
+  ["20574662517", "Construcci\xF3n Geral", "INGENIERIA Y CONSTRUCCION GERAL S.A.C.", "Cliente"],
+  ["20509229792", "Construcciones FF", "PROYECTOS & CONSTRUCCIONES FF S.A.C.", "Proveedor"],
+  ["20403403190", "Constructora Balta", "CONSTRUCTORA BALTA S.R.L.", "Cliente"],
+  ["20393705222", "Contamana", 'CONSTRUCTORA INMOBILIARIA INVERSIONES PRODUCTOS Y SERVICIOS "CONTAMANA" S.R.L.', "Cliente"],
+  ["20478157895", "Corporaci\xF3n D & J", "CORPORACION D & J S.A.C.", "Proveedor"],
+  ["20603369191", "Corporaci\xF3n DJLS Per\xFA", "CORPORACION DJLS PERU S.A.C.", "Proveedor"],
+  ["20518566351", "Corporaci\xF3n Masider", "CORPORACION MASIDER S.A.C.", "Proveedor"],
+  ["20569276382", "Corporaci\xF3n Rovi", "CORPORACION ROVI S.A.", "Proveedor"],
+  ["20605049452", "CYF - MC Metco", "CONSORCIO CYF - MC METCO", "Cliente"],
+  ["20349390397", "Darglass Peruana", "DARGLASS PERUANA SRL", "Proveedor"],
+  ["20602142257", "Dealumar Alc", "Dealumar Alc EIRL", "Cliente"],
+  ["20507522085", "Deutsch Peruanische", "DEUTSCH PERUANISCHE HANDELSGESELLSCHAFT S.A.C.", "Proveedor"],
+  ["20601417350", "Diafe", "DIAFE EIRL", "Proveedor"],
+  ["20600464893", "DIJ Arquitec", "DIJ ARQUITEC CONSTRUCTOR S.A.C", "Proveedor"],
+  ["20525140378", "Diproject", "DIPROJECT S.R.L.", "Cliente"],
+  ["20601817676", "E & M Metal Industry", "E & M METAL INDUSTRY S.A.C.", "Proveedor"],
+  ["20603576595", "E.L.S.G.", "E.L.S.G. EIRL", "Proveedor"],
+  ["20550223997", "EGR Ingenieros", "EGR INGENIEROS S.A.C.", "Cliente"],
+  ["20509182974", "Ekono Drywall", "EKONO DRYWALL SAC", "Proveedor"],
+  ["20545705541", "Elecmaap", "ELECMAAP S.A.C", "Cliente"],
+  ["20549335412", "Electric Sistemas", "ELECTRIC SISTEMAS S.A.C", "Cliente"],
+  ["20514889890", "Electrim Servicios", "ELECTRIM SERVICIOS E.I.R.L.", "Proveedor"],
+  ["20512415921", "Emark GM", "EMARK GM EIRL", "Proveedor"],
+  ["10437755286", "Espinoza Alberto", "ESPINOZA ALBERTO ROBERTO ANDRES", "Proveedor"],
+  ["20100348501", "Estremadoyro y Fassioli", "ESTREMADOYRO Y FASSIOLI CONTRAT GRLE", "Cliente"],
+  ["20498189637", "Expreso Marvisur", "AREQUIPA EXPRESO MARVISUR EIRL", "Proveedor"],
+  ["20446323572", "Fabric. y Repar. Mult.", "FABRIC.Y REPAR.MULT.E INDUSTRIALES S.A.C", "Ambos"],
+  ["20600418085", "Faminox", "FAMINOX S.R.L.", "Cliente"],
+  ["15409970670", "Felipa Ayon", "FELIPA AYON JULIO KYOTO", "Proveedor"],
+  ["10430146136", "Fernandez Soto Hitler", "FERNANDEZ SOTO HITLER", "Cliente"],
+  ["20100352444", "Fibras y \xD3xidos", "FIBRAS Y OXIDOS S.A.", "Proveedor"],
+  ["20546979611", "Fiemec", "FIEMEC SAC", "Ambos"],
+  ["10427898828", "Fonseca Cieza Alex", "FONSECA CIEZA ALEX", "Proveedor"],
+  ["20550252580", "Fredol", "FREDOL S.A.C.", "Proveedor"],
+  ["20445568636", "Geomg", "GEOMG S.A.C.", "Proveedor"],
+  ["20601629004", "Gesa Asier", "GESA ASIER S.A.C.", "Proveedor"],
+  ["10412264369", "Gonzales Huari Javier", "GONZALES HUARI JAVIER", "Proveedor"],
+  ["20544093119", "Gracoat Per\xFA", "GRACOAT PERU S.A.C.", "Proveedor"],
+  ["10464196931", "Grados Barrionuevo", "GRADOS BARRIONUEVO FRANCKLIN FERMIN", "Proveedor"],
+  ["20601630711", "Group Maved", "GROUP MAVED S.A.C.", "Proveedor"],
+  ["20603280327", "Grupo Acero Marcela", "GRUPO ACERO MARCELA E.I.R.L.", "Proveedor"],
+  ["20601208947", "Grupo Cardenas", "GRUPO CARDENAS & ASOCIADOS S.A.C.", "Proveedor"],
+  ["20155261570", "Grupo Santa Elena", "GRUPO SANTA ELENA SA", "Cliente"],
+  ["20100052564", "Gulda & C\xEDa.", "GULDA & CIA S.A.C.", "Proveedor"],
+  ["20100171814", "Hidrostal", "HIDROSTAL S A", "Proveedor"],
+  ["20602013929", "Hnos. Torres", "SERVICIOS GENERALES HNOS TORRES S.A.C.", "Proveedor"],
+  ["20602282989", "Ianasa Inversiones", "IANASA INVERSIONES SAC", "Ambos"],
+  ["20521319799", "Imer Soportes", "IMER SOPORTES S.A.C.", "Proveedor"],
+  ["20602926134", "Importaciones Romasa", "IMPORTACIONES ROMASA S.A.C.", "Proveedor"],
+  ["20100491134", "Importaciones Simons", "IMPORTACIONES SIMONS S.A.C.", "Proveedor"],
+  ["20519219922", "Inarco Per\xFA", "CONSTRUCTORA INARCO PERU S.A.C.", "Ambos"],
+  ["20524725551", "Industriales Roca", "SOLUCIONES INDUSTRIALES ROCA S.R.L.", "Cliente"],
+  ["20547186835", "Industrias del Perno", "GRUPO INDUSTRIAS DEL PERNO S.A.C.", "Proveedor"],
+  ["20544623525", "Inkamay Ing.", "INKAMAY ING. S.A.C.", "Cliente"],
+  ["20509834122", "Inmobiliaria Mar del Sur", "LA INMOBILIARIA MAR DEL SUR S.A.", "Cliente"],
+  ["20545084253", "Inproe", "INPROE-E.I.R.L.", "Cliente"],
+  ["20136808681", "Inquifesac", "INQUIFESAC", "Proveedor"],
+  ["20600099664", "Insoelec Per\xFA", "INSOELEC PERU SAC", "Cliente"],
+  ["20602393021", "Instapro Construcciones", "INSTAPRO CONSTRUCCIONES E.I.R.L.", "Cliente"],
+  ["20510165561", "Intrial", "INTRIAL S.A.C.", "Proveedor"],
+  ["20515432036", "Inversiones Huro", "INVERSIONES HURO EIRL", "Proveedor"],
+  ["20601369398", "Inversiones Multigrafic", "INVERSIONES MULTIGRAFIC E.I.R.L.", "Proveedor"],
+  ["20605387986", "Jamsep Constructora", "JAMSEP CONSTRUCTORA Y SERVIGEN S.A.C.", "Cliente"],
+  ["20554914536", "Jazam Constructores", "JAZAM CONSTRUCTORES S.A.", "Cliente"],
+  ["20563130360", "JR & JM Servicios", "JR & JM SERVICIOS GENERALES S.A.C.", "Cliente"],
+  ["20459750291", "Krost Ingenier\xEDa", "KROST INGENIERIA S.A.C.", "Cliente"],
+  ["20144304315", "Ladrillera Calderon", "LADRILLERA CALDERON E.I.R.L.", "Proveedor"],
+  ["20602100201", "LB Fabricantes", "LB FABRICANTES E.I.R.L.", "Cliente"],
+  ["20344370410", "Limpieza Borda", "DISTRIBUIDORA DE ARTICULOS DE LIMPIEZA BORDA S.C.R.L.", "Proveedor"],
+  ["10226540852", "Lopez Suarez", "LOPEZ SUAREZ EFRAIN JOSE", "Proveedor"],
+  ["20518891261", "LTA Ingenieros", "LTA INGENIEROS S.A.C.", "Cliente"],
+  ["20516752581", "M & R Industrial", "M & R INDUSTRIAL SAC", "Cliente"],
+  ["20600583957", "Maniocenter", "MANIOCENTER E.I.R.L.", "Proveedor"],
+  ["20492064298", "Manioperu", "MANIOPERU SAC", "Ambos"],
+  ["10413324187", "Matta Davila", "MATTA DAVILA ROGER ULMER", "Proveedor"],
+  ["20521430045", "Matysger", "MATYSGER S.A.C.", "Cliente"],
+  ["20546034951", "Mavegsa Drywall", "MAVEGSA DRYWALL S.A.C.", "Ambos"],
+  ["20604580472", "MCG & G Contratistas", "MCG & G CONTRATISTAS GENERALES S.A.C.", "Cliente"],
+  ["20112273922", "Mejoramiento del Hogar", "TIENDAS DEL MEJORAMIENTO DEL HOGAR S.A.", "Proveedor"],
+  ["20602847421", "Melamet", "MELAMET S.A.C.", "Proveedor"],
+  ["20269315688", "Mesajil Hnos", "DISTRIBUIDORA MESAJIL HNOS S.A.C.", "Proveedor"],
+  ["20521556812", "Metal Raid Per\xFA", "METAL RAID PERU S.A.C.", "Cliente"],
+  ["20219795204", "Minera Santa Cruz", "TRANSP Y COMERC MINERA SANTA CRUZ SRLTDA", "Proveedor"],
+  ["20487903648", "Multiagro Nort", "MULTIAGRO NORT EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA", "Cliente"],
+  ["20600227336", "N & A Inversiones", "N & A INVERSIONES INMOBILIARIAS S.A", "Cliente"],
+  ["20509783625", "Natural Gas Company", "NATURAL GAS COMPANY SAC", "Cliente"],
+  ["20381235051", "Newrest Per\xFA", "NEWREST PERU S.A.C.", "Proveedor"],
+  ["20522356183", "Ninanya", "REPRESENTACIONES NINANYA S.A.C.", "Proveedor"],
+  ["20555562021", "Nopin y Encofra", "NOPIN Y ENCOFRA S.A.C.", "Proveedor"],
+  ["10329433841", "Pablo Muguerza Toro", "PABLO MUGUERZA TORO", "Proveedor"],
+  ["20601926246", "Pacific Plastic", "PACIFIC PLASTIC CORPORATION S.A.C.", "Proveedor"],
+  ["20516052687", "Pari Servis", "PARI SERVIS E.I.R.L.", "Proveedor"],
+  ["10072955311", "Paul Espiritu", "PAUL ESPIRITU DE LA CRUZ", "Ambos"],
+  ["20546766625", "Pedro Henry Parado", "PEDRO HENRY PARADO SALAS", "Proveedor"],
+  ["20600637054", "Perforaciones e Ingenier\xEDa", "PERFORACIONES E INGENIERIA PERU S.A.C.", "Ambos"],
+  ["20524777780", "PERT Ingenieros", "PERT INGENIEROS ASOCIADOS S.A.C.", "Cliente"],
+  ["20167884491", "Prosac", "PROSAC S.A.", "Proveedor"],
+  ["20547132824", "Prottec Per\xFA", "PROTTEC PERU S.A.C.", "Cliente"],
+  ["20330791501", "Quimpac", "QUIMPAC S.A.", "Cliente"],
+  ["20517092763", "Rahem", "RAHEM S.A.C.", "Cliente"],
+  ["10086139630", "Ramirez Soto Carlos", "RAMIREZ SOTO CARLOS", "Proveedor"],
+  ["20543452832", "Redcom Ingenieros", "REDCOM INGENIEROS S.A.", "Ambos"],
+  ["20507943269", "Remarsa Hidr\xE1ulica", "REMARSA HIDRAULICA S.A.C.", "Proveedor"],
+  ["20512823531", "Renta Maquinarias", "RENTA MAQUINARIAS E.I.R.L.", "Ambos"],
+  ["20397609082", "Repalsa", "REPALSA S.A.", "Proveedor"],
+  ["10484365216", "Reyes Torres", "REYES TORRES GRACIELA ROSARIO", "Proveedor"],
+  ["20504786961", "RGM Inversiones", "RGM INVERSIONES S.A.C.", "Cliente"],
+  ["20338621214", "Rodamientos Salas", "RODAMIENTOS SALAS SRL", "Proveedor"],
+  ["20101200397", "Romasa", "ROMASA S.A.C.", "Proveedor"],
+  ["10448195398", "Ruiz Lozano Rubi Lili", "RUIZ LOZANO RUBI LILI", "Proveedor"],
+  ["20538675025", "S & H Pernos Per\xFA", "S & H PERNOS PERU S.A.C.", "Proveedor"],
+  ["10433998265", "Sanchez Lazo", "SANCHEZ LAZO LUIS ALBERTO", "Proveedor"],
+  ["20138651917", "Sanicenter", "SANICENTER S.A.C.", "Proveedor"],
+  ["20602064515", "Seguroc", "SEGUROC CLEAN AND FACILITY SERVICES S.A.", "Cliente"],
+  ["20547742657", "Seind Ingenier\xEDa", "SEIND INGENIERIA ELECTRICA S.A.C.", "Cliente"],
+  ["20557826361", "Selecta 14", "SELECTA 14 E.I.R.L", "Proveedor"],
+  ["20551549021", "Seling J & P", "SELING J & P E.I.R.L.", "Cliente"],
+  ["20516724022", "Servicord J.A.", "SERVICORD J.A. S.A.C.", "Proveedor"],
+  ["20419021670", "Servind. Extintores", "SERVIND.EXTINTORES Y FUMIGACION EIRL", "Proveedor"],
+  ["20601597951", "Sharon Import", "SHARON IMPORT S.A.C.", "Proveedor"],
+  ["20549621008", "SIG", "SERVICIOS INDUSTRIALES EN GENERAL SIG S.A.C.", "Cliente"],
+  ["20603086849", "Sigma Foods", "SIGMA FOODS S.A.C.", "Cliente"],
+  // Cotización CS-001-005833
+  ["20601063761", "SISO & Huarcaya", "CONSORCIO SISO & HUARCAYA S.A.C.", "Cliente"],
+  ["20604963568", "Soluci\xF3n Danilo", "IMPORTADORA FERRETERA SOLUCION DANILO E.I.R.L", "Proveedor"],
+  ["20544798911", "Sto. Domingo de Guzman", "CORPORACION STO DOMINGO DE GUZMAN S.A.C.", "Cliente"],
+  ["20521620171", "Swiss Per\xFA", "SWISS PERU S.A.C.", "Cliente"],
+  ["20601237840", "TAC Gerencia", "TAC GERENCIA Y CONSTRUCCION S.A.C.", "Ambos"],
+  ["20558157551", "Tecin Minera", "TECIN MINERA S.A.C.", "Cliente"],
+  ["20544016718", "Torno Vati-Cano", "TORNO VATI-CANO E.I.R.L.", "Proveedor"],
+  ["20505873042", "Trabajos Verticales", "TRABAJOS VERTICALES S.A.C.", "Proveedor"],
+  ["20487850005", "Transportes Hidalgo", "TRANSPORTES Y SERVICIOS HIDALGO EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA", "Cliente"],
+  ["20537411181", "TSI Tecnolog\xEDa", "TSI Tecnologia Soluciones Industriales SAC", "Ambos"],
+  ["20513692111", "Vifamap", "VIFAMAP S.A.C.", "Cliente"],
+  ["20603199678", "Washi Colors", "PINTURAS DECORATIVAS WASHI COLORS S.R.L.", "Proveedor"],
+  ["20101020739", "Z Aditivos", "Z ADITIVOS S .A.", "Proveedor"],
+  ["10409819899", "Zamora Jara Salomon", "ZAMORA JARA SALOMON", "Proveedor"]
+];
+var ajinomoto = {
+  ruc: "20100085063",
+  slug: "ajinomoto",
+  label: "Ajinomoto",
+  name: "AJINOMOTO DEL PERU S A",
+  role: "Cliente"
+};
+var featured = [...companies];
+featured.splice(3, 0, ajinomoto);
+var byRuc = new Map(featured.map((company) => [company.ruc, company]));
+for (const [ruc, label, name, role] of additions) {
+  if (!byRuc.has(ruc)) byRuc.set(ruc, { ruc, label, name, role, slug: `ruc-${ruc}` });
+}
+var formatCompanies = [...byRuc.values()];
+var byName = /* @__PURE__ */ new Map();
+for (const company of formatCompanies) {
+  byName.set(normalize(company.name), company);
+  byName.set(normalize(company.label), company);
+}
+function findFormatPartner(name, ruc) {
+  const id = normalize(ruc ?? "");
+  if (/^\d{11}$/.test(id)) return byRuc.get(id);
+  const key = normalize(name);
+  return byName.get(key) ?? byRuc.get(key) ?? (isGloria(name) ? gloria : void 0);
+}
+
+// electron/formatArchive.ts
+function companyName(value) {
+  const name = value.replace(/[<>:"/\\|?*\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 110).replace(/[ .]+$/g, "");
+  if (!normalize(name) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
+    throw new Error("No se identific\xF3 la empresa. Selecci\xF3nala antes de generar la cotizaci\xF3n.");
+  return name.toUpperCase();
+}
+async function companyFolder(root2, fields) {
+  const partner = findFormatPartner(fields.cliente, fields.ruc);
+  const preferred = companyName(partner?.label || fields.cliente);
+  const entries = (await (0, import_promises3.readdir)(root2, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const shortName = fields.cliente.replace(/\s+(?:S\.?\s*A(?:\.?\s*C|\.?\s*A)?|S\.?R\.?L|E\.?I\.?R\.?L)\.?$/i, "");
+  for (const value of [preferred, fields.cliente, partner?.name, shortName]) {
+    if (!value) continue;
+    const key = normalize(value);
+    const matches = entries.filter((name) => normalize(name) === key);
+    if (matches.length > 1) throw new Error("Hay varias carpetas para " + value + " en 1 PROFORMAS.");
+    if (matches.length) return matches[0];
+  }
+  return preferred;
+}
+async function ensureFolder(folder) {
+  try {
+    await (0, import_promises3.mkdir)(folder);
+    return true;
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    if (!(await (0, import_promises3.lstat)(folder)).isDirectory()) throw new Error("Carpeta de destino no v\xE1lida: " + folder);
+    return false;
+  }
+}
+async function archiveQuote(root2, code, fields, temp, original) {
+  const match = /^CS-\d+-0*([1-9]\d*)$/i.exec(code);
+  if (!match) throw new Error("No se pudo identificar el c\xF3digo CS del ERP.");
+  const company = import_node_path3.default.join(root2, await companyFolder(root2, fields));
+  const folder = import_node_path3.default.join(company, match[1]);
+  const created = [];
+  const written = [];
+  try {
+    for (const dir of [company, folder]) {
+      if (await ensureFolder(dir)) created.push(dir);
+    }
+    const names = new Set((await (0, import_promises3.readdir)(folder)).map((name) => name.toLowerCase()));
+    const book = original ? import_node_path3.default.parse(original) : void 0;
+    const sameFile = book && import_node_path3.default.relative(folder, book.dir) === "";
+    for (let version = 1; version <= 999; version++) {
+      const suffix = version === 1 ? "" : " (" + version + ")";
+      const name = "COT " + code.toUpperCase() + suffix;
+      const excel = book && !sameFile && names.has(book.base.toLowerCase()) ? book.name + suffix + book.ext : book?.base;
+      const files = [
+        { src: import_node_path3.default.join(temp, "documento.docx"), dest: name + ".docx" },
+        { src: import_node_path3.default.join(temp, "documento.pdf"), dest: name + ".pdf" }
+      ];
+      if (original && excel && !sameFile) files.push({ src: original, dest: excel });
+      if (files.some((file) => names.has(file.dest.toLowerCase()))) continue;
+      for (const file of files) {
+        const dest = import_node_path3.default.join(folder, file.dest);
+        await (0, import_promises3.copyFile)(file.src, dest, import_node_fs2.constants.COPYFILE_EXCL);
+        written.push(dest);
+      }
+      return { folder, name, excel };
+    }
+    throw new Error("Se alcanz\xF3 el l\xEDmite de versiones para esta cotizaci\xF3n.");
+  } catch (error) {
+    for (const file of written) await (0, import_promises3.unlink)(file).catch(() => {
+    });
+    for (const dir of created.reverse()) await (0, import_promises3.rmdir)(dir).catch(() => {
+    });
+    throw error;
+  }
+}
 
 // electron/formatAssistant.ts
 var headings = {
@@ -541,7 +890,7 @@ async function structureTerms(text, template) {
 }
 
 // electron/formats.ts
-var converter = import_node_path3.default.resolve(__dirname, "../scripts/formats/convert.py");
+var converter = import_node_path4.default.resolve(__dirname, "../scripts/formats/convert.py");
 async function run2(target, operation) {
   const python = await pythonPath(true);
   const args = ["-B", "-X", "utf8", converter, operation.action, target];
@@ -569,55 +918,23 @@ async function run2(target, operation) {
     child.stdin?.end(operation.action === "export" ? JSON.stringify(operation.input) : "");
   });
 }
-async function savePair(parent, name, payload) {
-  const temp = await (0, import_promises3.mkdtemp)(import_node_path3.default.join(import_electron3.app.getPath("temp"), "arco-format-"));
-  try {
-    await run2(temp, { action: "export", input: payload });
-    for (let n = 1; n <= 999; n++) {
-      const folder = import_node_path3.default.join(parent, n === 1 ? name : `${name} (${n})`);
-      try {
-        await (0, import_promises3.mkdir)(folder);
-      } catch (error) {
-        if (error.code === "EEXIST") continue;
-        throw error;
-      }
-      const written = [];
-      try {
-        for (const ext of ["docx", "pdf"]) {
-          const dest = import_node_path3.default.join(folder, name + "." + ext);
-          await (0, import_promises3.copyFile)(import_node_path3.default.join(temp, "documento." + ext), dest, import_node_fs2.constants.COPYFILE_EXCL);
-          written.push(dest);
-        }
-        return { folder, name };
-      } catch (error) {
-        for (const file of written) await (0, import_promises3.unlink)(file).catch(() => {
-        });
-        await (0, import_promises3.rmdir)(folder).catch(() => {
-        });
-        throw error;
-      }
-    }
-    throw new Error("Elige otra carpeta de destino.");
-  } finally {
-    await (0, import_promises3.rm)(temp, { recursive: true, force: true });
-  }
-}
 async function inspectFile(source, kind) {
-  if (typeof source !== "string" || !import_node_path3.default.isAbsolute(source) || import_node_path3.default.basename(source).startsWith("~$") || !(kind === "PDF" ? /\.pdf$/i.test(source) : isExcel(source)))
+  if (typeof source !== "string" || !import_node_path4.default.isAbsolute(source) || import_node_path4.default.basename(source).startsWith("~$") || !(kind === "PDF" ? /\.pdf$/i.test(source) : isExcel(source)))
     throw new Error(`Selecciona un archivo ${kind} local.`);
-  const stat = await (0, import_promises3.lstat)(source).catch(() => null);
+  const stat = await (0, import_promises4.lstat)(source).catch(() => null);
   if (!stat?.isFile() || !stat.size || stat.size > maxFormatBytes)
     throw new Error(`Selecciona un archivo ${kind} v\xE1lido de hasta 60 MB.`);
   return { source, kind, mtime: stat.mtimeMs, size: stat.size };
 }
 function registerFormats(getWindow) {
+  const root2 = import_node_path4.default.join(import_electron3.app.getPath("home"), "OneDrive", "COSTOS Y PRESUPUESTOS - 2026", "1 PROFORMAS");
   let current;
   let output;
   let busy2 = false;
   let generation = 0;
   function check(event) {
     const win = getWindow();
-    const url = process.env.VITE_DEV_SERVER_URL || (0, import_node_url2.pathToFileURL)(import_node_path3.default.join(__dirname, "../dist/index.html")).href;
+    const url = process.env.VITE_DEV_SERVER_URL || (0, import_node_url2.pathToFileURL)(import_node_path4.default.join(__dirname, "../dist/index.html")).href;
     if (!win || event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== url)
       throw new Error("Acceso no autorizado.");
     return win;
@@ -642,7 +959,7 @@ function registerFormats(getWindow) {
       report(original ? "excel" : "pdf");
       const parsed = await run2(source, { action: "read", original, report });
       if (generation !== version) throw new Error("Sesi\xF3n finalizada.");
-      const data = { ...JSON.parse(parsed), id: (0, import_node_crypto.randomUUID)(), name: import_node_path3.default.basename(source) };
+      const data = { ...JSON.parse(parsed), id: (0, import_node_crypto.randomUUID)(), name: import_node_path4.default.basename(source) };
       current = { files, data };
       output = void 0;
       return data;
@@ -659,7 +976,7 @@ function registerFormats(getWindow) {
     return completion;
   });
   import_electron3.ipcMain.handle("formats:export", async (event, request) => {
-    const win = check(event);
+    check(event);
     if (busy2) throw new Error("La exportaci\xF3n est\xE1 en curso.");
     const draft = current;
     if (!draft || request.id !== draft.data.id) throw new Error("Vuelve a cargar el PDF.");
@@ -671,36 +988,48 @@ function registerFormats(getWindow) {
       if (typeof value !== "string" || value.length > 8e3) throw new Error("Revisa la extensi\xF3n de los campos.");
       fields[key] = value.trim();
     }
-    if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error("Completa el cliente, la fecha y el asunto.");
+    if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error("Revisa que el PDF contenga el cliente, la fecha y el asunto del servicio.");
     if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error("El RUC debe tener 11 d\xEDgitos.");
     busy2 = true;
     try {
-      const selection = await import_electron3.dialog.showOpenDialog(win, {
-        title: "Guardar PDF y Word en una carpeta nueva",
-        buttonLabel: "Guardar aqu\xED",
-        properties: ["openDirectory", "createDirectory"]
-      });
-      if (selection.canceled || !selection.filePaths[0] || current !== draft) return null;
-      for (const file of draft.files) {
-        const stat = await (0, import_promises3.lstat)(file.source).catch(() => null);
-        if (!stat?.isFile() || stat.mtimeMs !== file.mtime || stat.size !== file.size)
-          throw new Error(`El ${file.kind} cambi\xF3 o ya no est\xE1 disponible. Vuelve a cargarlo.`);
+      if (!(await (0, import_promises4.lstat)(root2).catch(() => null))?.isDirectory())
+        throw new Error("No se encontr\xF3 la carpeta de OneDrive. Comprueba el acceso a " + root2);
+      const temp = await (0, import_promises4.mkdtemp)(import_node_path4.default.join(import_electron3.app.getPath("temp"), "arco-format-"));
+      try {
+        await run2(temp, { action: "export", input: { ...draft.data, fields } });
+        if (current !== draft) throw new Error("Sesi\xF3n finalizada.");
+        for (const file of draft.files) {
+          const stat = await (0, import_promises4.lstat)(file.source).catch(() => null);
+          if (!stat?.isFile() || stat.mtimeMs !== file.mtime || stat.size !== file.size)
+            throw new Error(`El ${file.kind} cambi\xF3 o ya no est\xE1 disponible. Vuelve a cargarlo.`);
+        }
+        const original = draft.files.find((file) => file.kind === "Excel");
+        const result = await archiveQuote(root2, draft.data.codigo, fields, temp, original?.source);
+        if (current === draft) output = result;
+        return result;
+      } finally {
+        await (0, import_promises4.rm)(temp, { recursive: true, force: true }).catch(() => {
+        });
       }
-      const name = "COT " + draft.data.codigo;
-      const result = await savePair(selection.filePaths[0], name, {
-        ...draft.data,
-        fields
-      });
-      if (current === draft) output = result;
-      return result;
     } finally {
       busy2 = false;
     }
   });
+  import_electron3.ipcMain.handle("formats:preview", async (event) => {
+    check(event);
+    if (!output) throw new Error("Genera la cotizaci\xF3n primero.");
+    return (0, import_promises4.readFile)(import_node_path4.default.join(output.folder, output.name + ".pdf"));
+  });
   import_electron3.ipcMain.handle("formats:open", async (event, kind) => {
     check(event);
-    if (!output || !["folder", "docx", "pdf"].includes(kind)) throw new Error("Genera los documentos primero.");
-    const target = kind === "folder" ? output.folder : import_node_path3.default.join(output.folder, output.name + "." + kind);
+    if (kind === "proformas") {
+      if (await import_electron3.shell.openPath(root2)) throw new Error("No se pudo abrir " + root2);
+      return;
+    }
+    if (!output || !["folder", "docx", "pdf", "excel"].includes(kind)) throw new Error("Genera los documentos primero.");
+    const name = kind === "excel" ? output.excel : output.name + "." + kind;
+    if (!name) throw new Error("Esta cotizaci\xF3n no tiene Excel adjunto.");
+    const target = kind === "folder" ? output.folder : import_node_path4.default.join(output.folder, name);
     if (await import_electron3.shell.openPath(target)) throw new Error("No se pudo abrir el resultado.");
   });
 }
@@ -720,7 +1049,7 @@ function createMainWindow() {
     backgroundColor: "#FFFFFF",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: import_node_path4.default.join(__dirname, "preload.cjs"),
+      preload: import_node_path5.default.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -738,7 +1067,7 @@ function createMainWindow() {
   if (devServerUrl) {
     mainWindow.loadURL(devServerUrl);
   } else {
-    mainWindow.loadFile(import_node_path4.default.join(__dirname, "../dist/index.html"));
+    mainWindow.loadFile(import_node_path5.default.join(__dirname, "../dist/index.html"));
   }
   mainWindow.on("maximize", () => {
     mainWindow?.webContents.send("window:maximized-changed", true);
