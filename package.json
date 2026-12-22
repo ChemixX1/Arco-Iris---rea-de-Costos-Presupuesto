@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource/anta": "^5.3.1",
+    "@fontsource/michroma": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
     "@fontsource/montserrat-alternates": "^5.3.1",
     "@fontsource/outfit": "^5.3.1",

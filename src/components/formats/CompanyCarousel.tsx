@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, type AnimationPlaybackControls } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { formatCompanies, findFormatPartner } from '../../data/formatPartners';
 import { normalize, type Partner } from '../../data/partners';
 import { getCompanyLogo } from './companyLogos';
@@ -9,6 +9,7 @@ import './companyCarousel.css';
 
 interface Props {
   selected?: Partner;
+  query: string;
   disabled: boolean;
   onSelect: (company: Partner) => void;
 }
@@ -28,13 +29,12 @@ const directory = formatCompanies.map(company => ({
   monogram: initials(company.label),
 }));
 
-export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
+export function CompanyCarousel({ selected, query, disabled, onSelect }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const scrollAnim = useRef<AnimationPlaybackControls | null>(null);
   const scrollTarget = useRef<number | null>(null);
   const didMount = useRef(false);
   const previousTerm = useRef('');
-  const [query, setQuery] = useState('');
   const term = normalize(query);
   const matches = useMemo(() => term
     ? directory.filter(({ search }) => search.some(value => value.includes(term)))
@@ -123,8 +123,11 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
       cancelScrollAnimation();
       const current = el.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
       if (current) {
-        const left = current.offsetLeft;
-        const right = left + current.offsetWidth;
+        const cs = getComputedStyle(el);
+        const padLeft = parseFloat(cs.paddingLeft) || 0;
+        const padRight = parseFloat(cs.paddingRight) || 0;
+        const left = current.offsetLeft - padLeft;
+        const right = current.offsetLeft + current.offsetWidth + padRight;
         if (left < el.scrollLeft - 1) el.scrollLeft = left;
         else if (right > el.scrollLeft + el.clientWidth + 1) el.scrollLeft = right - el.clientWidth;
       }
@@ -153,8 +156,11 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
     if (!didMount.current) {
       didMount.current = true;
       if (current) {
-        const left = current.offsetLeft;
-        const right = left + current.offsetWidth;
+        const cs = getComputedStyle(el);
+        const padLeft = parseFloat(cs.paddingLeft) || 0;
+        const padRight = parseFloat(cs.paddingRight) || 0;
+        const left = current.offsetLeft - padLeft;
+        const right = current.offsetLeft + current.offsetWidth + padRight;
         if (left < el.scrollLeft - 1) el.scrollLeft = left;
         else if (right > el.scrollLeft + el.clientWidth + 1) el.scrollLeft = right - el.clientWidth;
       }
@@ -163,8 +169,11 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
     }
 
     if (current) {
-      const left = current.offsetLeft;
-      const right = left + current.offsetWidth;
+      const cs = getComputedStyle(el);
+      const padLeft = parseFloat(cs.paddingLeft) || 0;
+      const padRight = parseFloat(cs.paddingRight) || 0;
+      const left = current.offsetLeft - padLeft;
+      const right = current.offsetLeft + current.offsetWidth + padRight;
       if (left < el.scrollLeft - 1) smoothScrollTo(left, 0.56);
       else if (right > el.scrollLeft + el.clientWidth + 1) smoothScrollTo(right - el.clientWidth, 0.56);
       else updateArrows();
@@ -176,11 +185,14 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
   function advance(direction: number) {
     const el = track.current;
     if (!el) return;
+    const cs = getComputedStyle(el);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const innerWidth = Math.max(0, el.clientWidth - padX);
     const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
     const base = scrollTarget.current ?? el.scrollLeft;
-    const visible = parseFloat(getComputedStyle(el).getPropertyValue('--visible')) || 6;
-    const colWidth = el.clientWidth / visible;
-    const raw = base + direction * el.clientWidth;
+    const visible = parseFloat(cs.getPropertyValue('--visible')) || 6;
+    const colWidth = innerWidth / visible;
+    const raw = base + direction * innerWidth;
     let target = colWidth > 0 ? Math.round(raw / colWidth) * colWidth : raw;
     if (target <= colWidth * 0.25) target = 0;
     else if (target >= maxScroll - colWidth * 0.25) target = maxScroll;
@@ -189,26 +201,11 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
 
   return (
     <fieldset className="fm-profiles" disabled={disabled} aria-label="Formato por empresa">
-      <div className="fm-company-head">
-        <h2>Empresa</h2>
-        <span className="sr-only" role="status">
-          {term ? `${matches.length} empresas encontradas` : selected?.label}
-        </span>
-        <label className="fm-company-search">
-          <Search size={18} aria-hidden="true" />
-          <input type="search" aria-label="Buscar empresa por nombre o RUC"
-            placeholder="Buscar por nombre o RUC" value={query}
-            onKeyDown={event => {
-              if (event.key === 'Enter' && matches.length === 1 && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                onSelect(matches[0].company);
-              }
-            }}
-            onChange={event => setQuery(event.target.value)} />
-        </label>
-      </div>
-      <button type="button" className="fm-arrow" aria-label="Empresas anteriores" disabled={atStart} onClick={() => advance(-1)}>
-        <ChevronLeft aria-hidden="true" />
+      <span className="sr-only" role="status">
+        {term ? `${matches.length} empresas encontradas` : selected?.label}
+      </span>
+      <button type="button" className="fm-arrow fm-arrow-prev" aria-label="Empresas anteriores" disabled={atStart} onClick={() => advance(-1)}>
+        <ChevronsLeft size={28} strokeWidth={2.2} aria-hidden="true" />
       </button>
       <div
         className="fm-logos"
@@ -241,8 +238,8 @@ export function CompanyCarousel({ selected, disabled, onSelect }: Props) {
       >
         <CompanyOptions matches={matches} selected={selected} />
       </div>
-      <button type="button" className="fm-arrow" aria-label="Empresas siguientes" disabled={atEnd} onClick={() => advance(1)}>
-        <ChevronRight aria-hidden="true" />
+      <button type="button" className="fm-arrow fm-arrow-next" aria-label="Empresas siguientes" disabled={atEnd} onClick={() => advance(1)}>
+        <ChevronsRight size={28} strokeWidth={2.2} aria-hidden="true" />
       </button>
     </fieldset>
   );

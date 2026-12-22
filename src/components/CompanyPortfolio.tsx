@@ -47,15 +47,15 @@ export function CompanyPortfolio({ entries, select, close }: Props) {
 
   return (
     <dialog className="hm-dialog hm-portfolio" aria-label="Cartera de clientes" ref={dialog} onClose={close}>
-      <div className="hm-row">
+      <div className="hm-row hm-portfolio-header">
         <h2>Cartera de clientes <span aria-live="polite">{matches.length}</span></h2>
+        <label className="hm-portfolio-search">
+          <Search size={18} aria-hidden="true" />
+          <input type="search" aria-label="Buscar empresa" placeholder="Buscar por nombre o RUC"
+            value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
         <button aria-label="Cerrar cartera" onClick={() => dialog.current?.close()}><X size={19} /></button>
       </div>
-      <label>
-        <Search size={18} />
-        <input type="search" aria-label="Buscar empresa" placeholder="Buscar por nombre o RUC"
-          value={query} onChange={event => setQuery(event.target.value)} />
-      </label>
       <div className="hm-portfolio-grid light-scroll">
         {matches.map(company => {
           const logo = company.slug && getCompanyLogo(company.slug);

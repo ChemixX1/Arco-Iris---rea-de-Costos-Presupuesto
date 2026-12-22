@@ -3,20 +3,16 @@ import { animate, useReducedMotion } from 'framer-motion';
 import '@fontsource/montserrat-alternates/latin-600.css';
 import { QuoteProgress } from './QuoteProgress';
 
-export type UploadPhase = 'sending' | 'verified' | 'simulating';
+export type UploadPhase = 'sending' | 'verified';
 
-export function QuoteUpload({phase, onSuccess, onFinish}: {
-  phase: UploadPhase; onSuccess: () => void; onFinish: () => void;
+export function QuoteUpload({phase, onFinish}: {
+  phase: UploadPhase; onFinish: () => void;
 }) {
   const reduced = useReducedMotion();
   const current = useRef(0);
   const [percent, setPercent] = useState(0);
   const [success, setSuccess] = useState(false);
   const finish = useEffectEvent(onFinish);
-  const revealSuccess = useEffectEvent(() => {
-    setSuccess(true);
-    if (phase === 'simulating') onSuccess();
-  });
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -26,7 +22,7 @@ export function QuoteUpload({phase, onSuccess, onFinish}: {
   useEffect(() => {
     // El ERP confirma el resultado sin informar el avance intermedio.
     const waiting = phase === 'sending';
-    const duration = waiting ? 12 : phase === 'simulating' ? 2.6 : .4 + (100 - current.current) * .006;
+    const duration = waiting ? 12 : .4 + (100 - current.current) * .006;
     const animation = animate(current.current, waiting ? 94 : 100, {
       duration: reduced && !waiting ? .25 : duration,
       ease: waiting ? 'circOut' : 'easeInOut',
@@ -40,7 +36,7 @@ export function QuoteUpload({phase, onSuccess, onFinish}: {
 
   useEffect(() => {
     if (percent !== 100) return;
-    const reveal = window.setTimeout(() => revealSuccess(), 270);
+    const reveal = window.setTimeout(() => setSuccess(true), 270);
     const dismiss = window.setTimeout(() => finish(), 2700);
     return () => {
       clearTimeout(reveal);

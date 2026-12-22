@@ -34,22 +34,36 @@ html[data-theme="dark"] {
   --blue: var(--app-accent);
   --chart-light: #79bfff;
 
-  & :is(.hm-sync, .hm-pending) { color: var(--muted); }
-  & .hm-sync > i { box-shadow: 0 0 0 3px #ffffff16; }
   & .hm-alert { background: #392b1c; color: #ffcf89; }
-  & .hm-select { background: var(--app-raised); box-shadow: inset 0 0 0 1px var(--app-border); }
-  & .hm-period select::picker(select) {
+  & .hm-state-filter {
+    background: var(--app-raised);
+    box-shadow: inset 0 0 0 1px var(--app-border);
+  }
+  & .hm-state-filter button { color: var(--muted); }
+  & .hm-state-filter button:hover:not(.is-selected),
+  & .hm-state-filter button.is-selected { color: #fff; }
+  & .hm-state-filter button.is-selected { background: var(--chart-blue); }
+  & .hm-select {
+    background: var(--app-raised);
+    box-shadow: inset 0 0 0 1px var(--app-border);
+  }
+  & .hm-period-trigger:hover { background: #2a2a2a; }
+  & .hm-period-menu {
     background: var(--app-raised);
     border-color: var(--app-border);
-    box-shadow: 0 10px 28px #0006;
+    box-shadow: 0 12px 30px #0008;
   }
-  & .hm-period option:not(:checked):is(:hover,:focus-visible) { background: var(--app-border); }
+  & .hm-period-menu button:is([data-focused="true"], :hover):not([aria-selected="true"]) {
+    background: var(--app-border);
+  }
   & :is(.hm-card, .hm-dialog) {
     background: var(--app-surface);
     border-color: #292929;
     box-shadow: 0 5px 16px #00000040;
   }
   & .hm-metric { box-shadow: 0 5px 15px #0004; }
+  & .hm-loading { background: linear-gradient(90deg, #252525 25%, #333 50%, #252525 75%); background-size: 200% 100%; }
+  & .hm-usd, & .hm-analytics .hm-card h2 { color: var(--app-text); }
   & .hm-gridline { border-color: var(--app-border); }
   & .hm-company-plot {
     border-color: var(--app-border);

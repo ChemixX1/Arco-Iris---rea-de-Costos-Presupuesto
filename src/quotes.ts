@@ -42,8 +42,9 @@ export interface QuoteReport {
   client: string;
   subject: string;
   state: string;
-  // Datos de la ficha del ERP. Importe en soles sin IGV.
+  // Datos de la ficha del ERP. Importe en soles sin IGV; amountUsd en dólares cuando currency === 'USD'.
   amount?: number | null;
+  amountUsd?: number | null;
   amountPending?: boolean;
   currency?: 'PEN' | 'USD' | null;
   area?: string | null;
@@ -163,6 +164,7 @@ export type AssistantReply = { text: string; patch?: AssistantPatch };
 export type QuoteStage = 'read' | 'structure' | 'validate' | 'erp' | 'send';
 export type QuoteProgressEvent = QuoteStage | 'repair';
 export interface QuotesAPI {
+  configure: (user: string, password: string) => Promise<boolean>;
   ask: (turns: AssistantTurn[], allowActions?: boolean) => Promise<AssistantReply>;
   revealRepair: (name: string) => Promise<void>;
   onStage: (callback: (stage: QuoteProgressEvent) => void) => () => void;

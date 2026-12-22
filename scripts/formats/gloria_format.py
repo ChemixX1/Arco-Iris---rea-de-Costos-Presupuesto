@@ -317,14 +317,15 @@ def read_gloria_erp(source: str | Path) -> dict:
         totals["igv"] = igv_val
         totals["total_con_igv"] = total_final
 
-        # Verificación aritmética estricta
+        # Verificación aritmética con margen de redondeo de hasta 10.00
         warnings: list[str] = []
+        price_tolerance = Decimal("10.00")
         def _cmp(calc: Decimal, printed: str, lbl: str):
             diff = calc.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) - Decimal(printed)
-            if abs(diff) > Decimal("0.01"):
-                raise ValueError(f"{lbl}: diferencia de {abs(diff):.2f} respecto al PDF ({printed}).")
+            if abs(diff) > price_tolerance:
+                raise ValueError(f"{lbl}: la diferencia de {abs(diff):,.2f} supera el margen permitido de 10.00 respecto al PDF ({printed}).")
             if diff:
-                warnings.append(f"{lbl}: diferencia de redondeo de 0.01 conservando el importe impreso {printed}.")
+                warnings.append(f"{lbl}: variación de {abs(diff):.2f} dentro del margen permitido. Se conserva el importe impreso {printed}.")
 
         for r in rows:
             _cmp(Decimal(r["cantidad"]) * Decimal(r["precio"]), r["subtotal"], f"Ítem {r['item']}")

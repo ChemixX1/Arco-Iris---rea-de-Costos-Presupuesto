@@ -70,6 +70,13 @@
     & .qt-toolbar h2 img { filter: invert(1); }
     & .qt-history tbody tr + tr, & .qt-rates label { border-color: var(--edge); }
     & .qt-history tbody tr:hover { background: var(--hover); }
+    & .qt-pages { background: var(--app-surface); color: var(--ink); }
+    & .qt-pages button:enabled:hover { background: var(--hover); }
+    & .qt-pages button[aria-current="page"] {
+      background: var(--action);
+      color: white;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
     & .qt-live .qt-open:enabled:hover, & .qt-version + .qt-version h3 { color: var(--accent); }
     & .qt-version + .qt-version { background: var(--selected); }
     & .qt :is(.qt-check, .qt-choices, .qt-rates) input { accent-color: var(--action); }
@@ -80,13 +87,41 @@
     }
 
     /* Formato */
+    & .fm {
+      --fm-card: var(--app-raised);
+      --fm-blue: #2f54ff;
+      --qt-blue: #2f54ff;
+      --fm-shadow: 0px 4px 12px rgba(0, 0, 0, 0.45);
+      --fm-shadow-hover: 0px 10px 24px rgba(0, 0, 0, 0.55);
+      --fm-shadow-soft: 1px 2px 8px rgba(0, 0, 0, 0.4);
+      --fm-shadow-soft-hover: 0px 6px 16px rgba(0, 0, 0, 0.5);
+      --accent: var(--app-accent);
+    }
+    & .fm-search input::placeholder { color: var(--muted); }
     & .fm-profiles .fm-arrow, & .fm-logos button { color: var(--ink); }
-    & .fm-arrow:enabled:is(:hover, :focus-visible) { background: var(--hover); }
+    & .fm-profiles .fm-arrow:enabled:is(:hover, :focus-visible) { color: var(--ink); }
     & .fm-logo-ring { color: var(--accent); }
-    & :is(.fm-warn, .fm-notices) { background: #483021; color: #ffd09b; }
-    & .fm-fields label { color: var(--muted); }
-    & .fm-canvas { background: var(--app-bg); }
-    & .fm-paper { color-scheme: light; }
-    & .fm-saved { color: var(--success); }
+    & :is(.fm-warn, .fm-record-notices) { background: #483021; color: #ffd09b; }
+    & .fm-history-title img { filter: invert(1); }
+    & .fm-ready-detail-link,
+    & .fm-history tbody td[data-changed="true"],
+    & .fm-history-row:hover .fm-history-code,
+    & .fm-record-header div:first-child dd,
+    & .fm-record-header div:last-child dd { color: var(--accent); }
+    & .fm-pages { background: var(--app-surface); color: var(--ink); }
+    & .fm-pages button[aria-current="page"] {
+      background: var(--action);
+      color: white;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+    & .fm-pages button:enabled:hover { background: var(--hover); }
+    & .fm-cta:disabled { background: var(--app-border); color: var(--app-muted); }
+    & .fm-record { color-scheme: dark; box-shadow: 0 18px 68px rgba(0, 0, 0, 0.65); }
+    & .fm-record::backdrop { background: #000000a8; }
+    & .fm-record-table { background: var(--app-surface); }
+    & .fm-record-group th { background: var(--app-raised); }
+    & .fm-record-pill { background: var(--app-surface); color: var(--ink); }
+    & .fm-record-pill:enabled:hover { background: var(--hover); }
+    & .fm-complete-badge strong { color: var(--ink); }
   }
 }

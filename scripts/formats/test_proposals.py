@@ -81,8 +81,9 @@ class PropuestasTest(unittest.TestCase):
         self.assertEqual(datos["totales"]["igv"], "210.60")
         self.assertEqual(datos["totales"]["total_con_igv"], "1380.60")
         self.assertFalse(datos["sin_igv"])
+        self.assertTrue(check_amounts(datos["partidas"], dict(datos["totales"], total_con_igv="1380.65"), incidencias=[]))
         with self.assertRaisesRegex(ValueError, "Total con IGV"):
-            check_amounts(datos["partidas"], dict(datos["totales"], total_con_igv="1380.65"), incidencias=[])
+            check_amounts(datos["partidas"], dict(datos["totales"], total_con_igv="1391.00"), incidencias=[])
 
     def test_rechaza_partida_repetida_en_otra_pagina(self):
         with self.assertRaisesRegex(ValueError, "partida 1 en la página 2"):
@@ -108,8 +109,9 @@ class PropuestasTest(unittest.TestCase):
             check_amounts(datos["partidas"], datos["totales"])
         with self.assertRaisesRegex(ValueError, "Subtotal"):
             leer((PORTADA, [fila, ["Sub Total", "1,500.00"], *RESUMEN[1:]]))
+        self.assertTrue(check_amounts(datos["partidas"], dict(datos["totales"], total="1180.02"), incidencias=[]))
         with self.assertRaisesRegex(ValueError, "Valor de la oferta"):
-            check_amounts(datos["partidas"], dict(datos["totales"], total="1180.02"), incidencias=[])
+            check_amounts(datos["partidas"], dict(datos["totales"], total="1191.00"), incidencias=[])
 
 
 if __name__ == "__main__":

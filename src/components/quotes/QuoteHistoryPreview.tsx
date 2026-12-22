@@ -60,12 +60,12 @@ function Lines({ lines = [], pending }: { lines?: QuoteReportLine[]; pending: bo
   );
 }
 
-export function QuoteHistoryPreview({ report, demo, close }: {
-  report: QuoteReport; demo: boolean; close: () => void;
+export function QuoteHistoryPreview({ report, close }: {
+  report: QuoteReport; close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [detail, setDetail] = useState(report);
-  const [pending, setPending] = useState(!demo && !report.lines);
+  const [pending, setPending] = useState(!report.lines);
 
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -74,7 +74,6 @@ export function QuoteHistoryPreview({ report, demo, close }: {
   }, []);
 
   useEffect(() => {
-    if (demo) return;
     let active = true;
     async function load() {
       const api = window.electronAPI?.quotes;
@@ -91,7 +90,7 @@ export function QuoteHistoryPreview({ report, demo, close }: {
     }
     void load().catch(() => {}).finally(() => { if (active) setPending(false); });
     return () => { active = false; };
-  }, [report, demo]);
+  }, [report]);
 
   const fields = [
     ['Código', detail.code], ['Empresa', detail.client], ['Fecha', detail.date.split(' ')[0]],

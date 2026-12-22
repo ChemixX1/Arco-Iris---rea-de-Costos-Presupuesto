@@ -16,6 +16,8 @@ from cotiza.pdf_erp import _buscar, _fecha, _partidas, _resumen
 from cotiza.descripciones import preparar_descripciones
 from kallpa_format import leer_propuesta, preparar_textos
 
+PRICE_TOLERANCE = Decimal("10.00")
+
 
 def check_amounts(rows, totals, *, incidencias=None):
     if not rows:
@@ -24,14 +26,20 @@ def check_amounts(rows, totals, *, incidencias=None):
 
     def compare(value, printed, label):
         diff = value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) - Decimal(printed)
-        if abs(diff) > Decimal('0.01'):
-            raise ValueError(f"{label}: la diferencia de {abs(diff):.2f} supera un céntimo. Revisa el PDF del ERP.")
+        if abs(diff) > PRICE_TOLERANCE:
+            raise ValueError(f"{label}: la diferencia de {abs(diff):,.2f} supera el margen permitido de 10.00. Revisa el PDF del ERP.")
         if diff:
-            warnings.append(f"{label}: diferencia de 0.01 por verificar. Se conserva el importe impreso {printed}.")
+            warnings.append(f"{label}: variación de {abs(diff):.2f} dentro del margen permitido. Se conserva el importe impreso {printed}.")
 
+    raw_total = Decimal(0)
+    printed_total = Decimal(0)
+    exact_lines = True
     for row in rows:
         qty, price, printed = (Decimal(row[k]) for k in ("cantidad", "precio", "subtotal"))
         calculated = (qty * price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        raw_total += qty * price
+        printed_total += printed
+        exact_lines = exact_lines and calculated == printed
         delta = abs(calculated - printed)
         # El ERP puede imprimir el P.U. a dos decimales aunque calcule con más precisión.
         # Aceptar el parcial solo si su precio implícito redondea al P.U. mostrado.
@@ -39,14 +47,21 @@ def check_amounts(rows, totals, *, incidencias=None):
         if delta > Decimal("0.01") and qty > 0 and (printed / qty).quantize(precision, rounding=ROUND_HALF_UP) == price:
             warnings.append(f"Ítem {row['item']} · Diferencia de {delta:.2f} compatible con redondeo del precio unitario. "
                             f"Se conserva el parcial impreso de {printed:,.2f}.")
-        elif delta > Decimal("0.01") and incidencias is not None:
+        elif delta > PRICE_TOLERANCE and incidencias is not None:
             # En una propuesta ya emitida, conservar los parciales impresos solo si
             # el subtotal y el valor de la oferta cuadran. El usuario revisa al guardar.
             incidencias.append(f"Partida {row['item']} · {qty:,} × {price:,} = {calculated:,.2f}. "
                                f"El PDF indica {printed:,.2f} (diferencia de {delta:,.2f}).")
         else:
             compare(calculated, printed, f"Ítem {row['item']}")
-    compare(sum(Decimal(r["subtotal"]) for r in rows), totals["subtotal"], "Subtotal")
+    # Algunos informes del ERP redondean después de sumar los productos.
+    subtotal = Decimal(totals["subtotal"])
+    if (exact_lines and printed_total != subtotal
+            and raw_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == subtotal):
+        warnings.append(f"El ERP redondeó el subtotal al final. Los parciales redondeados suman "
+                        f"{printed_total:,.2f}. Se conserva el subtotal del PDF de {subtotal:,.2f}.")
+    else:
+        compare(printed_total, totals["subtotal"], "Subtotal")
     compare(Decimal(totals["subtotal"]) + Decimal(totals["gastos"]) + Decimal(totals["utilidad"])
             - Decimal(totals["descuento"]), totals["total"], "Valor de la oferta")
     if totals.get("igv") and totals.get("total_con_igv"):

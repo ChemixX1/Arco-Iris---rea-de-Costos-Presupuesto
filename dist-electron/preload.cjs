@@ -2,27 +2,32 @@
 
 // electron/preload.ts
 var import_electron = require("electron");
+async function withStages(onStage, run) {
+  const handler = (_event, stage) => onStage?.(stage);
+  import_electron.ipcRenderer.on("formats:stage", handler);
+  try {
+    return await run();
+  } finally {
+    import_electron.ipcRenderer.removeListener("formats:stage", handler);
+  }
+}
 var formats = {
-  read: async (pdf, original, onStage) => {
-    const handler = (_event, stage) => onStage?.(stage);
-    import_electron.ipcRenderer.on("formats:stage", handler);
-    try {
-      return await import_electron.ipcRenderer.invoke(
-        "formats:read",
-        import_electron.webUtils.getPathForFile(pdf),
-        original ? import_electron.webUtils.getPathForFile(original) : void 0
-      );
-    } finally {
-      import_electron.ipcRenderer.removeListener("formats:stage", handler);
-    }
-  },
+  read: (pdf, original, onStage) => withStages(onStage, () => import_electron.ipcRenderer.invoke(
+    "formats:read",
+    import_electron.webUtils.getPathForFile(pdf),
+    original ? import_electron.webUtils.getPathForFile(original) : void 0
+  )),
   complete: (id) => import_electron.ipcRenderer.invoke("formats:complete", id),
-  exportPair: (request) => import_electron.ipcRenderer.invoke("formats:export", request),
-  preview: () => import_electron.ipcRenderer.invoke("formats:preview"),
+  exportPair: (request, onStage) => withStages(onStage, () => import_electron.ipcRenderer.invoke("formats:export", request)),
+  history: () => import_electron.ipcRenderer.invoke("formats:history"),
+  historyPage: (query) => import_electron.ipcRenderer.invoke("formats:history-page", query),
+  detail: (id) => import_electron.ipcRenderer.invoke("formats:detail", id),
   open: (kind) => import_electron.ipcRenderer.invoke("formats:open", kind),
+  openHistory: (entryId, kind) => import_electron.ipcRenderer.invoke("formats:open-history", entryId, kind),
   clear: () => import_electron.ipcRenderer.invoke("formats:clear")
 };
 var quotes = {
+  configure: (user, password) => import_electron.ipcRenderer.invoke("quotes:configure", user, password),
   ask: (turns, allowActions) => import_electron.ipcRenderer.invoke("quotes:ask", turns, allowActions),
   revealRepair: (name) => import_electron.ipcRenderer.invoke("quotes:reveal-repair", name),
   onStage: (callback) => {

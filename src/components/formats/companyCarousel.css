@@ -1,138 +1,218 @@
 .fm-profiles {
+  position: relative;
+  z-index: 6;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 34px;
   align-items: center;
-  padding: var(--panel-pad) var(--panel-pad) calc(var(--panel-pad) - 6px);
-  border: 1px solid var(--edge);
-  border-radius: 18px;
-  box-shadow: 0 3px 12px #19274608;
-}
-.fm-company-head {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  padding-bottom: clamp(6px, 1.4vh, 16px);
-  gap: 12px;
-}
-.fm-company-search {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-left: auto;
-  width: min(57%, 360px);
-  flex-shrink: 0;
-  height: 50px;
-  padding-inline: 16px;
-  font: 500 14px/1.4 Montserrat, sans-serif;
-  background: white;
-  border: none;
-  box-shadow: 0 2px 8px 2px #1927461c;
-  border-radius: 10px;
-  color: var(--muted);
-}
-.fm-company-search:focus-within {
-  box-shadow: 0 2px 8px 2px #005bff33;
-}
-.fm .fm-company-search input {
-  min-width: 0;
+  box-sizing: border-box;
   width: 100%;
-  color: var(--ink);
+  max-width: 1027px;
+  min-height: 226px;
+  justify-self: center;
+  padding: 16px 0 8px;
+  border: 0;
+  border-radius: 21px;
+  background: var(--fm-card, #ffffff);
+  box-shadow: none;
+  overflow: hidden;
+  --slot-size: 142px;
+  --track-height: calc(var(--slot-size) + 52px);
+}
+
+.fm .fm-profiles {
+  margin-top: 12px;
+}
+
+.fm-logos:has(.fm-no-companies) {
+  grid-auto-columns: 100%;
+  align-items: stretch;
+}
+
+.fm-no-companies {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 0 24px;
+  color: var(--muted);
+  text-align: center;
+  font: 500 14px/1.4 'Montserrat', sans-serif;
+}
+
+.fm-profiles .fm-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  width: 34px;
+  padding: 0;
+  color: #c8c8c8;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 220ms ease, opacity 220ms ease;
+}
+
+.fm-profiles .fm-arrow-prev {
+  left: 4px;
+}
+
+.fm-profiles .fm-arrow-next {
+  right: 4px;
+}
+
+.fm-profiles .fm-arrow svg {
+  width: 28px;
+  height: 28px;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fm-profiles .fm-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.fm-profiles .fm-arrow:enabled:is(:hover, :focus-visible) {
+  color: #8f8f8f;
+  background: transparent;
   outline: none;
 }
-.fm-company-search input::placeholder { color: var(--muted); }
-.fm-logos:has(.fm-no-companies) { grid-auto-columns: 100%; }
-.fm-no-companies { color: var(--muted); text-align: center; padding: 36px 0; }
-.fm-profiles .fm-arrow {
-  height: 34px;
-  margin-bottom: 28px;
-  color: #343546;
-  opacity: .6;
-  border-radius: 12px;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity .26s cubic-bezier(.22, 1, .36, 1), background-color .22s ease;
+
+.fm-profiles .fm-arrow-prev:enabled:hover svg {
+  transform: translateX(-2px) scale(1.06);
 }
-.fm-profiles .fm-arrow:enabled:active { transform: none; }
-.fm-arrow svg {
-  width: 24px;
-  height: 24px;
-  stroke-width: 2.5;
-  transition: transform 340ms cubic-bezier(.22, 1, .36, 1);
+
+.fm-profiles .fm-arrow-next:enabled:hover svg {
+  transform: translateX(2px) scale(1.06);
 }
-.fm-profiles .fm-arrow:disabled { opacity: .22; }
-.fm-arrow:enabled:is(:hover, :focus-visible) { opacity: .88; background: #f6f7fb; }
-.fm-arrow:first-of-type:enabled:hover svg { transform: translateX(-2px); }
-.fm-arrow:last-of-type:enabled:hover svg { transform: translateX(2px); }
-.fm-arrow:enabled:active svg { transform: scale(.9); transition-duration: 140ms; }
+
+.fm-profiles .fm-arrow:enabled:active svg {
+  transform: scale(0.92);
+  transition-duration: 120ms;
+}
+
 .fm-logos {
   --visible: 6;
+  --edge-pad: 44px;
   position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: calc(100% / var(--visible));
+  align-items: start;
+  height: var(--track-height);
   overflow-x: auto;
+  overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--edge-pad);
+  padding: 8px var(--edge-pad) 6px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
 }
+
+.fm-logos::-webkit-scrollbar {
+  display: none;
+}
+
 .fm .fm-logos button {
   flex-direction: column;
   justify-content: flex-start;
   min-width: 0;
-  padding: 15px 11px 8px;
-  gap: 16px;
+  padding: 6px 6px 6px;
+  gap: 10px;
+  border: 0;
+  background: transparent;
   scroll-snap-align: start;
   color: var(--ink);
-  font: 500 clamp(13px, 1.52cqw, 16px)/1.25 'Montserrat Alternates', Montserrat, sans-serif;
+  font: 500 clamp(12px, 1.18cqw, 13.5px)/1.22 'Montserrat Alternates', 'Montserrat', sans-serif;
   text-align: center;
   text-wrap: balance;
   -webkit-tap-highlight-color: transparent;
-  transition: color .2s ease;
+  transition: color 200ms ease;
 }
-.fm-logos button:enabled:active { transform: none; }
-.fm-logos button:focus-visible { outline-offset: -2px; border-radius: 14px; }
+
+.fm-logos button:enabled:active {
+  transform: none;
+}
+
+.fm-logos button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 14px;
+}
+
 .fm-logo-slot {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(100%, clamp(86px, 12.5vh, 122px));
+  width: min(100%, var(--slot-size));
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   aspect-ratio: 1;
   flex: none;
-  transition: transform 420ms cubic-bezier(.16, 1, .3, 1);
+  transform: translateZ(0);
 }
+
 .fm-company-logo {
   display: grid;
   place-items: center;
   overflow: hidden;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  border: 1px solid #e8eaf1;
+  border-radius: 9999px;
+  border: 0;
   background: #ffffff;
-  box-shadow: 0 3px 7px #18233e17;
-  transition: box-shadow 380ms cubic-bezier(.16, 1, .3, 1), border-color 280ms ease;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25));
 }
+
 .fm-company-logo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  transform: scale(1);
+  transform-origin: center;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+.fm-logos .fm-company-logo[data-company="ajinomoto"] img {
+  width: 72%;
+  object-fit: contain;
+}
+
 .fm-logo-ring {
   position: absolute;
-  inset: -7.5px;
-  width: calc(100% + 15px);
-  height: calc(100% + 15px);
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
   pointer-events: none;
   max-width: none;
   overflow: visible;
   color: var(--accent);
   transform: rotate(-90deg);
 }
+
 .fm-logo-ring circle {
   stroke-dasharray: 101;
-  animation: fm-ring-trace 620ms cubic-bezier(.32, .05, .2, 1) both;
+  animation: fm-ring-trace 560ms cubic-bezier(0.32, 0.05, 0.2, 1) both;
 }
+
 @keyframes fm-ring-trace {
   from {
     stroke-dashoffset: 101;
@@ -146,6 +226,7 @@
     opacity: 1;
   }
 }
+
 .fm-company-label {
   display: -webkit-box;
   -webkit-line-clamp: 1;
@@ -153,40 +234,28 @@
   overflow: hidden;
   max-width: 100%;
   overflow-wrap: anywhere;
-  line-height: 1.22;
+  line-height: 1.2;
 }
-.fm-logos button:enabled:hover .fm-logo-slot {
-  transform: translate3d(0, 0, 0) scale(1.036);
+
+.fm-logos button:enabled:hover .fm-company-logo img {
+  transform: scale(1.04);
 }
-.fm-logos button:enabled:active .fm-logo-slot {
-  transform: translate3d(0, 0, 0) scale(1.008);
-  transition-duration: 160ms;
+
+.fm-logos button:enabled:active .fm-company-logo img {
+  transform: scale(0.985);
+  transition-duration: 140ms;
 }
-.fm-logos button:not([aria-pressed=true]):enabled:hover .fm-company-logo {
-  border-color: #c5cad8;
-  box-shadow: 0 5px 9px #0002;
-}
-.fm-logos button[aria-pressed=true] .fm-company-label { color: var(--accent); }
-.fm-logos button[aria-pressed=true] .fm-company-logo,
-.fm-logos button[aria-pressed=true]:enabled:hover .fm-company-logo {
-  border-color: transparent;
-  box-shadow: 0 2px 8px #005bff26;
-}
-@container format (max-width: 720px) { .fm-logos { --visible: 5; } }
-@container format (max-width: 660px) { .fm-logos { --visible: 4; } }
-@media (prefers-reduced-motion: reduce) {
-  .fm-logos { scroll-behavior: auto; }
-  .fm-logo-slot, .fm-company-logo, .fm-arrow svg { transition: none; }
-  .fm-logo-ring circle, .fm .qt-ring circle { animation: none; }
+
+.fm-logos button[aria-pressed="true"] .fm-company-label {
+  color: var(--accent);
 }
 
 .fm-company-logo.fm-monogram {
   --tone: 248;
   color: hsl(var(--tone) 45% 38%);
   background: hsl(var(--tone) 64% 94%);
-  border-color: hsl(var(--tone) 48% 86%);
-  font: 700 clamp(22px, 3.2cqw, 36px)/1 'Montserrat', sans-serif;
-  letter-spacing: -.045em;
+  font: 700 clamp(20px, 2.3cqw, 28px)/1 'Montserrat', sans-serif;
+  letter-spacing: -0.045em;
 }
 
 .fm-monogram[data-tone="1"] { --tone: 201; }
@@ -197,24 +266,31 @@
 [data-theme="dark"] .fm-company-logo.fm-monogram {
   color: hsl(var(--tone) 72% 83%);
   background: hsl(var(--tone) 35% 21%);
-  border-color: hsl(var(--tone) 32% 31%);
 }
 
-.fm-logos .fm-company-logo[data-company="ajinomoto"] img { width: 72%; object-fit: contain; }
-
-@container format (max-width: 610px) {
-  .fm .fm-company-head { flex-wrap: wrap; gap: 8px; }
-  .fm .fm-company-search { width: 100%; }
-  .fm-profiles { grid-template-columns: 26px minmax(0, 1fr) 26px; }
+@container format (max-width: 1020px) {
+  .fm-logos { --visible: 5; }
 }
-@container format (max-width: 560px) {
-  .fm .fm-logos { --visible: 3; }
+@container format (max-width: 870px) {
+  .fm-logos { --visible: 4; }
+}
+@container format (max-width: 720px) {
+  .fm-logos { --visible: 3; --edge-pad: 36px; }
+}
+@container format (max-width: 540px) {
+  .fm-logos { --visible: 2; }
+}
+@container format (max-width: 400px) {
+  .fm-logos { --visible: 1; }
 }
 
-@container format (max-width: 450px) {
-  .fm .fm-logos { --visible: 2; }
+@media (max-height: 760px) {
+  .fm-profiles { min-height: 216px; padding: 10px 0 6px; }
 }
 
-@container format (max-width: 335px) {
-  .fm .fm-logos { --visible: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .fm-logos { scroll-behavior: auto; }
+  .fm-logo-slot, .fm-company-logo, .fm-arrow svg, .fm-profiles .fm-arrow { transition: none; }
+  .fm-logo-ring circle { animation: none; }
+  .fm-logos button:enabled:is(:hover, :active) .fm-company-logo img { transform: none; }
 }

@@ -28,12 +28,30 @@ class FormatTest(unittest.TestCase):
     def test_amounts(self):
         self.assertEqual(check_amounts([self.item], self.totals), [])
         self.assertTrue(check_amounts([self.item], dict(self.totals, total="1125.01")))
+        self.assertTrue(check_amounts([self.item], dict(self.totals, total="1135.00")))
         with self.assertRaises(ValueError):
-            check_amounts([self.item], dict(self.totals, total="1124.95"))
+            check_amounts([self.item], dict(self.totals, total="1114.99"))
         with self.assertRaises(ValueError):
             check_amounts([self.item | {"precio": "55.10"}], self.totals)
         with self.assertRaises(ValueError):
             check_amounts([], self.totals)
+
+    def test_redondeo_del_subtotal_erp(self):
+        filas = [dict(self.item, item=str(i), cantidad="1.50", precio="1.01", subtotal="1.52")
+                 for i in range(8)]
+        totales = dict(subtotal="12.12", gastos="0", utilidad="0", descuento="0", total="12.12")
+        avisos = check_amounts(filas, totales)
+        self.assertIn("12.16", avisos[0])
+        self.assertIn("12.12", avisos[0])
+        self.assertTrue(check_amounts(filas, dict(totales, subtotal="12.13", total="12.13")))
+        with self.assertRaisesRegex(ValueError, "Subtotal"):
+            check_amounts(filas, dict(totales, subtotal="23.00", total="23.00"))
+        filas[0]["subtotal"] = "1.53"
+        self.assertTrue(check_amounts(filas, totales))
+        filas[0]["subtotal"] = "7.00"
+        filas[1]["subtotal"] = "7.00"
+        with self.assertRaisesRegex(ValueError, "Subtotal"):
+            check_amounts(filas, totales)
 
     def test_redondeo_unitario_erp(self):
         fila = self.item | dict(item="2.01", cantidad="49.00", precio="40.40", subtotal="1979.57")
@@ -42,10 +60,12 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(len(avisos), 1)
         self.assertIn("0.03", avisos[0])
         self.assertEqual(fila["subtotal"], "1979.57")
+        self.assertTrue(check_amounts([fila | {"precio": "40.41"}], totales))
         with self.assertRaisesRegex(ValueError, "Ítem 2.01"):
-            check_amounts([fila | {"precio": "40.41"}], totales)
+            check_amounts([fila | {"precio": "41.00"}], totales)
+        self.assertTrue(check_amounts([fila], totales | {"subtotal": "1979.60"}))
         with self.assertRaisesRegex(ValueError, "Subtotal"):
-            check_amounts([fila], totales | {"subtotal": "1979.60"})
+            check_amounts([fila], totales | {"subtotal": "1990.00"})
 
     def test_inicializacion_comun_conserva_alcance_y_avisa_conflictos(self):
         for cliente in ("KALLPA GENERACION S.A.", "LECHE GLORIA S.A.", "Ejemplo"):

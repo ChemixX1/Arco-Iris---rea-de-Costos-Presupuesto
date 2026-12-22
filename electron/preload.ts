@@ -2,25 +2,32 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { QuotesAPI, QuoteProgressEvent } from '../src/quotes';
 import type { FormatsAPI, FormatStage } from '../src/formats';
 
+async function withStages<T>(onStage: ((stage: FormatStage) => void) | undefined, run: () => Promise<T>) {
+  const handler = (_event: Electron.IpcRendererEvent, stage: FormatStage) => onStage?.(stage);
+  ipcRenderer.on('formats:stage', handler);
+  try {
+    return await run();
+  } finally {
+    ipcRenderer.removeListener('formats:stage', handler);
+  }
+}
+
 const formats: FormatsAPI = {
-  read: async (pdf, original, onStage) => {
-    const handler = (_event: Electron.IpcRendererEvent, stage: FormatStage) => onStage?.(stage);
-    ipcRenderer.on('formats:stage', handler);
-    try {
-      return await ipcRenderer.invoke('formats:read', webUtils.getPathForFile(pdf),
-        original ? webUtils.getPathForFile(original) : undefined);
-    } finally {
-      ipcRenderer.removeListener('formats:stage', handler);
-    }
-  },
+  read: (pdf, original, onStage) => withStages(onStage, () =>
+    ipcRenderer.invoke('formats:read', webUtils.getPathForFile(pdf),
+      original ? webUtils.getPathForFile(original) : undefined)),
   complete: id => ipcRenderer.invoke('formats:complete', id),
-  exportPair: request => ipcRenderer.invoke('formats:export', request),
-  preview: () => ipcRenderer.invoke('formats:preview'),
+  exportPair: (request, onStage) => withStages(onStage, () => ipcRenderer.invoke('formats:export', request)),
+  history: () => ipcRenderer.invoke('formats:history'),
+  historyPage: query => ipcRenderer.invoke('formats:history-page', query),
+  detail: id => ipcRenderer.invoke('formats:detail', id),
   open: kind => ipcRenderer.invoke('formats:open', kind),
+  openHistory: (entryId, kind) => ipcRenderer.invoke('formats:open-history', entryId, kind),
   clear: () => ipcRenderer.invoke('formats:clear'),
 };
 
 const quotes: QuotesAPI = {
+  configure: (user, password) => ipcRenderer.invoke('quotes:configure', user, password),
   ask: (turns, allowActions) => ipcRenderer.invoke('quotes:ask', turns, allowActions),
   revealRepair: name => ipcRenderer.invoke('quotes:reveal-repair', name),
   onStage: callback => {

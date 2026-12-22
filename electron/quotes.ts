@@ -26,13 +26,14 @@ export async function pythonPath(preferRuntime = false) {
 }
 
 type Operation = {action:'history'; scope:'recent'|'dashboard'; code?:string; includeLines?:boolean}
+  | {action:'configure'; user:string; password:string}
   | {action:'preview'|'send'|'inspect'|'snapshot'; source:string; options:QuoteOptions}
   | {action:'repair'; source:string; options:QuoteOptions; tools:RepairTool[]; column?:string};
 type Inspection = { counts: RepairCounts; hint: { words:string[]; field:string } | null };
 
 async function run<T>(request: Operation, report?: (stage: QuoteStage) => void): Promise<T> {
   const direct = existsSync(connector);
-  if (!direct && (request.action === 'send' || request.action === 'history')) {
+  if (!direct && (request.action === 'send' || request.action === 'history' || request.action === 'configure')) {
     throw new Error('El conector del ERP no está instalado. Falta envio_directo.py.');
   }
   const script = request.action === 'inspect' || request.action === 'repair'
@@ -41,7 +42,8 @@ async function run<T>(request: Operation, report?: (stage: QuoteStage) => void):
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
     const child = execFile(python,['-B','-X','utf8','-u',script],{
-      cwd:root, windowsHide:true, encoding:'utf8', maxBuffer:4*1024*1024,
+      cwd:root, windowsHide:true, encoding:'utf8',
+      maxBuffer: request.action === 'history' && request.scope === 'dashboard' ? 32*1024*1024 : 4*1024*1024,
     }, (err,out,stderr) => {
       if (err) {
         if (err.code === 'ENOENT') return reject(new Error('No se encontró Python o la carpeta Script Cotizaciones.'));
@@ -206,6 +208,12 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     if (!copy || name !== copy.name) throw new Error('Vuelve a preparar el archivo para localizar la copia.');
     await validFile(copy.path);
     shell.showItemInFolder(copy.path);
+  });
+  ipcMain.handle('quotes:configure', async (event, user: string, password: string) => {
+    checkSender(event);
+    if (typeof user !== 'string' || typeof password !== 'string' || !user.trim() || !password ||
+        user.length > 256 || password.length > 1024) throw new Error('Ingresa credenciales válidas del ERP.');
+    return run<boolean>({ action: 'configure', user, password });
   });
   ipcMain.handle('quotes:history', async (event, scope?: string) => {
     checkSender(event);
