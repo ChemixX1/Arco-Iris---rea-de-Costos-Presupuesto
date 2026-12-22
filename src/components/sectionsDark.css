@@ -97,7 +97,6 @@
       --fm-shadow-soft-hover: 0px 6px 16px rgba(0, 0, 0, 0.5);
       --accent: var(--app-accent);
     }
-    & .fm-search input::placeholder { color: var(--muted); }
     & .fm-profiles .fm-arrow, & .fm-logos button { color: var(--ink); }
     & .fm-profiles .fm-arrow:enabled:is(:hover, :focus-visible) { color: var(--ink); }
     & .fm-logo-ring { color: var(--accent); }

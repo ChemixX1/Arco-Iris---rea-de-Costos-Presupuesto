@@ -100,8 +100,8 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  font: 400 clamp(30px, 2.5vw, 38px)/1.24 'Anta', sans-serif;
-  letter-spacing: -.028em;
+  font: 400 clamp(24px, 2vw, 30px)/1.24 'Audiowide', sans-serif;
+  letter-spacing: normal;
 }
 .qt h1 img { width: 1.43em; filter: drop-shadow(0 4px 5px #155bff29); }
 .qt h2 { gap: 10px; font-size: 19px; letter-spacing: -.025em; font-weight: 600; line-height: 1.3; }
@@ -996,7 +996,7 @@
 @media (max-height: 760px) {
   .qt { --space: 16px; --gap: 14px; padding-top: 2px; }
   .qt-subbox { min-height: 54px; padding: 7px 11px; }
-  .qt h1 { font-size: 28px; }
+  .qt h1 { font-size: 24px; }
   .qt-toolbar { padding-block: 13px; }
   .qt-history-scroll { --qt-row-height: 45px; }
   .qt-ring, .qt-upload { width: 166px; }

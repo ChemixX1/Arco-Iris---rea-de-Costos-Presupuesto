@@ -35,26 +35,14 @@ html[data-theme="dark"] {
   --chart-light: #79bfff;
 
   & .hm-alert { background: #392b1c; color: #ffcf89; }
-  & .hm-state-filter {
-    background: var(--app-raised);
-    box-shadow: inset 0 0 0 1px var(--app-border);
-  }
-  & .hm-state-filter button { color: var(--muted); }
-  & .hm-state-filter button:hover:not(.is-selected),
-  & .hm-state-filter button.is-selected { color: #fff; }
-  & .hm-state-filter button.is-selected { background: var(--chart-blue); }
   & .hm-select {
     background: var(--app-raised);
     box-shadow: inset 0 0 0 1px var(--app-border);
   }
-  & .hm-period-trigger:hover { background: #2a2a2a; }
   & .hm-period-menu {
     background: var(--app-raised);
     border-color: var(--app-border);
     box-shadow: 0 12px 30px #0008;
-  }
-  & .hm-period-menu button:is([data-focused="true"], :hover):not([aria-selected="true"]) {
-    background: var(--app-border);
   }
   & :is(.hm-card, .hm-dialog) {
     background: var(--app-surface);

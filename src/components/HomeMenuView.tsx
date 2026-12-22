@@ -1,6 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calculator, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Icon } from '@iconify/react';
 import homeIcon from '@iconify-icons/hugeicons/home-09';
 import invoiceIcon from '@iconify-icons/hugeicons/invoice-03';
@@ -126,19 +126,15 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                     }}
                   >
                     <svg key={selection} className="sidebar-ring" viewBox="0 0 52 52" aria-hidden="true">
-                      <defs>
-                        <linearGradient id="menu-accent" x1="0" x2="0" y1="0" y2="1">
-                          <stop stopColor="#1EE0CF" />
-                          <stop offset="1" stopColor="#00B4D8" />
-                        </linearGradient>
-                      </defs>
-                      <circle cx="26" cy="26" r="24" fill="none" stroke="url(#menu-accent)"
+                      <circle cx="26" cy="26" r="24" fill="none" stroke="#005bff"
                         strokeWidth="3.8" strokeLinecap="round" pathLength="100" />
                     </svg>
-                    <Calculator size={18} aria-hidden="true" />
+                    <ArcoIrisLogo className="sidebar-rainbow" />
                   </button>
                   {Array.from({ length: EMPTY_AREA_SLOTS }, (_, index) => (
-                    <span key={index} className="sidebar-empty-area" aria-hidden="true" />
+                    <span key={index} className="sidebar-empty-area" aria-hidden="true">
+                      <ArcoIrisLogo className="sidebar-rainbow" />
+                    </span>
                   ))}
                 </div>
               </nav>

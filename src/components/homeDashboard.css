@@ -40,7 +40,7 @@ main[data-section="dashboard"] {
 .hm-top { flex-wrap: wrap; padding: 0 0 2px; gap: 12px 18px; }
 .hm-top h1 {
   color: #000;
-  font: 400 clamp(22px, 2.3cqw, 30px)/1.25 'Anta', sans-serif;
+  font: 400 clamp(22px, 2.3cqw, 30px)/1.25 'Audiowide', sans-serif;
   overflow-wrap: anywhere;
 }
 [data-theme="dark"] .hm-top h1 { color: #fff; }
@@ -50,42 +50,7 @@ main[data-section="dashboard"] {
   gap: 10px;
 }
 
-/* Filtro de estado junto al filtro de año */
-.hm-state-filter {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 3px;
-  height: 44px;
-  padding: 4px;
-  border-radius: 12px;
-  background: #e9eef7;
-  box-shadow: inset 0 0 0 1px #dae2f0;
-}
-.hm-state-filter button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #465874;
-  font: 500 13px/1 'Outfit', sans-serif;
-  white-space: nowrap;
-  transition: color 200ms ease, transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.hm-state-filter button:hover { transform: scale(1.035); }
-.hm-state-filter button:hover:not(.is-selected) { color: #0f2443; }
-.hm-state-filter button.is-selected {
-  color: #fff;
-  background: #000;
-}
-.hm-state-label { position: relative; z-index: 1; }
-
-/* Filtro de año desplegable alineado sin descuadres */
+/* Filtros desplegables de estado y período */
 .hm-period-wrap { position: relative; }
 .hm-select, .hm-refresh {
   height: 40px;
@@ -104,14 +69,17 @@ main[data-section="dashboard"] {
   min-width: 176px;
   justify-content: space-between;
   padding: 0 13px;
-  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;
+  transform: scale(1);
+  transform-origin: center;
+  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hm-period-trigger span {
   flex: 1;
   text-align: left;
   white-space: nowrap;
 }
-.hm-period-trigger:hover { background: #1a1d24; transform: scale(1.035); }
+.hm-period-trigger:is(:hover, :focus-visible) { transform: scale(1.025); }
+.hm-period-trigger:active { transform: scale(0.985); transition-duration: 150ms; }
 .hm-period-chevron { transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .hm-period-trigger[data-open="true"] .hm-period-chevron { transform: rotate(180deg); }
 .hm-period-menu {
@@ -149,8 +117,7 @@ main[data-section="dashboard"] {
   transition: background-color 140ms ease, transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hm-period-menu button[data-focused="true"],
-.hm-period-menu button:hover { background: #232730; }
-.hm-period-menu button:hover { transform: scale(1.025); }
+.hm-period-menu button:hover { background: rgba(128, 128, 128, 0.2); }
 .hm-period-menu button[aria-selected="true"] {
   background: var(--chart-blue);
   color: #fff;
@@ -242,14 +209,14 @@ main[data-section="dashboard"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: clamp(98px, calc(14vh - 6px), 142px);
-  padding: 16px clamp(12px, 1.3cqw, 24px);
+  min-height: clamp(78px, calc(11vh - 4px), 112px);
+  padding: 10px clamp(12px, 1.3cqw, 24px);
   color: white;
   background: var(--card-gradient);
   border-color: transparent;
   box-shadow: 0 5px 15px #004fb625;
   text-align: center;
-  font-size: clamp(13px, 1.24cqw, 15.5px);
+  font-size: clamp(15px, 1.5cqw, 19px);
   font-weight: 500;
 }
 .hm-metric:disabled { opacity: 1; }
@@ -260,7 +227,7 @@ main[data-section="dashboard"] {
   white-space: nowrap;
   line-height: 1.18;
   letter-spacing: -0.035em;
-  margin-top: 6px;
+  margin-top: 2px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -598,7 +565,7 @@ main[data-section="dashboard"] {
 
 @container (max-width: 960px) {
   .hm { --pad: 14px; --gap: 12px; padding-inline: 6px; }
-  .hm-metric { padding-inline: 8px; font-size: 12px; }
+  .hm-metric { padding-inline: 8px; font-size: 14px; }
   .hm-metric b { font-size: clamp(20px, 2.7cqw, 29px); }
   .hm-analytics { grid-template-columns: 1.55fr 1fr; }
   .hm-analytics-alt { grid-template-columns: 1.15fr 1.55fr; }
@@ -611,13 +578,13 @@ main[data-section="dashboard"] {
 }
 @media (max-height: 780px) {
   .hm { --gap: 11px; --pad: 14px; padding-block: 6px; }
-  .hm-metric { min-height: 88px; padding-block: 10px; }
+  .hm-metric { min-height: 72px; padding-block: 8px; }
   .hm-analytics { min-height: 221px; }
   .hm-list td { height: 34px; padding-block: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hm-state-filter button, .hm-period-trigger, .hm-period-menu button { transition: none; }
-  .hm-state-filter button:hover, .hm-period-trigger:hover, .hm-period-menu button:hover { transform: none; }
+  .hm-period-trigger, .hm-period-menu button { transition: none; }
+  .hm-period-trigger:is(:hover, :focus-visible, :active) { transform: none; }
   .hm-metric, .hm-sync-pulse, .hm-loading, .hm-period-chevron, .hm-more-btn {
     animation: none !important;
     transition: none !important;

@@ -49,7 +49,6 @@ function UploadCard({
 
   return (
     <div className="fm-file">
-      <h2 className="fm-file-title">{title}</h2>
       <div
         className={`fm-drop${dragging ? ' is-dragging' : ''}${file ? ' has-file' : ''}`}
         onDragOver={event => {
@@ -102,6 +101,7 @@ function UploadCard({
               </>
             )}
           </span>
+          <span className="fm-file-caption">{title}</span>
         </div>
         {file && (
           <button
@@ -122,7 +122,8 @@ function UploadCard({
 
 export function FormatFiles({ original, pdf, disabled, select, remove }: Props) {
   return (
-    <section className="fm-files-card" aria-label="Archivos de la cotización">
+    <section className="fm-files-card" aria-labelledby="fm-files-title">
+      <h2 id="fm-files-title" className="fm-files-title">Selecciona tu archivo</h2>
       <div className="fm-pickers">
         <UploadCard isPdf={false} file={original} disabled={disabled} select={select} remove={remove} />
         <UploadCard isPdf={true} file={pdf} disabled={disabled} select={select} remove={remove} />

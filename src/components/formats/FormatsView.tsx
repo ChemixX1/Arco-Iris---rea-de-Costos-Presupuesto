@@ -445,7 +445,7 @@ function FormatsPanel({ active }: { active: boolean }) {
           <img src={formatIcon} alt="" draggable={false} />
           <span>Formato de Cotización</span>
         </h1>
-        <label className="fm-search fm-zoom">
+        <label className="fm-search">
           <SearchIcon />
           <input
             type="search"

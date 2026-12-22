@@ -1,5 +1,5 @@
 .home-sidebar {
-  --rail-width: clamp(64px, 4.8vw, 72px);
+  --rail-width: clamp(70px, 5.2vw, 78px);
   --panel-width: clamp(226px, 17.9vw, 256px);
   position: relative;
   z-index: 35;
@@ -76,7 +76,7 @@
   justify-content: space-between;
   height: min(100%, 686px);
   min-height: 420px;
-  padding: 0 15.5% 0 27.5%;
+  padding: 0 13.5% 0 25%;
   background: url('../assets/sidebar-rail.svg') top left / calc(100% + 1px) 100% no-repeat;
   container-type: size;
 }
@@ -92,7 +92,8 @@
   background: #fff;
   border-radius: 50%;
 }
-.sidebar-rainbow { width: 68%; margin-top: 1px; }
+.sidebar-empty-area { display: grid; place-items: center; }
+.sidebar-rainbow { width: 68%; height: auto; margin-top: 1px; }
 .sidebar-curve :is(button,.sidebar-empty-area) {
   transition: transform 380ms cubic-bezier(.22,.75,.28,1), box-shadow 380ms ease;
 }

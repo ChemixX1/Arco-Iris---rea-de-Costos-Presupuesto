@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search, WifiOff, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ListFilter, RefreshCw, Search, WifiOff, X } from 'lucide-react';
 import { findPartner, isGloria } from '../data/partners';
 import { getCompanyLogo } from './formats/companyLogos';
 import type { QuoteReport } from '../quotes';
@@ -28,10 +28,10 @@ const updateMs = 5 * 60 * 1000;
 const formatCount = (value: number) => value.toLocaleString('es-PE');
 const titles: Record<string, string> = { EMITIDO: 'Emitida', APROBADO: 'Aprobada', ANULADO: 'Anulada' };
 const countTitles: Record<StateFilter, string> = {
-  TODOS: 'Cotizaciones',
-  EMITIDO: 'Emitidas',
-  APROBADO: 'Aprobadas',
-  ANULADO: 'Anuladas',
+  TODOS: 'Todas las Cotizaciones',
+  EMITIDO: 'Cotizaciones emitidas',
+  APROBADO: 'Cotizaciones aprobadas',
+  ANULADO: 'Cotizaciones anuladas',
 };
 const stateOrder = [
   { state: 'APROBADO', label: 'Aprobadas', color: 'var(--chart-blue)' },
@@ -132,28 +132,32 @@ function useReports() {
   return { snapshot, busy, error, refresh };
 }
 
-function PeriodSelect({
+function DashboardSelect<T extends string>({
   value,
-  year,
+  options,
+  label,
+  icon,
   onChange,
 }: {
-  value: Period;
-  year: number;
-  onChange: (period: Period) => void;
+  value: T;
+  options: readonly { id: T; label: string }[];
+  label: string;
+  icon: ReactNode;
+  onChange: (value: T) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() => periods.indexOf(value));
+  const [activeIndex, setActiveIndex] = useState(() => options.findIndex(option => option.id === value));
   const activeIndexRef = useRef(activeIndex);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const labelFor = (p: Period) => (p === 'Este año' ? `Año ${year}` : p);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     activeIndexRef.current = activeIndex;
   }, [activeIndex]);
 
   useEffect(() => {
-    if (open) setActiveIndex(Math.max(0, periods.indexOf(value)));
-  }, [open, value]);
+    if (open) setActiveIndex(Math.max(0, options.findIndex(option => option.id === value)));
+  }, [open, value, options]);
 
   useEffect(() => {
     if (!open) return;
@@ -163,18 +167,21 @@ function PeriodSelect({
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false);
+        triggerRef.current?.focus();
       } else if (event.key === 'ArrowDown') {
         event.preventDefault();
-        setActiveIndex(i => (i + 1) % periods.length);
+        setActiveIndex(i => (i + 1) % options.length);
       } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        setActiveIndex(i => (i - 1 + periods.length) % periods.length);
+        setActiveIndex(i => (i - 1 + options.length) % options.length);
       } else if (event.key === 'Enter' || event.key === ' ') {
         const target = event.target as HTMLElement | null;
         if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
         event.preventDefault();
-        onChange(periods[activeIndexRef.current]);
+        const option = options[activeIndexRef.current];
+        if (option) onChange(option.id);
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', handlePointer);
@@ -183,21 +190,24 @@ function PeriodSelect({
       document.removeEventListener('mousedown', handlePointer);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [open, onChange]);
+  }, [open, onChange, options]);
 
   return (
-    <div className="hm-period-wrap" ref={wrapRef}>
+    <div className="hm-period-wrap" ref={wrapRef} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <button
         type="button"
+        ref={triggerRef}
         className="hm-select hm-period-trigger"
-        aria-label="Período"
+        aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         data-open={open}
         onClick={() => setOpen(prev => !prev)}
       >
-        <CalendarDays size={16} aria-hidden="true" />
-        <span>{labelFor(value)}</span>
+        {icon}
+        <span>{options.find(option => option.id === value)?.label}</span>
         <ChevronDown size={15} className="hm-period-chevron" aria-hidden="true" />
       </button>
 
@@ -205,31 +215,30 @@ function PeriodSelect({
         {open && (
           <motion.ul
             role="listbox"
-            aria-label="Elegir período"
+            aria-label={label}
             className="hm-period-menu"
             initial={{ y: -4, scale: 0.98 }}
             animate={{ y: 0, scale: 1 }}
             exit={{ y: -3, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
-            {periods.map((p, index) => {
-              const selected = p === value;
+            {options.map((option, index) => {
+              const selected = option.id === value;
               const focused = index === activeIndex;
               return (
-                <li key={p} role="presentation">
+                <li key={option.id} role="presentation">
                   <button
                     type="button"
                     role="option"
                     aria-selected={selected}
                     data-focused={focused}
-                    onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => {
-                      onChange(p);
+                      onChange(option.id);
                       setOpen(false);
+                      triggerRef.current?.focus();
                     }}
                   >
-                    <span>{labelFor(p)}</span>
-                    {selected && <Check size={14} strokeWidth={2.6} aria-hidden="true" />}
+                    <span>{option.label}</span>
                   </button>
                 </li>
               );
@@ -660,6 +669,10 @@ export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
   );
   const loadingAmounts = !!data?.pending;
   const activeYear = (snapshot?.at ?? new Date()).getFullYear();
+  const periodOptions = useMemo(() => periods.map(id => ({
+    id,
+    label: id === 'Este año' ? `Año ${activeYear}` : id,
+  })), [activeYear]);
 
   const cards: { title: string; value: string; full?: string; open: Detail | 'portfolio' }[] = [
     {
@@ -703,27 +716,23 @@ export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
     <section className="hm" aria-label="Inicio" aria-busy={busy}>
       <div className="hm-row hm-top">
         <h1>
-          Bienvenido de Nuevo{firstName && `, ${firstName === 'Jose' ? 'José' : firstName}`}!
+          <span>Bienvenido de Nuevo{firstName && `, ${firstName === 'Jose' ? 'José' : firstName}`}!</span>
         </h1>
         <div className="hm-actions">
-          <div className="hm-state-filter" role="group" aria-label="Filtrar por estado">
-            {stateFilters.map(item => {
-              const selected = stateFilter === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={selected}
-                  className={selected ? 'is-selected' : undefined}
-                  onClick={() => handleStateChange(item.id)}
-                >
-                  <span className="hm-state-label">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <PeriodSelect value={period} year={activeYear} onChange={handlePeriodChange} />
+          <DashboardSelect
+            value={stateFilter}
+            options={stateFilters}
+            label="Filtrar por estado"
+            icon={<ListFilter size={16} aria-hidden="true" />}
+            onChange={handleStateChange}
+          />
+          <DashboardSelect
+            value={period}
+            options={periodOptions}
+            label="Período"
+            icon={<CalendarDays size={16} aria-hidden="true" />}
+            onChange={handlePeriodChange}
+          />
 
           <button
             type="button"
