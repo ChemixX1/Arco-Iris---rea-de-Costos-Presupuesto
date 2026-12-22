@@ -5,7 +5,7 @@ import '@fontsource/anta/400.css';
 const radius = 48;
 const circumference = 2 * Math.PI * radius;
 
-export function QuoteProgress({ value }: { value: number }) {
+export function QuoteProgress({ value, smooth = true }: { value: number; smooth?: boolean }) {
   const id = useId();
   const reduceMotion = useReducedMotion();
   const progress = useMotionValue(value);
@@ -13,13 +13,13 @@ export function QuoteProgress({ value }: { value: number }) {
   const offset = useTransform(progress, [0, 100], [circumference, 0]);
 
   useEffect(() => {
-    if (reduceMotion || value <= progress.get()) {
+    if (!smooth || reduceMotion || value <= progress.get()) {
       progress.set(value);
       return;
     }
     const counter = animate(progress, value, { duration: .55, ease: [.22, .65, .28, 1] });
     return () => counter.stop();
-  }, [progress, value, reduceMotion]);
+  }, [progress, value, reduceMotion, smooth]);
 
   return (
     <div className="qt-ring" role="progressbar" aria-label="Avance de la carga"

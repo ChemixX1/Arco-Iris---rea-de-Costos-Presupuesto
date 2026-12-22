@@ -10,8 +10,10 @@ import { QuoteAdvice, QuoteAssistant } from './QuoteAssistant';
 import { QuoteNotices, useQuoteError } from './QuoteNotices';
 import { useQuoteHelp } from './quoteHelp';
 import { LocalSummary, QuoteActivity, RepairSummary, useQuoteActivity } from './QuoteActivity';
+import { QuoteUpload, type UploadPhase } from './QuoteUpload';
 import { QuoteProgress } from './QuoteProgress';
 import { QuoteReviewDialog } from './QuoteReviewDialog';
+import { QuoteSimulation } from './QuoteSimulation';
 import { QuoteSend } from './QuoteSend';
 import type { QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
 import { activeEntry, addEntry, emptyDestination, validRate, type Entry } from './quoteQueue';
@@ -66,6 +68,10 @@ function QuotesPanel({ active }: { active: boolean }) {
   const { mode, erpCode, currency, rate, ruc, requester, paymentCondition, overheadPct, profitPct } = next?.destination ?? draft;
   const inDollars = mode === 'completar' && currency === 'USD';
 
+  const [demoOpen, setDemoOpen] = useState(false);
+  // Temporal para diseñar el modal. VITE_QUOTE_DEMO=false restaura el flujo real en desarrollo.
+  const simulate = import.meta.env.DEV && import.meta.env.VITE_QUOTE_DEMO !== 'false';
+
   function editDestination(patch: Partial<Entry['destination']>) {
     if (!next) setDraft(previous => ({ ...previous, ...patch }));
     else setEntries(items => items.map(item => item.file === next.file
@@ -84,7 +90,9 @@ function QuotesPanel({ active }: { active: boolean }) {
   const [previewNames, setPreviewNames] = useState({ pdf: '', excel: '' });
   const [pendingOptions, setPendingOptions] = useState<(Attempt & {required: RequiredQuoteOptions}) | null>(null);
   const [review, setReview] = useState<(Attempt & {data: QuoteReview}) | null>(null);
-  const [running, setRunning] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [upload, setUpload] = useState<UploadPhase>();
+  const running = working || !!upload;
   const [plan,setPlan] = useState<{file:File;data:QuotePreview}|null>(null);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
@@ -106,7 +114,8 @@ function QuotesPanel({ active }: { active: boolean }) {
   const success = !!count && completed === count && !running;
   const current = entries.find(item => item.file === activity.file);
   const partial = current && current.state !== 'done' && current.state !== 'kept' ? activity.fraction : 0;
-  const progress = count ? Math.floor((completed + partial) * 100 / count) : 0;
+  const progress = simulate ? Math.floor(activity.fraction * 100)
+    : count ? Math.floor((completed + partial) * 100 / count) : 0;
 
   useEffect(() => {
     if (active) panel.current?.parentElement?.scrollTo(0, 0);
@@ -118,10 +127,11 @@ function QuotesPanel({ active }: { active: boolean }) {
   }
 
   useEffect(() => {
+    if (upload) return;
     const current = queueRef.current?.querySelector<HTMLElement>(running ? '[data-state="reading"]' : '[data-state="error"]');
     const scrollOptions = { block: 'nearest', container: 'nearest' } as const;
     current?.scrollIntoView(scrollOptions);
-  }, [entries, running]);
+  }, [entries, running, upload]);
 
   function warmPreview(file: File) {
     if (previews.includes(file)) return;
@@ -171,6 +181,22 @@ function QuotesPanel({ active }: { active: boolean }) {
     return isMissingConnector(text) ? 'El envío al ERP no está disponible. No se envió la cotización.' : text;
   }
 
+  function startPreparation() {
+    notify('');
+    if (simulate) {
+      activity.start(next?.file);
+      activity.advance('erp', 'paused');
+      setDemoOpen(true);
+    } else if (next) void prepare(next.file);
+  }
+
+  function startUpload(phase: 'sending' | 'simulating') {
+    setDemoOpen(false);
+    setPlan(null);
+    activity.advance('send');
+    setUpload(phase);
+  }
+
   async function prepare(file:File, settings = defaults, resolution?: QuoteResolution) {
     const api=window.electronAPI?.quotes;
     if (!api) return warn(desktopMessage);
@@ -202,7 +228,7 @@ function QuotesPanel({ active }: { active: boolean }) {
       overheadPct:overheadPct.trim(),profitPct:profitPct.trim(),
     };
     setMessage('');
-    setRunning(true);
+    setWorking(true);
     activity.start(file);
     update(file,'reading');
     try {
@@ -238,11 +264,11 @@ function QuotesPanel({ active }: { active: boolean }) {
         throw new Error('No se pudo confirmar la conversión a soles. Revisa el tipo de cambio y vuelve a preparar el envío.');
       }
       if (data.previous === data.count) {
-        activity.advance('send', 'skipped', 'Cotización ya registrada');
+        activity.advance('erp', 'skipped', 'Cotización ya registrada');
         update(file, data.kept ? 'kept' : 'done', data.code);
         setDraft(emptyDestination(mode));
       } else {
-        activity.advance('send', 'paused');
+        activity.advance('erp', 'paused');
         update(file, 'pending');
       }
       setPlan({file,data});
@@ -251,19 +277,20 @@ function QuotesPanel({ active }: { active: boolean }) {
       activity.fail(reason);
       notify(reason);
       update(file,'error');
-    } finally {setRunning(false);}
+    } finally {setWorking(false);}
   }
 
   async function send(rates:Rates) {
     const api=window.electronAPI?.quotes;
     if(!api || !plan || running) return;
     const {file,data}=plan;
-    setRunning(true);
-    activity.advance('send');
+    startUpload('sending');
+    setWorking(true);
     update(file,'reading');
     try{
       const receipt=await api.send(data.token,rates);
       if(!receipt.verified) throw new Error('El ERP no confirmó el registro.');
+      setUpload('verified');
       activity.advance('send', 'done');
       update(file,'done',receipt.code);
       setRevision(v=>v+1);
@@ -273,21 +300,24 @@ function QuotesPanel({ active }: { active: boolean }) {
       activity.fail(reason);
       notify(reason);
       update(file,'error');
+      setUpload(undefined);
     } finally {
-      setRunning(false);
-      setPlan(null);
+      setWorking(false);
     }
   }
 
   const retrying = next?.state === 'error' || next?.state === 'local';
   useEffect(()=>{
     if (!active) setPreviewFile(null);
-    if(!active && !running) {
+    if(!active && !working) {
+      if (simulate) activity.reset();
+      setUpload(undefined);
+      setDemoOpen(false);
       setPlan(null);
       setReview(null);
       setPendingOptions(null);
     }
-  },[active,running]);
+  },[active,working]);
 
   if (!active) return null;
   return (
@@ -487,13 +517,13 @@ function QuotesPanel({ active }: { active: boolean }) {
                   <span className="qt-reading"><LoaderCircle className="qt-spin" size={17} aria-label="Leyendo" /></span>
                 )}
                 {receipt && <b className="qt-erp-code">{receipt}</b>}
-                {state === 'done' && <Check size={18} color="#138457" aria-label="Registrada en el ERP" />}
+                {state === 'done' && <Check size={18} color="var(--app-accent, var(--qt-blue))" aria-label="Registrada en el ERP" />}
                 {state === 'kept' && <span className="qt-size">Sin cambios</span>}
                 {state === 'local' && <span className="qt-size" title="Validado localmente, sin enviar al ERP">Validado</span>}
                 {(state === 'pending' || state === 'error' || state === 'local') && count > 1 && <button className="qt-icon" disabled={running}
                   aria-label={file === next?.file ? 'Preparar envío' : 'Editar destino de ' + file.name}
                   title={file === next?.file ? 'Preparar envío' : 'Editar destino'}
-                  onClick={() => file === next?.file ? prepare(file) : focusFile(file)}>
+                  onClick={() => file === next?.file ? startPreparation() : focusFile(file)}>
                   {file === next?.file ? <CloudUpload size={18}/> : <SquarePen size={18}/>}</button>}
                 {(count > 1 || state !== 'reading') && <button className="qt-icon qt-remove" disabled={running} aria-label={`Quitar ${file.name}`}
                   onClick={() => removeFile(file)}>
@@ -506,18 +536,23 @@ function QuotesPanel({ active }: { active: boolean }) {
       </section>
 
       <section className="qt-state" aria-label="Carga de cotizaciones">
-        <QuoteProgress value={progress} />
+        {upload
+          ? <QuoteUpload phase={upload}
+              onSuccess={() => activity.advance('send', 'done')}
+              onFinish={() => setUpload(undefined)} />
+          : <QuoteProgress value={progress} />}
         <QuoteActivity rows={activity.rows} file={activity.file} />
         {help && <QuoteAdvice help={help} />}
         {activity.repair && <RepairSummary repair={activity.repair} />}
         {activity.local && !activity.repair && <LocalSummary review={activity.local} />}
-        <div className="qt-state-actions">
+        <div className="qt-state-actions" inert={!!upload}>
+          {simulate && <small>Simulación · Sin envío al ERP</small>}
           {success ? <button className="qt-primary" onClick={() => {
             activity.reset(); setEntries([]); setSelectedFile(undefined); setMessage('');
           }}>
             Nueva carga <Plus size={17}/></button> :
-            <button className="qt-primary" disabled={!next || running} onClick={()=>next && prepare(next.file)}>
-              {running ? (plan?'Enviando…':'Preparando…') : retrying ? 'Reintentar' : 'Preparar envío'}
+            <button className="qt-primary" disabled={(!simulate && !next) || running} onClick={startPreparation}>
+              {running ? 'Preparando…' : retrying ? 'Reintentar' : 'Preparar envío'}
               {!running && retrying && <RotateCw size={17}/>}
             </button>}
         </div>
@@ -542,8 +577,13 @@ function QuotesPanel({ active }: { active: boolean }) {
           setReview(null);
           void prepare(review.file, review.settings, resolution);
         }} />}
-      {plan && <QuoteSend data={plan.data} fileName={activity.repair?.name ?? plan.file.name}
-        busy={running} send={send} close={()=>setPlan(null)}/>}
+      {simulate && demoOpen && <QuoteSimulation
+        code={mode === 'crear' ? '' : erpCode || 'CS-001-000123'}
+        rate={inDollars ? (validRate(rate) ? rate.trim().replace(',', '.') : '3.48') : ''}
+        start={() => startUpload('simulating')}
+        close={() => setDemoOpen(false)} />}
+      {plan && <QuoteSend inDollars={inDollars} data={plan.data}
+        send={send} close={()=>setPlan(null)}/>}
     </div>
   );
 }

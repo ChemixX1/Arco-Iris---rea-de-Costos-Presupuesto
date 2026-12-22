@@ -26,7 +26,7 @@
     & dialog::backdrop { background: #000000a8; }
     & :focus-visible, & :is(.qt-picker, .fm-drop):focus-within { outline-color: var(--app-accent); }
     & :is(.qt-primary, .fm-primary) { background: var(--action); color: white; }
-    & :is(.qt-dialog .qt-primary, .fm-primary):enabled:hover { background: #004ad9; }
+    & :is(.qt-dialog:where(:not(.qt-confirm)) .qt-primary, .fm-primary):enabled:hover { background: #004ad9; }
     & :is(.qt-primary, .fm-primary):disabled { background: var(--app-border); color: var(--app-muted); }
     & :is(.qt-subbox, .qt-search, .fm-company-search),
     & .qt-fields :is(input, select), & .fm-fields :is(input, textarea) {
@@ -36,6 +36,7 @@
     & input::placeholder { color: #a3a3a3; }
 
     /* Cotizaciones */
+    & .qt-client-logo:not(:has(img)) { background: var(--selected); color: var(--ink); }
     & :is(.qt-explore, .qt-erp-code), & .qt input, & .qt-figures b,
     & .qt-review-totals b, & .qt-mode-btn:hover:not(.is-selected):not(:disabled) { color: var(--ink); }
     & :is(.qt-icon, .qt-folder, .qt-secondary, .qt-open):enabled:hover {

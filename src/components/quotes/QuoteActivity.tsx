@@ -35,7 +35,7 @@ export function useQuoteActivity() {
   const [repair, setRepair] = useState<ExcelRepair>();
   const [local, setLocal] = useState<LocalQuoteReview>();
 
-  function start(source: File) {
+  function start(source?: File) {
     setFile(source);
     setRepair(undefined);
     setLocal(undefined);
@@ -47,6 +47,8 @@ export function useQuoteActivity() {
   }
 
   useEffect(() => window.electronAPI?.quotes.onStage?.(stage => {
+    // El paso de envío solo se activa tras confirmar en el modal.
+    if (stage === 'send') return;
     // El último aviso del script puede llegar después del rechazo de la operación.
     setRows(previous => {
       const current = previous.findIndex(row => row.state === 'active' || row.state === 'error');
@@ -69,7 +71,8 @@ export function useQuoteActivity() {
     setLocal(undefined);
   }
 
-  const fraction = rows.filter(row => row.state === 'done' || row.state === 'skipped').length / stages.length;
+  const fraction = rows.filter(row => row.state === 'done' || row.state === 'skipped'
+    || (row.key === 'erp' && row.state === 'paused')).length / stages.length;
   return { rows, file, fraction, start, advance, fail, reset, repair, setRepair, local, setLocal };
 }
 
@@ -115,7 +118,7 @@ export function QuoteActivity({ rows, file }: { rows: Row[]; file?: File }) {
   return (
     <ol className="qt-log" aria-label={file ? `Proceso de carga de ${file.name}` : 'Proceso de carga'} aria-live="polite">
       {rows.map(({ key, label, state, error }, index) => (
-        <li key={key} data-state={state} aria-current={state === 'active' ? 'step' : undefined}>
+        <li key={key} data-state={state} aria-current={state === 'active' || state === 'paused' ? 'step' : undefined}>
           <span className="qt-step-icon" aria-hidden="true">{index + 1}</span>
           <span className="qt-step-copy">
             {label}
