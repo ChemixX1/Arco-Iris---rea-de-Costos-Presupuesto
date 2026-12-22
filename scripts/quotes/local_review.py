@@ -24,9 +24,13 @@ def validate_file(source, options, *, include_lines=False):
         header["moneda"] = "DOLARES_AMERICANOS"
         header["valor_cambio"] = str(cambio(options["rate"], options.get("roundRate")))
     if options.get("mode") == "crear":
-        for key, field in (("ruc", "ruc"), ("gastos", "overheadPct"), ("utilidad", "profitPct")):
-            if options.get(field):
-                header[key] = options[field].replace(",", ".")
+        if options.get("company"):
+            header["cliente"] = options["company"]
+        if options.get("ruc"):
+            header["ruc"] = options["ruc"]
+    for key, field in (("gastos", "overheadPct"), ("utilidad", "profitPct")):
+        if options.get(field):
+            header[key] = options[field].replace(",", ".")
     stage("validate")
     result = validar(doc)
     count = len(doc["partidas"])

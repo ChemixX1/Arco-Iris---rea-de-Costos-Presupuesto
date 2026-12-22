@@ -1,0 +1,25 @@
+const {app,BrowserWindow}=require('electron'),fs=require('fs'),x=require('xlsx')
+const name='Civil Mecánico AJM Bag - Ajinomoto.xlsx',s=x.readFile(process.env.USERPROFILE+'/Downloads/'+name).Sheets.PPTO
+fs.writeFileSync(__dirname+'/excel.json',JSON.stringify({name,client:s.B6.v,subject:s.B8.v,description:s.B15.v,total:String(s.J56.v)}))
+app.whenReady().then(async()=>{
+ const server=await (await import('vite')).createServer({server:{port:5492},logLevel:'error'})
+ await server.listen()
+ const w=new BrowserWindow({show:false,width:1020,height:920,webPreferences:{backgroundThrottling:false}})
+ const js=code=>w.webContents.executeJavaScript(code)
+ const pause=()=>new Promise(r=>setTimeout(r,550))
+ await w.loadURL(server.resolvedUrls.local[0]+'tmp/ajm-muestra-224/index.html')
+ const shot=async n=>{await pause();await w.webContents.capturePage();await pause();const rect=await js("(()=>{let {x,y,width,height}=document.querySelector('dialog').getBoundingClientRect();return {x:Math.floor(x)-18,y:Math.floor(y)-18,width:Math.ceil(width)+36,height:Math.ceil(height)+36}})()");fs.writeFileSync(__dirname+'/'+n+'.png',(await w.webContents.capturePage(rect)).toPNG())}
+ await pause()
+ await js("document.querySelectorAll('dialog input')[1].click()")
+ await shot('revision')
+ await js("document.querySelector('dialog .qt-primary').click()")
+ await pause()
+ await js("document.querySelectorAll('dialog input')[1].click()")
+ await shot('resumen')
+ await js("window.showLogo()")
+ await shot('logo')
+ await js("window.createQuote()")
+ await js('window.showLogo()');await shot('crear')
+ await server.close()
+}).catch(console.error).finally(()=>app.quit())
+

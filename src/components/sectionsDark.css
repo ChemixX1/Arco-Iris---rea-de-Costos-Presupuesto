@@ -36,6 +36,12 @@
     & input::placeholder { color: #a3a3a3; }
 
     /* Cotizaciones */
+    & .qt-currency-options { background: var(--app-raised); }
+    & .qt-currency-options button[aria-pressed="false"] { color: var(--muted); }
+    & .qt-currency-options button[aria-pressed="false"]:enabled:hover,
+    & .qt-erp-fields .qt-subbox:focus-within .qt-subbox-title { color: var(--ink); }
+    & .qt-currency-options button[aria-pressed="true"] { background: var(--action); color: white; }
+    & .qt-currency-options button:focus-visible { outline-color: var(--ink); }
     & .qt-client-logo:not(:has(img)) { background: var(--selected); color: var(--ink); }
     & :is(.qt-explore, .qt-erp-code), & .qt input, & .qt-figures b,
     & .qt-review-totals b, & .qt-mode-btn:hover:not(.is-selected):not(:disabled) { color: var(--ink); }

@@ -1,7 +1,7 @@
 import type { QuoteOptions, QuoteErpMode, QuoteCurrency } from '../../quotes';
 
 type Destination = Pick<QuoteOptions, 'mode' | 'erpCode' | 'ruc' | 'requester' | 'paymentCondition'
-  | 'overheadPct' | 'profitPct' | 'rate'> & { currency: QuoteCurrency };
+  | 'overheadPct' | 'profitPct' | 'rate'> & { company: string; currency: QuoteCurrency };
 
 export function validRate(value: string) {
   const rate = value.trim().replace(',', '.');
@@ -16,7 +16,7 @@ export interface Entry {
 }
 
 export function emptyDestination(mode: QuoteErpMode = 'completar'): Destination {
-  return { mode, currency: 'PEN', rate: '', erpCode: '', ruc: '', requester: '', paymentCondition: '', overheadPct: '', profitPct: '' };
+  return { mode, company: '', currency: 'PEN', rate: '', erpCode: '', ruc: '', requester: '', paymentCondition: '', overheadPct: '', profitPct: '' };
 }
 
 export function addEntry(file: File, initial: Destination): Entry {

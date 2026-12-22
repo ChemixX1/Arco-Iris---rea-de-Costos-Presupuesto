@@ -6,8 +6,8 @@ import {
 } from 'lucide-react';
 import '@fontsource/montserrat/600.css';
 import { QuoteFilePreview } from './QuoteFilePreview';
-import { QuoteAdvice, QuoteAssistant } from './QuoteAssistant';
-import { QuoteNotices, useQuoteError } from './QuoteNotices';
+import { QuoteAssistant } from './QuoteAssistant';
+import { QuoteNotices, useQuoteAdvice, useQuoteError } from './QuoteNotices';
 import { useQuoteHelp } from './quoteHelp';
 import { LocalSummary, QuoteActivity, RepairSummary, useQuoteActivity } from './QuoteActivity';
 import { QuoteUpload, type UploadPhase } from './QuoteUpload';
@@ -22,7 +22,6 @@ import { FileArt } from './FileArt';
 import { FilePicker } from './FilePicker';
 import { QuoteHistory } from './QuoteHistory';
 import { defaults, QuoteSettings } from './QuoteSettings';
-import excelIcon from '../../assets/excel.svg';
 import uploadIcon from '../../assets/quote-upload.svg';
 import '../../assets/fonts/google-sans/google-sans.css';
 import './quotes.css';
@@ -65,8 +64,8 @@ function QuotesPanel({ active }: { active: boolean }) {
   const [selectedFile, setSelectedFile] = useState<File>();
   const [entries, setEntries] = useState<Entry[]>([]);
   const next = activeEntry(entries, selectedFile);
-  const { mode, erpCode, currency, rate, ruc, requester, paymentCondition, overheadPct, profitPct } = next?.destination ?? draft;
-  const inDollars = mode === 'completar' && currency === 'USD';
+  const { mode, erpCode, currency, rate, company, requester, overheadPct, profitPct } = next?.destination ?? draft;
+  const inDollars = currency === 'USD';
 
   const [demoOpen, setDemoOpen] = useState(false);
   // Temporal para diseñar el modal. VITE_QUOTE_DEMO=false restaura el flujo real en desarrollo.
@@ -102,6 +101,8 @@ function QuotesPanel({ active }: { active: boolean }) {
     active ? message || failedStep?.error : undefined,
     message ? undefined : activity.file,
   );
+
+  useQuoteAdvice(message || failedStep?.error, help?.text);
 
   // Solo se conserva un visor por formato. Quitar el archivo desmonta su visor.
   const previews = (['pdf', 'excel'] as const).map(kind => {
@@ -212,20 +213,16 @@ function QuotesPanel({ active }: { active: boolean }) {
       rateInputRef.current?.focus();
       return;
     }
-    if (mode === 'crear' && ruc && !/^\d{11}$/.test(ruc)) {
-      warn('El RUC debe contener 11 dígitos.');
-      codeInputRef.current?.focus();
-      return;
-    }
-    if (mode==='crear' && (!validPercent(overheadPct) || !validPercent(profitPct))) {
+    if (!validPercent(overheadPct) || !validPercent(profitPct)) {
       warn('Gastos generales y utilidad deben ser porcentajes entre 0 y 100.');
       return;
     }
     const options:QuoteOptions={
-      ...settings,resolution,mode,erpCode:mode==='completar'?erpCode.trim():'', ruc:mode==='crear'?ruc.trim():'',
-      ...(mode === 'completar' && { currency, rate: inDollars ? rate.trim().replace(',', '.') : '', roundRate: false }),
-      requester:requester.trim(), paymentCondition:paymentCondition.trim(),
-      overheadPct:overheadPct.trim(),profitPct:profitPct.trim(),
+      ...settings,resolution,mode,erpCode:mode==='completar'?erpCode.trim():'', ruc:'',
+      ...(mode === 'crear' && { company: company.trim() }),
+      currency, rate: inDollars ? rate.trim().replace(',', '.') : '', roundRate: false,
+      requester:requester.trim(), paymentCondition:'',
+      overheadPct: overheadPct.trim(), profitPct: profitPct.trim(),
     };
     setMessage('');
     setWorking(true);
@@ -245,12 +242,12 @@ function QuotesPanel({ active }: { active: boolean }) {
         throw new Error(data.blocked);
       }
       if ('required' in data) {
-        if (mode === 'completar' && data.required.needsRate) {
+        if (data.required.needsRate) {
           throw new Error('Revisa la moneda del archivo e indica el tipo de cambio en Dólares.');
         }
         activity.advance('structure', 'paused', 'Completar datos de la cotización');
         update(file,'pending');
-        setPendingOptions({ file, settings, resolution, required: data.required });
+        setPendingOptions({ file, settings: { ...settings, rate: options.rate }, resolution, required: data.required });
         return;
       }
       if ('review' in data) {
@@ -332,15 +329,11 @@ function QuotesPanel({ active }: { active: boolean }) {
           }} />
         <button type="button" className="qt-folder qt-explore" disabled={running}
           title="Seleccionar archivos de Excel o PDF" onClick={() => picker.current?.click()}>
-          <img src={excelIcon} alt="" width={18} height={18} draggable={false} />
           Explorar archivos
         </button>
       </div>
 
-      <motion.fieldset
-        layout
-        layoutDependency={mode}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      <fieldset
         className="qt-panel qt-erp-bar"
         aria-label="Datos de destino ERP"
       >
@@ -382,55 +375,24 @@ function QuotesPanel({ active }: { active: boolean }) {
               <option key={item.file.name} value={item.file.name}>{item.file.name}</option>)}
           </select>
         </label>}
-        <div className={`qt-erp-fields${mode === 'completar' ? ' qt-complete' : ''}`}>
-          <label className="qt-subbox qt-subbox-code">
-            <span className="qt-subbox-title">
-              {mode==='completar'?'Código':'RUC'} <span className="qt-req-tag">{mode==='completar'?'Destino ERP':'Cliente'}</span>
-            </span>
-            <input
-              ref={codeInputRef}
-              type="text"
-              disabled={running}
-              maxLength={mode==='completar'?18:11}
-              placeholder={mode==='completar'?'000000':'RUC'}
-              value={mode==='completar'?erpCode:ruc}
-              onChange={e => editDestination(mode === 'completar'
-                ? { erpCode: e.target.value.toUpperCase() } : { ruc: e.target.value.replace(/\D/g, '') })}
-            />
-          </label>
-
-          {mode === 'completar' && <>
-            <div className="qt-subbox qt-currency" role="group" aria-label="Moneda del archivo">
-              <span className="qt-subbox-title">Moneda del archivo</span>
-              <div>
-                {(['PEN', 'USD'] as const).map(value => (
-                  <button type="button" key={value} aria-pressed={currency === value} disabled={running}
-                    onClick={() => {
-                      if (currency !== value) editDestination({ currency: value, rate: '' });
-                    }}>
-                    {value === 'PEN' ? 'Soles' : 'Dólares'}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {inDollars && (
-              <label className="qt-subbox qt-exchange">
-                <span className="qt-subbox-title">Tipo de cambio <span className="qt-req-tag">S/ por US$</span></span>
-                <input ref={rateInputRef} type="text" inputMode="decimal" autoComplete="off" placeholder="Ej. 3,75"
-                  required disabled={running} value={rate} aria-invalid={!!rate && !validRate(rate)}
-                  onChange={event => editDestination({ rate: event.target.value })} />
-              </label>
-            )}
-          </>}
-
-          {/* Campos opcionales exclusivos del modo Crear */}
-          {mode === 'crear' && (
-            <motion.div
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="qt-erp-extras"
-            >
+        <div className="qt-erp-fields" data-mode={mode}>
+          <div className="qt-destination">
+            <label className="qt-subbox qt-subbox-code">
+              <span className="qt-subbox-title">
+                {mode==='completar'?'Código':'Nombre de la empresa'} <span className="qt-req-tag">{mode==='completar'?'Destino ERP':'Cliente'}</span>
+              </span>
+              <input
+                ref={codeInputRef}
+                type="text"
+                disabled={running}
+                maxLength={mode==='completar'?18:150}
+                placeholder={mode==='completar'?'000000':'Razón social'}
+                value={mode==='completar'?erpCode:company}
+                onChange={e => editDestination(mode === 'completar'
+                  ? { erpCode: e.target.value.toUpperCase() } : { company: e.target.value })}
+              />
+            </label>
+            {mode === 'crear' && (
               <label className="qt-subbox">
                 <span className="qt-subbox-title">Solicitante</span>
                 <input
@@ -441,55 +403,63 @@ function QuotesPanel({ active }: { active: boolean }) {
                   onChange={e => editDestination({ requester: e.target.value.toLocaleUpperCase('es-PE') })}
                 />
               </label>
+            )}
+          </div>
+          <div className="qt-subbox qt-currency" role="group" aria-label="Tipo Moneda">
+            <span className="qt-subbox-title">Tipo Moneda</span>
+            <div className="qt-currency-options">
+              {(['PEN', 'USD'] as const).map(value => (
+                <button type="button" key={value} disabled={running} aria-pressed={currency === value}
+                  onClick={() => editDestination({ currency: value })}>
+                  {value === 'PEN' ? 'Soles' : 'Dólares'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="qt-rate-slot" aria-hidden={!inDollars}>
+            <label className="qt-subbox qt-exchange">
+              <span className="qt-subbox-title">Tipo de cambio</span>
+              <input ref={rateInputRef} type="text" inputMode="decimal" autoComplete="off"
+                placeholder="Ej. 3,75" required={inDollars} disabled={running || !inDollars}
+                value={rate} aria-invalid={inDollars && !!rate && !validRate(rate)}
+                onChange={e => editDestination({ rate: e.target.value })} />
+            </label>
+          </div>
+          <label className="qt-subbox qt-subbox-pct">
+            <span className="qt-subbox-title">Gastos Generales</span>
+            <div className="qt-pct-wrap">
+              <input
+                type="text"
+                inputMode="decimal"
+                disabled={running}
+                maxLength={6}
+                placeholder="0"
+                aria-invalid={!validPercent(overheadPct)}
+                value={overheadPct}
+                onChange={e => editDestination({ overheadPct: e.target.value })}
+              />
+              <span>%</span>
+            </div>
+          </label>
 
-              <label className="qt-subbox">
-                <span className="qt-subbox-title">Condición de Pago</span>
-                <input
-                  type="text"
-                  disabled={running}
-                  placeholder="Opcional"
-                  value={paymentCondition}
-                  onChange={e => editDestination({ paymentCondition: e.target.value.toLocaleUpperCase('es-PE') })}
-                />
-              </label>
-
-              <label className="qt-subbox qt-subbox-pct">
-                <span className="qt-subbox-title">Gastos Generales</span>
-                <div className="qt-pct-wrap">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    disabled={running}
-                    maxLength={6}
-                    placeholder="0"
-                    aria-invalid={!validPercent(overheadPct)}
-                    value={overheadPct}
-                    onChange={e => editDestination({ overheadPct: e.target.value })}
-                  />
-                  <span>%</span>
-                </div>
-              </label>
-
-              <label className="qt-subbox qt-subbox-pct">
-                <span className="qt-subbox-title">Utilidad</span>
-                <div className="qt-pct-wrap">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    disabled={running}
-                    maxLength={6}
-                    placeholder="0"
-                    aria-invalid={!validPercent(profitPct)}
-                    value={profitPct}
-                    onChange={e => editDestination({ profitPct: e.target.value })}
-                  />
-                  <span>%</span>
-                </div>
-              </label>
-            </motion.div>
-          )}
+          <label className="qt-subbox qt-subbox-pct">
+            <span className="qt-subbox-title">Utilidad</span>
+            <div className="qt-pct-wrap">
+              <input
+                type="text"
+                inputMode="decimal"
+                disabled={running}
+                maxLength={6}
+                placeholder="0"
+                aria-invalid={!validPercent(profitPct)}
+                value={profitPct}
+                onChange={e => editDestination({ profitPct: e.target.value })}
+              />
+              <span>%</span>
+            </div>
+          </label>
         </div>
-      </motion.fieldset>
+      </fieldset>
 
       <section className="qt-panel qt-files" aria-labelledby="qt-files-title">
         <h2 id="qt-files-title">
@@ -542,7 +512,6 @@ function QuotesPanel({ active }: { active: boolean }) {
               onFinish={() => setUpload(undefined)} />
           : <QuoteProgress value={progress} />}
         <QuoteActivity rows={activity.rows} file={activity.file} />
-        {help && <QuoteAdvice help={help} />}
         {activity.repair && <RepairSummary repair={activity.repair} />}
         {activity.local && !activity.repair && <LocalSummary review={activity.local} />}
         <div className="qt-state-actions" inert={!!upload}>
@@ -565,7 +534,7 @@ function QuotesPanel({ active }: { active: boolean }) {
       {previews.map(file => file && (
         <QuoteFilePreview key={file.name} file={file} open={previewFile === file} close={() => setPreviewFile(null)} />
       ))}
-      {pendingOptions && <QuoteSettings options={pendingOptions.settings} required={pendingOptions.required} showRate={mode === 'crear'}
+      {pendingOptions && <QuoteSettings options={pendingOptions.settings} required={pendingOptions.required} showRate={false}
         onClose={() => setPendingOptions(null)}
         onSave={nextOptions => {
           setPendingOptions(null);
@@ -579,6 +548,7 @@ function QuotesPanel({ active }: { active: boolean }) {
         }} />}
       {simulate && demoOpen && <QuoteSimulation
         code={mode === 'crear' ? '' : erpCode || 'CS-001-000123'}
+        company={mode === 'crear' ? company : ''}
         rate={inDollars ? (validRate(rate) ? rate.trim().replace(',', '.') : '3.48') : ''}
         start={() => startUpload('simulating')}
         close={() => setDemoOpen(false)} />}

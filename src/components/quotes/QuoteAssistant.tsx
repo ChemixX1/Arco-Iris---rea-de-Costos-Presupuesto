@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, LoaderCircle, MessageCircle, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowUp, LoaderCircle, MessageCircle, Trash2, X } from 'lucide-react';
 import type { AssistantTurn } from '../../quotes';
 import type { QuoteHelp } from './quoteHelp';
 import { useQuoteError } from './QuoteNotices';
 
-export function QuoteAdvice({ help }: { help: NonNullable<QuoteHelp> }) {
+function QuoteAdvice({ help }: { help: NonNullable<QuoteHelp> }) {
   return (
     <div className="qt-advice">
       <div role="status">
         <strong>
-          {help.pending ? <LoaderCircle className="qt-spin" size={16} /> : <Sparkles size={16} />}
           {help.pending ? 'Revisando el problema…' : help.generated ? 'Asistente IA' : 'Sugerencia local'}
         </strong>
         <p>{help.text}</p>

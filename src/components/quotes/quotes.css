@@ -1,34 +1,50 @@
-.home-workspace > header > .app-drag-region { anchor-name: --qt-notice-header; }
 .qt-notice {
   position: fixed;
-  position-anchor: --qt-notice-header;
-  inset: auto;
-  top: anchor(center, 23px);
-  left: anchor(center, 50%);
-  translate: -50% -50%;
+  inset: 56px auto auto 50%;
+  translate: -50% 0;
   width: max-content;
-  max-width: min(500px, calc(anchor-size(width, 100vw) - 24px));
+  max-width: min(520px, calc(100vw - 24px));
   margin: 0;
-  padding: 6px 13px;
+  padding: 12px 14px 12px 10px;
   border: 0;
-  border-radius: 11px;
-  color: #fff;
-  background: #090909;
-  box-shadow: 0 3px 10px #0002;
-  font: 500 13px/15px 'Segoe UI', sans-serif;
-  pointer-events: none;
+  border-radius: 18px;
+  color: white;
+  background: #17181c;
+  box-shadow: 0 10px 32px #10182836;
+  font: 500 14px/1.45 'Segoe UI', sans-serif;
 }
-.qt-notice:popover-open { display: flex; gap: 8px; align-items: center; min-height: 34px; }
-.qt-notice svg { flex: none; }
-.qt-notice span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+.qt-notice:popover-open { display: flex; gap: 12px; align-items: center; }
+.qt-notice-codex {
+  flex: none;
+  height: 62px;
+  aspect-ratio: 192 / 208;
+  background: url('../../assets/codex-mascot.webp') left 50% / 600% 500% no-repeat;
+}
+.qt-notice [role="alert"] {
+  min-width: 0;
+  max-height: 35dvh;
+  overflow: auto;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
 }
+.qt-notice strong { font-weight: 600; }
+.qt-notice p { margin: 4px 0 0; color: white; }
+.qt-notice button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
+  color: white;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.qt-notice button:hover { background: #ffffff20; }
 @media (prefers-reduced-motion: no-preference) {
   .qt-notice:popover-open { animation: qt-enter 180ms ease-out; }
+  .qt-notice-codex { animation: qt-typing .84s steps(6) infinite; }
 }
 
 .qt {
@@ -104,8 +120,7 @@
 .qt .qt-icon:enabled:hover, .qt .qt-folder:hover, .qt .qt-secondary:enabled:hover,
 .qt .qt-open:enabled:hover { color: #000; background-color: #f0f1f4; }
 
-.qt .qt-explore { gap: 9px; color: #1d2026; font-weight: 600; }
-.qt .qt-explore img { flex: none; }
+.qt .qt-explore { min-height: 50px; min-width: min(200px, 100%); padding: 12px 26px; color: #1d2026; font-weight: 600; }
 .qt-mode-switch {
   display: grid;
   grid-template-columns: repeat(2, 104px);
@@ -176,7 +191,6 @@
   box-shadow: inset 3px 0 var(--qt-blue);
   background: color-mix(in srgb, var(--qt-blue) 6%, transparent);
 }
-.qt-summary .qt-source-name { font-size: 12px; overflow-wrap: anywhere; }
 .qt-connection {
   display: inline-flex;
   align-items: center;
@@ -193,36 +207,68 @@
   background: currentColor;
 }
 .qt-connection[data-connected="true"]::before { background: #149460; }
+.qt-panel.qt-erp-bar { padding-bottom: calc(var(--space) + 5px); }
+.qt-destination { display: flex; gap: 10px; min-width: 0; }
+.qt-destination .qt-subbox { flex: 1; }
+.qt-destination .qt-subbox-code { flex: 1.9; }
 .qt-erp-fields {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(0, 4.15fr);
-  gap: 12px;
-  align-items: stretch;
+  grid-auto-rows: 68px;
+  --rate-width: 0fr;
+  grid-template-columns: min(40%, 100% - 513px) max(158px, 19%) minmax(0, var(--rate-width)) minmax(126px, .88fr) .75fr;
+  column-gap: 0;
 }
-.qt-erp-fields.qt-complete { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.qt-complete:has(.qt-exchange) { grid-template-columns: 1.15fr 1fr 1fr; }
-.qt .qt-currency { cursor: default; }
-.qt-currency > div {
+.qt-erp-fields:has(.qt-rate-slot[aria-hidden="false"]) { --rate-width: 1fr; }
+/* Al crear en dólares, conservar el anclaje del selector entre los dos grupos. */
+.qt-erp-fields[data-mode="crear"]:has(.qt-rate-slot[aria-hidden="false"]) .qt-subbox-code {
+  flex-grow: 2.4;
+}
+.qt-erp-fields[data-mode="crear"]:has(.qt-rate-slot[aria-hidden="true"]) .qt-subbox-code {
+  flex-grow: 3;
+}
+.qt-destination .qt-subbox + .qt-subbox { min-width: 100px; }
+@container quotes (min-width: 851px) {
+  .qt-erp-fields[data-mode="crear"]:has(.qt-rate-slot[aria-hidden="true"]) {
+    grid-template-columns: min(52%, 100% - 442px) max(158px, 19%) minmax(0, 0fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .qt-erp-fields[data-mode="crear"]:has(.qt-rate-slot[aria-hidden="false"]) {
+    --rate-width: 1.35fr;
+  }
+}
+.qt-erp-fields > :not(:first-child, .qt-rate-slot), .qt-erp-fields .qt-exchange { margin-left: 10px; }
+.qt-rate-slot { min-width: 0; }
+.qt-rate-slot[aria-hidden="true"] { visibility: hidden; opacity: 0; pointer-events: none; }
+.qt-rate-slot .qt-exchange { height: 100%; }
+.qt .qt-currency { cursor: default; gap: 3px; padding-block: 6px; }
+.qt-currency-options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
+  grid-template-columns: 1fr 1.15fr;
   padding: 3px;
-  border-radius: 9px;
-  background: var(--app-raised, #f0f1f5);
+  background: #f0f1f5;
+  border-radius: 999px;
 }
-.qt-currency button { min-height: 29px; font-weight: 600; font-size: 13px; color: var(--muted); border-radius: 7px; }
-.qt-currency button:enabled:hover { color: var(--app-text); }
-.qt-currency button[aria-pressed="true"] { background: var(--qt-blue); color: white; }
-.qt-currency button[aria-pressed="true"]:enabled:hover { color: white; }
+.qt .qt-currency-options button {
+  min-height: 26px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #555b68;
+}
+.qt-currency-options button[aria-pressed="false"]:enabled:hover { color: var(--qt-blue); }
+.qt .qt-currency-options [aria-pressed="true"] {
+  color: white;
+  background: var(--qt-blue);
+}
+.qt-erp-fields .qt-subbox:focus-within .qt-subbox-title { color: #101113; font-weight: 700; }
 .qt-exchange input { font-variant-numeric: tabular-nums; }
-.qt-complete .qt-subbox:focus-within { outline: 2px solid var(--app-accent, var(--qt-blue)); outline-offset: 1px; }
-.qt-erp-extras {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(100px, 1.55fr) minmax(140px, 1.4fr) minmax(130px, .74fr) minmax(80px, .64fr);
-  gap: 12px;
-  align-items: stretch;
+@media (prefers-reduced-motion: no-preference) {
+  .qt-erp-fields { transition: grid-template-columns 320ms cubic-bezier(.22,.68,.3,1); }
+  .qt-erp-fields .qt-rate-slot { transition: opacity 160ms 135ms ease-out; }
+  .qt-erp-fields .qt-rate-slot[aria-hidden="true"] { transition: opacity 90ms, visibility 0s 90ms; }
+  .qt-erp-fields .qt-subbox { transition: scale 200ms ease-out, flex-grow 320ms cubic-bezier(.22,.68,.3,1); }
+  .qt-erp-fields .qt-subbox:has(:enabled):is(:hover, :focus-within) { scale: 1.035; z-index: 1; }
 }
+
 .qt-subbox {
   position: relative;
   min-width: 0;
@@ -236,24 +282,7 @@
   background: #ffffff;
   cursor: text;
   isolation: isolate;
-}
-/* El fondo y la sombra se amplían sin mover el texto ni el área del puntero. */
-.qt-subbox::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
-  background: inherit;
   box-shadow: var(--qt-field-shadow);
-  transform: translateZ(0) scale(1);
-  transition: transform 240ms cubic-bezier(.25, .65, .3, 1);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .qt-subbox:has(input:enabled):is(:hover, :focus-within)::before {
-    transform: translateZ(0) scale(1.025);
-  }
 }
 .qt-subbox:has(input:disabled) {
   background: #f7f8fa;
@@ -906,7 +935,7 @@
 .qt-dialog-actions { border-top: 1px solid var(--edge); margin-top: 18px; padding-top: 18px; }
 
 @container quotes (max-width: 940px) {
-  .qt-erp-fields, .qt-erp-extras { gap: 8px; }
+  .qt-erp-fields { gap: 8px; }
   .qt-subbox { padding-inline: 9px; }
   .qt-assistant { padding: 12px 10px; }
   .qt-assistant h2 { font-size: 16px; }
@@ -918,10 +947,25 @@
 @container quotes (max-width: 560px) {
   .qt-header { grid-template-columns: 1fr; }
   .qt-header .qt-explore { justify-self: start; }
-  .qt-erp-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+}
+@container quotes (max-width: 1170px) {
+  .qt-destination:has(.qt-subbox + .qt-subbox) .qt-req-tag { display: none; }
+}
+@container quotes (max-width: 850px) {
+  .qt-erp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qt-erp-fields { column-gap: 8px; }
+  .qt-erp-fields > :not(:first-child, .qt-rate-slot), .qt-erp-fields .qt-exchange { margin-left: 0; }
+  .qt-destination { grid-column: span 2; }
+  .qt-erp-fields .qt-currency { grid-area: 2 / 1 / 3 / 3; width: calc(50% - 4px); }
+  .qt-erp-fields:has(.qt-rate-slot[aria-hidden="true"]) .qt-currency { width: 100%; }
+  .qt-erp-fields .qt-rate-slot { grid-area: 2 / 2; }
+  .qt-currency-options { width: min(100%, 220px, calc(50cqw - var(--space) - 23px)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .qt-erp-fields .qt-currency { transition: scale 200ms ease-out, width 320ms cubic-bezier(.22,.68,.3,1); }
+  }
 }
 @container quotes (max-width: 705px) {
-  .qt-erp-fields, .qt-erp-fields.qt-complete, .qt-complete:has(.qt-exchange) { grid-template-columns: 1fr; }
   .qt-pickers { grid-template-columns: 1fr; }
   .qt-tools { flex-wrap: wrap; }
   .qt-state { row-gap: 24px; }
@@ -946,6 +990,7 @@
   .qt-log li:nth-child(n+4) { grid-column: 3; }
 }
 @container quotes (max-width: 460px) {
+  .qt-req-tag { display: none; }
   .qt-log { grid-template: none / 1fr; grid-auto-flow: row; grid-auto-rows: minmax(42px, auto); }
 }
 @media (max-height: 760px) {

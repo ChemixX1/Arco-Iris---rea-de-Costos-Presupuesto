@@ -27,6 +27,7 @@ export interface QuoteOptions extends QuoteModalOptions {
   strategy?: QuoteStrategy;
   erpCode: string;
   resolution?: QuoteResolution;
+  company?: string;
   ruc: string;
   requester: string;
   paymentCondition: string;

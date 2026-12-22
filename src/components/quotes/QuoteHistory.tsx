@@ -83,9 +83,8 @@ export function QuoteHistory({revision, select, disabled}: {
     <section className="qt-panel qt-history qt-live" aria-label="Cotizaciones del ERP">
       <div className="qt-row qt-toolbar">
         <h2><img src={historyIcon} width={24} height={24} alt="" draggable={false} />Historial de ERP
-          <span className="qt-connection" role="status" data-connected={!busy && !problem && !demo}>
-            {busy ? 'Conectando…' : problem ? 'Sin conexión' : demo ? 'Demostración' : 'Conectado'}
-          </span>
+          <span className="qt-connection" role="status" data-connected={!busy && !problem && !demo}
+            aria-label={busy ? 'Conectando…' : problem ? 'Sin conexión' : demo ? 'Demostración' : 'Conectado'} />
         </h2>
         <div className="qt-tools">
           <div className="qt-search">
