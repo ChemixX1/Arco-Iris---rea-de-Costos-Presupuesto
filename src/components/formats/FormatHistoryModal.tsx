@@ -1,7 +1,6 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CircleAlert, FolderOpen, LoaderCircle, X } from 'lucide-react';
 import type { FormatDetails, FormatHistorySummary, OutputKind } from '../../formats';
-import excelIcon from '../../assets/excel.svg';
 import pdfIcon from '../../assets/pdf.svg';
 import wordIcon from '../../assets/word.svg';
 
@@ -53,6 +52,7 @@ const PartidasSection = memo(function PartidasSection({
 
   const visibleRows = visibleCount < partidas.length ? partidas.slice(0, visibleCount) : partidas;
   const loadingMore = visibleCount < partidas.length;
+  const itemWidth = partidas.reduce((width, line) => Math.max(width, String(line.item).length), 5);
 
   return (
     <section className="fm-record-partidas" aria-label="Partidas de la cotización" aria-busy={loadingMore}>
@@ -64,7 +64,7 @@ const PartidasSection = memo(function PartidasSection({
         <table aria-label="Partidas incluidas">
           <thead>
             <tr>
-              <th scope="col">Ítem</th>
+              <th scope="col" className="fm-record-item" style={{ width: `calc(${itemWidth}ch + 20px)` }}>Ítem</th>
               <th scope="col">Descripción</th>
               <th scope="col">UM</th>
               <th scope="col">Cantidad</th>
@@ -81,7 +81,7 @@ const PartidasSection = memo(function PartidasSection({
                   </tr>
                 )}
                 <tr className="fm-record-line-row">
-                  <td className="fm-tabular">{line.item}</td>
+                  <td className="fm-tabular fm-record-item">{line.item}</td>
                   <td>{line.descripcion}</td>
                   <td className="fm-center">{line.um}</td>
                   <td className="fm-right fm-tabular">{formatNum(line.cantidad, qtyFmt)}</td>
@@ -205,12 +205,6 @@ export function FormatHistoryModal({ entry, loadDetail, onOpen, onClose }: Props
               <img src={wordIcon} alt="" width={22} height={22} draggable={false} />
               <span>Word</span>
             </button>
-            {entry.excelName && (
-              <button type="button" className="fm-record-pill" onClick={() => void triggerOpen('excel')}>
-                <img src={excelIcon} alt="" width={22} height={22} draggable={false} />
-                <span>Excel</span>
-              </button>
-            )}
             <button
               type="button"
               className="fm-record-pill"
@@ -284,7 +278,7 @@ export function FormatHistoryModal({ entry, loadDetail, onOpen, onClose }: Props
                       <table aria-label="Unidades y metrados modificados">
                         <thead>
                           <tr>
-                            <th scope="col">Ítem</th>
+                            <th scope="col" className="fm-record-item">Ítem</th>
                             <th scope="col">Descripción</th>
                             <th scope="col">En el ERP</th>
                             <th scope="col">Cotización final</th>
@@ -293,7 +287,7 @@ export function FormatHistoryModal({ entry, loadDetail, onOpen, onClose }: Props
                         <tbody>
                           {detail.unitChanges.map(change => (
                             <tr key={change.item}>
-                              <td className="fm-tabular">{change.item}</td>
+                              <td className="fm-tabular fm-record-item">{change.item}</td>
                               <td>{change.descripcion || '—'}</td>
                               <td className="fm-record-before fm-tabular">
                                 {change.cantidadERP
@@ -314,7 +308,7 @@ export function FormatHistoryModal({ entry, loadDetail, onOpen, onClose }: Props
                 )}
 
                 {notices.length > 0 && (
-                  <div className="fm-record-block">
+                  <div className="fm-record-block fm-record-alerts">
                     <h4>Avisos e incidencias</h4>
                     <ul className="fm-record-notices">
                       {notices.map((msg, i) => (

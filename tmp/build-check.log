@@ -1,0 +1,141 @@
+
+> arco-iris-plataforma@1.0.0 build
+> node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build && node scripts/build-electron.mjs
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 2751 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                      1.27 kB │ gzip:   0.64 kB
+dist/assets/life-equipos-DffgcgbZ.webp                               4.37 kB
+dist/assets/anta-symbols-400-normal-DnJhef-g.woff                    5.44 kB
+dist/assets/gratry-CnXUlOX4.webp                                     5.94 kB
+dist/assets/excel-D745WiBB.svg                                       6.03 kB │ gzip:   1.53 kB
+dist/assets/outfit-latin-ext-500-normal-zeox_O30.woff2               6.24 kB
+dist/assets/outfit-latin-ext-400-normal-5tcqmc2S.woff2               6.38 kB
+dist/assets/outfit-latin-ext-800-normal-DRv2ic_2.woff2               6.47 kB
+dist/assets/outfit-latin-ext-700-normal-CI4iH74K.woff2               6.48 kB
+dist/assets/outfit-latin-ext-600-normal-B85nYjL1.woff2               6.52 kB
+dist/assets/tesin-peru-CUljOjlR.webp                                 6.52 kB
+dist/assets/grupo-peredas-iO36O9lU.webp                              6.76 kB
+dist/assets/dimerc-peru-B3l0F7sJ.webp                                6.85 kB
+dist/assets/kallpa-DreUWs4G.webp                                     6.96 kB
+dist/assets/anta-symbols-400-normal-CSXr-ush.woff2                   7.06 kB
+dist/assets/montserrat-vietnamese-500-normal-DpeZlV_K.woff           7.24 kB
+dist/assets/montserrat-vietnamese-400-normal-BeEscFYY.woff           7.26 kB
+dist/assets/montserrat-vietnamese-600-normal-SJ-HTWuM.woff           7.30 kB
+dist/assets/montserrat-vietnamese-700-normal-DnwGT2D9.woff           7.30 kB
+dist/assets/montserrat-vietnamese-700-italic-DpjVQXlB.woff           7.57 kB
+dist/assets/montserrat-vietnamese-500-normal-NT-t8RG1.woff2          7.87 kB
+dist/assets/seguridad-industrial-el-sol-DIhmYObe.webp                7.87 kB
+dist/assets/maq-center-Czs24ULD.webp                                 7.88 kB
+dist/assets/montserrat-vietnamese-400-normal-D4oHqQTd.woff2          7.89 kB
+dist/assets/montserrat-vietnamese-600-normal-DKe6qT_E.woff2          7.90 kB
+dist/assets/montserrat-vietnamese-700-normal-C0x1De3p.woff2          7.90 kB
+dist/assets/montserrat-vietnamese-700-italic-CFBduFC4.woff2          8.20 kB
+dist/assets/monicolor-CJL-fTcs.webp                                  8.23 kB
+dist/assets/anta-math-400-normal-5pynbx1Q.woff                       8.34 kB
+dist/assets/outfit-latin-ext-500-normal-DrCvqoFD.woff                8.49 kB
+dist/assets/ajinomoto-D3cwedvS.svg                                   8.56 kB │ gzip:   3.40 kB
+dist/assets/dela-gothic-one-latin-CKfNh-cv.woff2                     8.60 kB
+dist/assets/outfit-latin-ext-400-normal-DHm7mdGe.woff                8.64 kB
+dist/assets/outfit-latin-ext-600-normal-CWJcPgd7.woff                8.75 kB
+dist/assets/outfit-latin-ext-800-normal-DyhPHUt-.woff                8.76 kB
+dist/assets/outfit-latin-ext-700-normal-fjS8-Gm7.woff                8.78 kB
+dist/assets/peruana-de-moldeados-BzqPjA_Z.webp                       8.92 kB
+dist/assets/la-economica-CeI4Li8J.webp                               9.19 kB
+dist/assets/gloria-2QwvZ5iM.webp                                     9.40 kB
+dist/assets/mechanical-world-jjwG0Ir1.webp                           9.44 kB
+dist/assets/anta-latin-ext-400-normal-MuU2NWMC.woff                  9.52 kB
+dist/assets/plasticos-janpax-BqKXkcim.webp                          10.18 kB
+dist/assets/anta-math-400-normal-C-aLqmow.woff2                     10.23 kB
+dist/assets/montserrat-cyrillic-400-normal-jEs4Tk-Z.woff            10.91 kB
+dist/assets/montserrat-cyrillic-700-normal-BvLYcGP1.woff            10.92 kB
+dist/assets/montserrat-cyrillic-600-normal-DUglwBrH.woff            10.97 kB
+dist/assets/montserrat-cyrillic-400-normal-BPq32Q8K.woff2           10.98 kB
+dist/assets/montserrat-cyrillic-500-normal-CyGtXmN9.woff            10.99 kB
+dist/assets/montserrat-cyrillic-600-normal-CQEPC0hM.woff2           11.12 kB
+dist/assets/montserrat-cyrillic-500-normal-T0SG181k.woff2           11.12 kB
+dist/assets/montserrat-cyrillic-700-normal-D-Pqjtdp.woff2           11.16 kB
+dist/assets/montserrat-cyrillic-700-italic-MdV9OF8l.woff            11.21 kB
+dist/assets/montserrat-cyrillic-700-italic-BPW_PRb4.woff2           11.29 kB
+dist/assets/montserrat-cyrillic-ext-400-normal-Xqov12YL.woff2       11.94 kB
+dist/assets/montserrat-cyrillic-ext-500-normal-11xBT7e1.woff2       11.95 kB
+dist/assets/montserrat-cyrillic-ext-500-normal-DOzfAZ45.woff        12.05 kB
+dist/assets/montserrat-cyrillic-ext-600-normal-BtBW-rpm.woff2       12.06 kB
+dist/assets/montserrat-cyrillic-ext-700-normal-MyDreaeu.woff2       12.06 kB
+dist/assets/montserrat-cyrillic-ext-700-normal-D-Mk2xRJ.woff        12.07 kB
+dist/assets/montserrat-cyrillic-ext-600-normal-wReYPmz2.woff        12.08 kB
+dist/assets/montserrat-cyrillic-ext-400-normal-DRPPeomZ.woff        12.08 kB
+dist/assets/anta-latin-ext-400-normal-X3mjR8ZR.woff2                12.16 kB
+dist/assets/montserrat-cyrillic-ext-700-italic-OeSihFGJ.woff2       12.44 kB
+dist/assets/montserrat-cyrillic-ext-700-italic-RXD2d__N.woff        12.61 kB
+dist/assets/anta-latin-400-normal-CNDKAH4g.woff                     13.21 kB
+dist/assets/codiza-DR-mM61f.webp                                    13.40 kB
+dist/assets/outfit-latin-500-normal-DKnIMDSk.woff2                  13.52 kB
+dist/assets/outfit-latin-400-normal-BGsTXAXT.woff2                  14.03 kB
+dist/assets/outfit-latin-800-normal-CQna6-G7.woff2                  14.04 kB
+dist/assets/outfit-latin-700-normal-Cu9v6i1X.woff2                  14.06 kB
+dist/assets/audiowide-latin-400-normal-6GFCX7ni.woff2               14.13 kB
+dist/assets/outfit-latin-600-normal-B7SfZ07L.woff2                  14.14 kB
+dist/assets/cppq-BV91TGa9.webp                                      14.57 kB
+dist/assets/anta-latin-400-normal-pQlAw6oA.woff2                    15.36 kB
+dist/assets/audiowide-latin-400-normal-D6mHIfnv.woff                17.50 kB
+dist/assets/outfit-latin-500-normal-ClnHRwRh.woff                   17.68 kB
+dist/assets/outfit-latin-400-normal-DMwTpYkH.woff                   18.23 kB
+dist/assets/outfit-latin-700-normal-D4itBLBr.woff                   18.34 kB
+dist/assets/outfit-latin-800-normal-BRHLSPcU.woff                   18.39 kB
+dist/assets/outfit-latin-600-normal-BEfTtDA7.woff                   18.41 kB
+dist/assets/montserrat-latin-600-normal-UVxSCcoG.woff2              18.68 kB
+dist/assets/montserrat-latin-500-normal-DRFEGfly.woff2              18.74 kB
+dist/assets/montserrat-latin-400-normal-BLhwKU8k.woff2              18.78 kB
+dist/assets/montserrat-latin-700-normal-BdjcYUrC.woff2              18.82 kB
+dist/assets/montserrat-latin-700-italic-CBaAd72i.woff2              19.56 kB
+dist/assets/montserrat-alternates-latin-600-normal-BRB0VExI.woff    19.86 kB
+dist/assets/montserrat-alternates-latin-500-normal-DbFw03QM.woff    20.05 kB
+dist/assets/montserrat-latin-600-normal-CdhFl4lI.woff               20.54 kB
+dist/assets/montserrat-latin-500-normal-Dok2oTci.woff               20.60 kB
+dist/assets/montserrat-latin-400-normal-xItZbAXg.woff               20.64 kB
+dist/assets/montserrat-latin-700-normal-BWkrl476.woff               20.67 kB
+dist/assets/montserrat-latin-700-italic-ar65gs44.woff               21.46 kB
+dist/assets/google-sans-latin-ext-400-normal-B03Xe_J1.woff2         21.58 kB
+dist/assets/montserrat-alternates-latin-500-normal-BPrmw4l9.woff2   21.82 kB
+dist/assets/montserrat-alternates-latin-600-normal-BMCmh0Vu.woff2   21.97 kB
+dist/assets/profile-eye-BO2mMPOj.jpeg                               23.16 kB
+dist/assets/arcoiris-ui-DPKfrrxI.webp                               30.10 kB
+dist/assets/montserrat-latin-ext-400-normal-B8bwfy6Y.woff2          32.27 kB
+dist/assets/montserrat-latin-ext-500-normal-BKtbrd6n.woff2          32.29 kB
+dist/assets/montserrat-latin-ext-600-normal-DSkTqI9L.woff2          33.19 kB
+dist/assets/montserrat-latin-ext-700-normal-BOP2Nhf0.woff2          33.53 kB
+dist/assets/montserrat-latin-ext-700-italic-WswMjq3i.woff2          34.98 kB
+dist/assets/google-sans-latin-400-normal-ahIF59un.woff2             35.96 kB
+dist/assets/montserrat-latin-ext-400-normal-BffdBkAA.woff           40.36 kB
+dist/assets/montserrat-latin-ext-500-normal-DWPqqZgs.woff           40.39 kB
+dist/assets/montserrat-latin-ext-600-normal-CSDhkhgS.woff           41.03 kB
+dist/assets/montserrat-latin-ext-700-normal-DdDFr05Z.woff           41.34 kB
+dist/assets/montserrat-latin-ext-700-italic-DDbfhWdW.woff           43.30 kB
+dist/assets/excelPreview.worker-CUsksuDO.js                        360.48 kB
+dist/assets/login-costa-bg-D5eYgkaO.webp                           371.15 kB
+dist/assets/codex-mascot-CPcMnUmb.webp                             537.73 kB
+dist/assets/index-B_ILEXZ1.css                                     172.51 kB │ gzip:  37.02 kB
+dist/assets/index-s4TlGUma.js                                      603.71 kB │ gzip: 195.83 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 7.61s
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 7.2s of the 7.6s build (95%).
+
+  total  %build  calls  avg  max  callback
+      -       -     43    -    -  plugin vite:asset · load
+      -       -     30    -    -  plugin vite:css · transform
+      -       -     30    -    -  plugin @tailwindcss/vite:generate:build · transform
+
+A "-" means calls of that hook overlapped, so their times include other work.
+To see how much CPU time that hook uses, run the build with `node --cpu-prof`.
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+

@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import type { FormatHistorySummary, OutputKind } from '../../formats';
 import { QuoteProgress } from '../quotes/QuoteProgress';
-import excelIcon from '../../assets/excel.svg';
 import pdfIcon from '../../assets/pdf.svg';
 import wordIcon from '../../assets/word.svg';
 
@@ -91,15 +90,6 @@ function FolderArt() {
   );
 }
 
-function moneyLabel(entry: FormatHistorySummary) {
-  const value = Number(entry.totalConIgv || entry.total);
-  const formatted = Number.isFinite(value)
-    ? value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : entry.totalConIgv || entry.total;
-  const currency = entry.moneda === 'SOLES' ? 'S/' : entry.moneda || '';
-  return `${entry.totalConIgv ? 'Total con IGV ' : 'Total '}${currency ? currency + ' ' : ''}${formatted}`;
-}
-
 interface Props {
   rows: FormatStepRow[];
   progress: number;
@@ -111,7 +101,6 @@ interface Props {
   onGenerate: () => void;
   onReset: () => void;
   onOpen: (kind: OutputKind) => void;
-  onInspect: (entry: FormatHistorySummary) => void;
 }
 
 export function FormatProcess({
@@ -125,19 +114,17 @@ export function FormatProcess({
   onGenerate,
   onReset,
   onOpen,
-  onInspect,
 }: Props) {
   const showReady = !!readyEntry && !running && !completing;
-  const changesCount = readyEntry?.changeCount ?? 0;
-  const noticesCount = readyEntry?.noticeCount ?? 0;
   const shortFolder = readyEntry
-    ? readyEntry.folder.split(/[\\/]/).slice(-3).join(' / ')
+    ? readyEntry.folder.split(/[\\/]/).filter(Boolean).at(-1) || readyEntry.folder
     : '';
 
   return (
     <section className="fm-process" aria-label="Generación de la cotización">
-      <AnimatePresence mode="wait" initial={false}>
-        {showReady && readyEntry ? (
+      <div className="fm-process-stage">
+        <AnimatePresence initial={false}>
+        {showReady && readyEntry && (
           <motion.div
             key="fm-ready"
             initial={{ opacity: 0, y: 8, scale: 0.985 }}
@@ -148,41 +135,16 @@ export function FormatProcess({
           >
             <div className="fm-ready-head">
               <h2>Acá tienes la cotización lista</h2>
-              <p className="fm-ready-meta">
-                <strong>{readyEntry.codigo}</strong>
-                <span>·</span>
-                <span>{readyEntry.cliente}</span>
-                <span>·</span>
-                <span className="fm-tabular">{moneyLabel(readyEntry)}</span>
-                {(changesCount > 0 || noticesCount > 0) && (
-                  <>
-                    <span>·</span>
-                    <button
-                      type="button"
-                      className="fm-ready-detail-link"
-                      onClick={() => onInspect(readyEntry)}
-                    >
-                      {changesCount > 0
-                        ? changesCount === 1
-                          ? 'Ver 1 dato cambiado'
-                          : `Ver ${changesCount} datos cambiados`
-                        : noticesCount === 1
-                          ? 'Ver 1 aviso'
-                          : `Ver ${noticesCount} avisos`}
-                    </button>
-                  </>
-                )}
-              </p>
             </div>
 
             <div className="fm-ready-grid">
               <button
                 type="button"
                 className="fm-ready-card fm-zoom"
+                aria-label={`Abrir PDF ${readyEntry.pdfName}`}
                 onClick={() => onOpen('pdf')}
               >
                 <img src={pdfIcon} alt="" draggable={false} className="fm-ready-icon" />
-                <span className="fm-ready-card-title">PDF generado</span>
                 <span className="fm-ready-card-sub" title={readyEntry.pdfName}>
                   {readyEntry.pdfName}
                 </span>
@@ -191,10 +153,10 @@ export function FormatProcess({
               <button
                 type="button"
                 className="fm-ready-card fm-zoom"
+                aria-label={`Abrir Word ${readyEntry.docxName}`}
                 onClick={() => onOpen('docx')}
               >
                 <img src={wordIcon} alt="" draggable={false} className="fm-ready-icon" />
-                <span className="fm-ready-card-title">Word generado</span>
                 <span className="fm-ready-card-sub" title={readyEntry.docxName}>
                   {readyEntry.docxName}
                 </span>
@@ -203,38 +165,28 @@ export function FormatProcess({
               <button
                 type="button"
                 className="fm-ready-card fm-zoom"
+                aria-label={`Abrir carpeta ${shortFolder}`}
                 title={readyEntry.folder}
                 onClick={() => onOpen('folder')}
               >
                 <FolderArt />
-                <span className="fm-ready-card-title">Abrir carpeta</span>
                 <span className="fm-ready-card-sub" title={readyEntry.folder}>
                   {shortFolder}
                 </span>
               </button>
             </div>
 
-            {readyEntry.excelName && (
-              <div className="fm-ready-extra">
-                <button
-                  type="button"
-                  className="fm-ready-excel-link"
-                  onClick={() => onOpen('excel')}
-                >
-                  <img src={excelIcon} alt="" width={18} height={18} draggable={false} />
-                  <span>Abrir Excel guardado · {readyEntry.excelName}</span>
-                </button>
-              </div>
-            )}
           </motion.div>
-        ) : (
+        )}
+        </AnimatePresence>
           <motion.div
             key="fm-loader"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
+            initial={false}
+            animate={{ opacity: showReady ? 0 : 1 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="qt-state fm-state"
+            data-hidden={showReady || undefined}
+            aria-hidden={showReady || undefined}
           >
             {completing ? (
               <div className="qt-upload fm-complete-badge" data-success="true">
@@ -249,7 +201,7 @@ export function FormatProcess({
               <QuoteProgress value={progress} />
             )}
 
-            <ol className="qt-log fm-log" aria-label="Proceso de generación" aria-live="polite">
+            <ol className="qt-log fm-log" aria-label="Proceso de generación" aria-live={showReady ? 'off' : 'polite'}>
               {rows.map(({ key, label, state, note }, index) => (
                 <li
                   key={key}
@@ -268,8 +220,7 @@ export function FormatProcess({
               ))}
             </ol>
           </motion.div>
-        )}
-      </AnimatePresence>
+      </div>
 
       <div className="fm-cta-wrap">
         {showReady ? (

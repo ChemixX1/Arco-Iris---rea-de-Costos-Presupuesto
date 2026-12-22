@@ -1,0 +1,92 @@
+.app-confirm {
+  position: fixed;
+  inset: 0;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid #303034;
+  border-radius: 20px;
+  background: #09090b;
+  color: #fff;
+  box-shadow: 0 20px 60px #0006;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  overflow: auto;
+}
+
+.app-confirm::backdrop {
+  background: #0006;
+  backdrop-filter: blur(2px);
+}
+
+.app-confirm-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.app-confirm-brand svg {
+  width: 104px;
+  height: auto;
+}
+
+.app-confirm-brand h2 {
+  align-self: stretch;
+  text-align: center;
+  margin: 0;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.app-confirm-message {
+  margin: 12px 0 24px;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.app-confirm-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.app-confirm-actions button {
+  min-height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  font: 600 14px/1.2 'Segoe UI', system-ui, sans-serif;
+  cursor: pointer;
+  transform: scale(1);
+  transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.app-confirm-actions .app-confirm-accept {
+  background: #0026ff;
+  color: #fff;
+}
+
+.app-confirm-actions .app-confirm-cancel {
+  background: #fff;
+  color: #111;
+}
+
+.app-confirm-actions button:hover { transform: scale(1.045); }
+.app-confirm-actions button:active { transform: scale(.98); transition-duration: 120ms; }
+.app-confirm-actions button:focus-visible { outline: 2px solid #7fa6ff; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-confirm-actions button,
+  .app-confirm-actions button:hover,
+  .app-confirm-actions button:active {
+    transform: none;
+    transition: none;
+  }
+}

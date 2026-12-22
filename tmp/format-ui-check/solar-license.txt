@@ -1,0 +1,7 @@
+Solar icons by 480 Design
+https://www.figma.com/community/file/1166831539721848736
+Source: https://icon-sets.iconify.design/solar/
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Selected icons converted to JSX, with adjustments to stroke thickness, size and colors.
+home-angle-linear, bill-list-linear, clipboard-check-linear, folder-open-linear, pen-new-square-linear, documents-bold-duotone, bill-list-bold-duotone, check-circle-bold-duotone, close-circle-bold-duotone

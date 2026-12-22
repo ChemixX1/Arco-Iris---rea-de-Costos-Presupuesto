@@ -14,6 +14,7 @@ import {
 import formatIcon from '../../assets/quote-format.svg';
 import '@fontsource/anta/400.css';
 import { QuoteNotices, useQuoteError } from '../quotes/QuoteNotices';
+import { useConfirmation } from '../ConfirmationDialog';
 import { CompanyCarousel } from './CompanyCarousel';
 import { FormatFiles } from './FormatFiles';
 import {
@@ -114,6 +115,7 @@ export function FormatsView({ active }: { active: boolean }) {
 
 function FormatsPanel({ active }: { active: boolean }) {
   const notify = useQuoteError();
+  const confirm = useConfirmation();
   const [companyQuery, setCompanyQuery] = useState('');
   const [selected, setSelected] = useState<Partner>();
   const [original, setOriginal] = useState<File>();
@@ -236,18 +238,13 @@ function FormatsPanel({ active }: { active: boolean }) {
     }
   }, [api]);
 
+  // Prepara el historial al entrar en la aplicación, aunque Formato esté cerrado.
   useEffect(() => {
-    if (active) {
-      void loadHistory(true);
-    } else {
-      historyRequest.current++;
-      window.clearTimeout(historyTimer.current);
-      if (historyRaf.current !== undefined) {
-        window.cancelAnimationFrame(historyRaf.current);
-        historyRaf.current = undefined;
-      }
-      setHistoryLoading(false);
-    }
+    void loadHistory(true);
+  }, [loadHistory]);
+
+  useEffect(() => {
+    if (active) void loadHistory(true);
   }, [active, loadHistory]);
 
   function finishWithEntry(entry: FormatHistorySummary, historyWarning?: string) {
@@ -358,7 +355,7 @@ function FormatsPanel({ active }: { active: boolean }) {
             pausedNote: 'Confirmar cliente',
           }),
         );
-        const accepted = window.confirm(
+        const accepted = await confirm(
           'El PDF indica ' +
             (parsed.fields.cliente || 'un cliente sin identificar') +
             '. ¿Generar y guardar la cotización para ' +
@@ -379,7 +376,7 @@ function FormatsPanel({ active }: { active: boolean }) {
             pausedNote: 'Revisar importes',
           }),
         );
-        const accepted = window.confirm(
+        const accepted = await confirm(
           issues.join('\n') +
             '\n\n¿Generar la cotización conservando los parciales del PDF original?',
         );
@@ -506,7 +503,6 @@ function FormatsPanel({ active }: { active: boolean }) {
           onGenerate={() => void generate()}
           onReset={resetAll}
           onOpen={openCurrent}
-          onInspect={entry => setInspectedEntry(entry)}
         />
 
         <FormatHistory

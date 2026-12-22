@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Icon } from '@iconify/react';
@@ -24,10 +24,9 @@ import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { HomeFinanceDashboard } from './HomeFinanceDashboard';
 import { QuotesView } from './quotes/QuotesView';
+import { FormatsView } from './formats/FormatsView';
 import type { AuthenticatedUser } from './LoginView';
 import type { SidebarSectionId } from '../data/mockMenuData';
-
-const FormatsView = lazy(() => import('./formats/FormatsView').then(m => ({ default: m.FormatsView })));
 
 interface HomeMenuViewProps {
   user: AuthenticatedUser;
@@ -75,9 +74,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
   }, [dark, theme]);
 
   const [selection, setSelection] = useState(0);
-  const [hasOpenedFormats, setHasOpenedFormats] = useState(false);
   const selectSection = (id: SidebarSectionId) => {
-    if (id === 'formats') setHasOpenedFormats(true);
     setActiveNav(id);
     setSelection(value => value + 1);
   };
@@ -195,11 +192,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
               {activeNav === 'dashboard' && <HomeFinanceDashboard firstName={user.displayName.trim().split(/\s+/)[0]} />}
               <QuotesView active={activeNav === 'quotes'} />
 
-              {hasOpenedFormats && (
-                <Suspense fallback={activeNav === 'formats' && <p role="status">Cargando formato…</p>}>
-                  <FormatsView active={activeNav === 'formats'} />
-                </Suspense>
-              )}
+              <FormatsView active={activeNav === 'formats'} />
             </main>
           </div>
         </div>
