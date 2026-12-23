@@ -37,6 +37,7 @@ const quotes: QuotesAPI = {
   },
   prepare: (file, options) => ipcRenderer.invoke('quotes:prepare', webUtils.getPathForFile(file), options),
   send: (token, rates) => ipcRenderer.invoke('quotes:send', token, rates),
+  lookup: code => ipcRenderer.invoke('quotes:lookup', code),
   history: (scope = 'recent') => ipcRenderer.invoke('quotes:history', scope),
   detail: code => ipcRenderer.invoke('quotes:detail', code),
 };

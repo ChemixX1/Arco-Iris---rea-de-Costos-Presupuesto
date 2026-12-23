@@ -83,7 +83,7 @@ const PartidasSection = memo(function PartidasSection({
                 <tr className="fm-record-line-row">
                   <td className="fm-tabular fm-record-item">{line.item}</td>
                   <td>{line.descripcion}</td>
-                  <td className="fm-center">{line.um}</td>
+                  <td className="fm-center">{line.um.toLocaleUpperCase('es-PE')}</td>
                   <td className="fm-right fm-tabular">{formatNum(line.cantidad, qtyFmt)}</td>
                   <td className="fm-right fm-tabular">{formatNum(line.precio, priceFmt)}</td>
                   <td className="fm-right fm-tabular fm-record-after">{formatNum(line.subtotal, amountFmt)}</td>
@@ -291,13 +291,13 @@ export function FormatHistoryModal({ entry, loadDetail, onOpen, onClose }: Props
                               <td>{change.descripcion || '—'}</td>
                               <td className="fm-record-before fm-tabular">
                                 {change.cantidadERP
-                                  ? `${formatNum(change.cantidadERP, qtyFmt)} ${change.erp} × ${formatNum(change.precioERP, priceFmt)}`
-                                  : change.erp}
+                                  ? `${formatNum(change.cantidadERP, qtyFmt)} ${change.erp.toLocaleUpperCase('es-PE')} × ${formatNum(change.precioERP, priceFmt)}`
+                                  : change.erp.toLocaleUpperCase('es-PE')}
                               </td>
                               <td className="fm-record-after fm-tabular">
                                 {change.cantidadERP
-                                  ? `${formatNum(change.cantidadFinal, qtyFmt)} ${change.original} × ${formatNum(change.precioFinal, priceFmt)}`
-                                  : change.original}
+                                  ? `${formatNum(change.cantidadFinal, qtyFmt)} ${change.original.toLocaleUpperCase('es-PE')} × ${formatNum(change.precioFinal, priceFmt)}`
+                                  : change.original.toLocaleUpperCase('es-PE')}
                               </td>
                             </tr>
                           ))}

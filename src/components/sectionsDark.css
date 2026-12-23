@@ -1,5 +1,5 @@
 @media screen {
-  [data-theme="dark"] main:is([data-section="quotes"], [data-section="formats"], [data-section="orders"], [data-section="projects"]) {
+  [data-theme="dark"] main:is([data-section="quotes"], [data-section="formats"], [data-section="orders"], [data-section="projects"], [data-section="warehouse"]) {
     color-scheme: dark;
     background: var(--app-surface);
     color: var(--app-text);

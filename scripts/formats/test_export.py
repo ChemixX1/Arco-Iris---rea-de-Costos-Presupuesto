@@ -30,7 +30,7 @@ class ExportTest(unittest.TestCase):
             self.assertTrue(Document(folder / "documento.docx").tables)
             pdf = PdfReader(folder / "documento.pdf")
             text = "\n".join(page.extract_text() for page in pdf.pages)
-            for expected in ("Cliente de prueba", "Pintado de muros", "1,150.00", "Contado"):
+            for expected in ("Cliente de prueba", "Pintado de muros", "S/ 1,150.00", "Contado", "M2"):
                 self.assertIn(expected, text)
 
 

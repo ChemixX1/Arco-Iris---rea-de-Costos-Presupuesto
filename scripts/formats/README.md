@@ -8,7 +8,7 @@ En `npm run dev`, pulsa **Formato → Generar cotización** sin adjuntar archivo
 
 ## Uso
 
-1. Si lo necesitas, selecciona la empresa por nombre o RUC. Si no eliges una, se usa la del PDF. Vuelve a pulsar el logo para quitar una selección.
+1. Selecciona la empresa por nombre o RUC. Esa elección busca la carpeta ya existente en OneDrive. Vuelve a pulsar el logo para quitar una selección.
 2. Adjunta el PDF con texto seleccionable en **Cotización del ERP**. Añade el Excel en **Cotización original** para comparar unidades y metrados. Cada archivo admite hasta 60 MB.
 3. Pulsa **Generar cotización**. Si el destinatario seleccionado difiere del cliente del PDF o si hay incidencias en los importes, la aplicación pide confirmación antes de guardar.
 4. Consulta el total, las correcciones, los avisos y la vista previa del PDF. Los botones abren el PDF, el Word, el Excel adjunto y su carpeta. **Nueva cotización** limpia la selección.
@@ -17,9 +17,9 @@ En `npm run dev`, pulsa **Formato → Generar cotización** sin adjuntar archivo
 
 La aplicación utiliza `%USERPROFILE%\OneDrive\COSTOS Y PRESUPUESTOS - 2026\1 PROFORMAS`. Esta carpeta debe estar disponible en el equipo. **Abrir proformas** permite localizarla. El estado de guardado indica que los archivos se escribieron en la carpeta local. OneDrive gestiona la sincronización.
 
-Se busca la carpeta de la empresa por el nombre corto del directorio o la razón social. Si falta se crea. El último bloque del código CS del PDF, sin los ceros iniciales, identifica la subcarpeta. Por ejemplo, para Kallpa y `CS-001-006018` se usa `KALLPA\6018`. El correlativo comercial es independiente.
+Se busca la carpeta de la empresa elegida en los contenedores, por nombre corto, razón social o coincidencia única ya existente. Si falta se crea. No se duplica una carpeta que ya corresponde a esa empresa. La subcarpeta usa la codificación CS del ERP, por ejemplo `CS-001-006018`. El correlativo comercial es independiente.
 
-Se guardan `COT CS-001-006018.pdf`, `COT CS-001-006018.docx` y una copia sin modificar del Excel usado para la comparación. Si está en la carpeta de destino, se reutiliza el propio Excel. Los nombres que ya existen se conservan y las versiones nuevas reciben sufijos como `(2)`. Si el origen cambia durante el proceso, vuelve a cargarlo.
+Se guardan `COT CS-001-006018.pdf`, `COT CS-001-006018.docx`, el PDF original del ERP y una copia sin modificar del Excel usado para la comparación. Si está en la carpeta de destino, se reutiliza el propio Excel. Los nombres que ya existen se conservan y las versiones nuevas reciben sufijos como `(2)`. Si el origen cambia durante el proceso, vuelve a cargarlo.
 
 ## Comparación y modelo
 

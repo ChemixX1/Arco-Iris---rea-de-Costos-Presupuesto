@@ -321,6 +321,7 @@ function FormatsPanel({ active }: { active: boolean }) {
   async function generate() {
     if (running || completing || !pdf) return;
     if (!api) return notify('Abre la aplicación de escritorio para generar la cotización.');
+    if (!selected) return notify('Selecciona la empresa en los contenedores antes de generar la cotización.');
 
     window.clearTimeout(completeTimer.current);
     notify('');
@@ -391,6 +392,7 @@ function FormatsPanel({ active }: { active: boolean }) {
         id: parsed.id,
         fields,
         conservarImportes: issues.length > 0,
+        company: selected ? { ruc: selected.ruc, label: selected.label, name: selected.name } : undefined,
       }, reportStage);
       finishWithEntry(result.entry, result.historyWarning);
     } catch (e) {
@@ -499,7 +501,7 @@ function FormatsPanel({ active }: { active: boolean }) {
           completing={completing}
           hasError={hasError}
           readyEntry={readyEntry}
-          canGenerate={!!pdf && !!api}
+          canGenerate={!!pdf && !!api && !!selected}
           onGenerate={() => void generate()}
           onReset={resetAll}
           onOpen={openCurrent}

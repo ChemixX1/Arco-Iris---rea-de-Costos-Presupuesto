@@ -207,6 +207,12 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
     }
     if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error('Revisa que el PDF contenga el cliente, la fecha y el asunto del servicio.');
     if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error('El RUC debe tener 11 dígitos.');
+    const company = request.company;
+    if (!company || typeof company !== 'object'
+      || typeof company.ruc !== 'string' || typeof company.label !== 'string' || typeof company.name !== 'string'
+      || !company.label.trim() || company.label.length > 200 || company.name.length > 200
+      || (company.ruc && !/^\d{11}$/.test(company.ruc)))
+      throw new Error('Selecciona la empresa en los contenedores antes de generar la cotización.');
     busy = true;
     try {
       if (!(await lstat(root).catch(() => null))?.isDirectory())
@@ -224,7 +230,14 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
         if (current !== draft || win.isDestroyed()) throw new Error('Sesión finalizada.');
         win.webContents.send('formats:stage', 'save');
         const original = draft.files.find(file => file.kind === 'Excel');
-        const result = await archiveQuote(root, draft.data.codigo, fields, temp, original?.source);
+        const erpPdf = draft.files.find(file => file.kind === 'PDF');
+        const selected = request.company;
+        const result = await archiveQuote(root, draft.data.codigo, {
+          cliente: fields.cliente,
+          ruc: selected?.ruc || fields.ruc,
+          label: selected?.label,
+          name: selected?.name,
+        }, temp, original?.source, erpPdf?.source);
         const record = splitEntry(buildHistoryEntry(draft.data, fields, draft.files, result));
         let historyWarning: string | undefined;
         try {

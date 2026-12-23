@@ -51,12 +51,12 @@ class OriginalUnitsTest(unittest.TestCase):
         data = quote(erp("1.01", "Pintado"), erp("1.02", "Montaje", "UND"),
                      erp("1.03", "INSTALACION DE TUBERIA", "M2"))
         expected = deepcopy(data["partidas"])
-        expected[0]["um"], expected[2]["um"] = "m²", "m"
+        expected[0]["um"], expected[2]["um"] = "M²", "M"
         apply_original(original, data)
         self.assertEqual(data["partidas"], expected)
         self.assertEqual(data["avisos"], [])
         self.assertEqual(data["unidades"], dict(coincidencias=3, sinCoincidencia=0, sinUsar=0, cambios=[
-            dict(item="1.01", erp="GLB", original="m²"), dict(item="1.03", erp="M2", original="m")]))
+            dict(item="1.01", erp="GLB", original="M²"), dict(item="1.03", erp="M2", original="M")]))
 
     def test_titulos_y_grupos_jerarquicos_con_descripciones_repetidas(self):
         original = self.original(HEADER, ["2.03.00", "OBRAS"], ["2.03.01", "VIGAS"],
@@ -64,7 +64,7 @@ class OriginalUnitsTest(unittest.TestCase):
                                  ["2.03.02.01", "Acero", "pza", 2], [None, "01 Operario", "Costo directo", 50])
         data = quote(erp("1.01", "Acero", group="Obras - Escaleras"), erp("2.01", "Acero", group="Obras - Vigas"))
         apply_original(original, data)
-        self.assertEqual([line["um"] for line in data["partidas"]], ["pza", "kg"])
+        self.assertEqual([line["um"] for line in data["partidas"]], ["PZA", "KG"])
         self.assertEqual(data["unidades"]["sinUsar"], 0)
 
     def test_recupera_metrado_y_precio_de_global_solo_con_parcial_verificado(self):
@@ -75,8 +75,8 @@ class OriginalUnitsTest(unittest.TestCase):
                                                         ("Movilizacion", "Glb.")], 1)))
         apply_original(original, data)
         self.assertEqual([(f["um"], f["cantidad"], f["precio"], f["subtotal"]) for f in data["partidas"]],
-                         [("sC/D", "4", "5", "20.00"), ("hh", "8", "2.5", "20.00"),
-                          ("viaje", "5", "4", "20.00")])
+                         [("SC/D", "4", "5", "20.00"), ("HH", "8", "2.5", "20.00"),
+                          ("VIAJE", "5", "4", "20.00")])
         self.assertEqual(data["unidades"]["coincidencias"], 3)
         self.assertEqual(data["unidades"]["cambios"][0]["cantidadERP"], "1.00")
         self.assertEqual(data["unidades"]["cambios"][0]["precioERP"], "20.00")
@@ -142,7 +142,7 @@ class OriginalUnitsTest(unittest.TestCase):
                                  ["Tendido", "ML", 2], ["Tendido", None, 2])
         data = quote(erp("1", "Pintado"), erp("2", "Tendido"), erp("3", "Pintado"), erp("4", "Tendido"))
         apply_original(original, data)
-        self.assertEqual([line["um"] for line in data["partidas"]], ["m²", "GLB", "m²", "GLB"])
+        self.assertEqual([line["um"] for line in data["partidas"]], ["M²", "GLB", "M²", "GLB"])
         self.assertEqual(data["unidades"]["coincidencias"], 2)
 
     def test_lectura_opcional_y_orden_de_analisis(self):
@@ -167,13 +167,13 @@ class OriginalUnitsTest(unittest.TestCase):
         word = BytesIO()
         write_document(data, word)
         table = Document(word).tables[1]
-        self.assertEqual(table.cell(2, 2).text, "m²")
+        self.assertEqual(table.cell(2, 2).text, "M²")
         self.assertEqual([table.cell(3, j).text for j in range(2, 6)], ["HH", "8.00", "25.00", "200.00"])
         with tempfile.TemporaryDirectory() as folder:
             pdf = Path(folder) / "prueba.pdf"
             write_pdf(data, pdf)
             text = PdfReader(pdf).pages[0].extract_text()
-            for value in ("m²", "HH", "8.00", "25.00", "200.00", "220.00"):
+            for value in ("M²", "HH", "8.00", "25.00", "200.00", "S/ 220.00"):
                 self.assertIn(value, text)
 
 

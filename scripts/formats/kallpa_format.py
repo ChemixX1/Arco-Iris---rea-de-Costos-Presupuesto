@@ -90,7 +90,7 @@ def _leer_tabla(pdf):
                         raise ValueError(f"Revisa la partida {item} en la página {pagina.page_number}.")
                     vistos.add(item)
                     partidas.append(dict(item=item, agrupador=agrupador, descripcion=datos[1],
-                        um=datos[2], cantidad=_numero(datos[3]), precio=_importe(datos[4]),
+                        um=datos[2].upper(), cantidad=_numero(datos[3]), precio=_importe(datos[4]),
                         subtotal=_importe(datos[5]), codigo=""))
                 elif len(datos) >= 2:
                     etiqueta = datos[-2].upper().replace("I.G.V", "IGV").replace("SUB TOTAL", "SUBTOTAL")

@@ -35,8 +35,8 @@ function UnitChanges({ data }: { data: QuotePreview }) {
             <tbody>
               {changes.map((line, i) => (
                 <tr key={i}>
-                  <td>{line.description}</td><td>{line.sourceQuantity} {line.sourceUnit}</td>
-                  <td>{line.quantity} {line.unit}</td><td>{money(line.price)}</td>
+                  <td>{line.description}</td><td>{line.sourceQuantity} {line.sourceUnit.toLocaleUpperCase('es-PE')}</td>
+                  <td>{line.quantity} {line.unit.toLocaleUpperCase('es-PE')}</td><td>{money(line.price)}</td>
                 </tr>
               ))}
             </tbody>
@@ -65,8 +65,8 @@ function Conversion({ data }: { data: QuotePreview }) {
             <tbody>
               {conversion.lines.map((line, i) => (
                 <tr key={i}>
-                  <td>{line.description}</td><td>{line.sourceQuantity} {line.sourceUnit}</td>
-                  <td>{amount(line.priceUsd)}</td><td>{line.quantity} {line.unit}</td>
+                  <td>{line.description}</td><td>{line.sourceQuantity} {line.sourceUnit.toLocaleUpperCase('es-PE')}</td>
+                  <td>{amount(line.priceUsd)}</td><td>{line.quantity} {line.unit.toLocaleUpperCase('es-PE')}</td>
                   <td>{amount(line.pricePen)}</td><td>{amount(line.subtotalPen)}</td>
                 </tr>
               ))}

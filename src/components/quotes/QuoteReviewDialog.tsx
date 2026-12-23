@@ -15,8 +15,8 @@ function Line({ title, value, original }: {
     <h3>{title}</h3>
     <strong>{value.descripcion}</strong>
     <p>{[value.agrupador, value.codigo].filter(Boolean).join(' · ')}</p>
-    {original && <p>Metrado original · {original.quantity} {original.unit}</p>}
-    <b>{value.cantidad} {value.um} × S/ {value.precio}</b>
+    {original && <p>Metrado original · {original.quantity} {original.unit.toLocaleUpperCase('es-PE')}</p>}
+    <b>{value.cantidad} {value.um.toLocaleUpperCase('es-PE')} × S/ {value.precio}</b>
   </div>;
 }
 

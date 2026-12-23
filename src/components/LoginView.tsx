@@ -172,7 +172,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
         username: VALID_USER,
         displayName: USER_DISPLAY_NAMES[VALID_USER],
         role: 'Digitador',
-        area: 'Área de Costos y Presupuesto',
+        area: 'Área de Costos y Presupuestos',
       });
       return;
     }

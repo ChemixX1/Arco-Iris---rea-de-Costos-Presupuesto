@@ -51,7 +51,7 @@ async function run<T>(request: Operation, report?: (stage: QuoteStage) => void):
           return reject(new Error('Faltan componentes de Python. Revisa las dependencias de Script Cotizaciones.'));
         }
         return reject(new Error(request.action === 'send'
-          ? 'No se pudo confirmar el envío. Revisa la ficha en el ERP antes de reintentar.'
+          ? 'No se pudo subir la cotización al ERP.'
           : 'No se pudo ejecutar Cotizaciones. Revisa la instalación.'));
       }
       try {
@@ -61,7 +61,7 @@ async function run<T>(request: Operation, report?: (stage: QuoteStage) => void):
         resolve(result.data);
       } catch {
         reject(new Error(request.action === 'send'
-          ? 'No se pudo confirmar el envío. Revisa la ficha en el ERP antes de reintentar.'
+          ? 'No se pudo subir la cotización al ERP.'
           : 'La respuesta de Cotizaciones no es válida.'));
       }
     });
@@ -225,6 +225,21 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     checkSender(event);
     recent = { frame:event.senderFrame, rows };
     return rows;
+  });
+  ipcMain.handle('quotes:lookup', async (event, code:string):Promise<QuoteReport | null> => {
+    checkSender(event);
+    if (typeof code !== 'string' || !code.trim() || !existsSync(connector)) return null;
+    const needle = code.trim().toUpperCase();
+    const rows = await run<QuoteReport[]>({action:'history', scope:'dashboard', code: needle}).catch(() => []);
+    checkSender(event);
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const digits = needle.replace(/^CS-\d+-/, '').replace(/^0+/, '') || '0';
+    const matches = rows.filter(row => {
+      const value = String(row.code ?? '').trim().toUpperCase();
+      const rowDigits = value.replace(/^CS-\d+-/, '').replace(/^0+/, '') || '0';
+      return value === needle || rowDigits === digits;
+    });
+    return matches.length === 1 ? matches[0] : matches[0] ?? null;
   });
   ipcMain.handle('quotes:detail', async (event, code:string):Promise<QuoteReport | null> => {
     checkSender(event);

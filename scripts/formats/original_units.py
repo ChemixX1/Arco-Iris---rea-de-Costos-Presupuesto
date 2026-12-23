@@ -16,6 +16,8 @@ from cotiza.excel import (_CABECERA, _COLUMNAS, _DIVISA, _DOLARES, _MONEDAS, _RE
                           _cabecera, _clave, _filas, _numero, _texto)
 from cotiza.unidades import GLOBALES, clave_um
 
+_UM = {"um", "undmed", "unidmed", "umed", "unimed", "unidaddemedida"}
+
 
 def _header(row):
     # El original puede ser un metrado sin precios ni totales.
@@ -23,7 +25,7 @@ def _header(row):
     repeated = set()
     for index, cell in row.items():
         label = _clave(_DIVISA.sub("", _DOLARES.sub("", _texto(cell))))
-        name = _COLUMNAS.get(label)
+        name = _COLUMNAS.get(label) or ("um" if label in _UM else None)
         if name in ("descripcion", "cantidad", "um", "agrupador", "item", "precio", "subtotal"):
             if name in columns:
                 repeated.add(name)
@@ -38,6 +40,31 @@ def _header(row):
         return {k: v for k, v in columns.items() if k not in repeated}
 
 
+def _importe(cell, campo):
+    """Lee precios del original aunque estén en dólares; el ERP solo admite soles."""
+    valor = cell if isinstance(cell, str) else getattr(cell, "value", cell)
+    if type(valor) in (int, float):
+        numero = Decimal(str(valor))
+    else:
+        dato = _DIVISA.sub("", _texto(cell) if not isinstance(cell, str) else cell).strip()
+        if re.fullmatch(r"[+-]?\d{1,3}(?:\s\d{3})+(?:[.,]\d+)?", dato):
+            dato = re.sub(r"\s", "", dato)
+        if re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+\.\d+", dato):
+            dato = dato.replace(",", "")
+        elif re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+,\d+", dato):
+            dato = dato.replace(".", "")
+        elif re.fullmatch(r"[+-]?\d{1,3}([.,])\d{3}(?:\1\d{3})+", dato):
+            dato = re.sub(r"[.,]", "", dato)
+        elif re.fullmatch(r"[+-]?[1-9]\d{0,2}[.,]\d{3}", dato):
+            raise ValueError(f"{campo} ambiguo ({dato}).")
+        if not re.fullmatch(r"[+-]?(?:\d+|[0-9]*[.,]\d+)", dato):
+            raise ValueError(f"valor inválido en {campo} ({dato!r})")
+        numero = Decimal(dato.replace(",", "."))
+    if not numero.is_finite() or abs(numero) >= 10**14:
+        raise ValueError(f"valor fuera de rango en {campo}")
+    return format(numero, "f")
+
+
 def _prices(row, columns, quantity, usd):
     """Los importes solo aportan evidencia para deshacer una partida de 1 global."""
     values = {}
@@ -46,8 +73,8 @@ def _prices(row, columns, quantity, usd):
         if cell is None:
             continue
         try:
-            usd = usd or bool(_DOLARES.search(_texto(cell) + " " + cell.number_format))
-            values[name] = _numero(cell, name, usd=usd)
+            usd = usd or bool(_DOLARES.search(_texto(cell) + " " + getattr(cell, "number_format", "")))
+            values[name] = _importe(cell, name)
         except ValueError:
             return {}
     if "precio" in values:
@@ -104,7 +131,7 @@ def _sheet(sheet):
         # Una unidad ausente o errónea sigue contando al detectar duplicados.
         if unit and (row[columns["um"]].data_type == "e" or unit in ("-", "—") or unit.isdecimal()):
             unit = ""
-        lines.append(dict(descripcion=description, cantidad=quantity, um=unit,
+        lines.append(dict(descripcion=description, cantidad=quantity, um=unit.upper(),
                           agrupador=groups.partida(item, description, explicito=group),
                           **_prices(row, columns, quantity, usd)))
     if columns:
@@ -258,6 +285,11 @@ def apply_original(original, data):
                 change.update(cantidadERP=line["cantidad"], precioERP=line["precio"])
             changes.append(change)
             line.update(original_line)
+        if line.get("um"):
+            line["um"] = str(line["um"]).strip().upper()
+    for change in changes:
+        change["erp"] = str(change["erp"]).strip().upper()
+        change["original"] = str(change["original"]).strip().upper()
 
     data["unidades"] = dict(coincidencias=len(units), cambios=changes, sinCoincidencia=len(pending),
                             sinUsar=len(original["partidas"]) - len(units))

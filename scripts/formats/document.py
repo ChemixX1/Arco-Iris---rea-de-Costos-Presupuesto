@@ -1,9 +1,10 @@
 """Composición nativa en Word del modelo COM-FR-001, con sus medidas en puntos."""
 from decimal import Decimal
+import unicodedata
 
 from docx import Document
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
@@ -91,6 +92,19 @@ def fill(c, color):
     tag(c._tc.get_or_add_tcPr(), "shd", fill=color)
 
 
+def cell_borders(c, **edges):
+    props = c._tc.get_or_add_tcPr()
+    existing = props.find(qn("w:tcBorders"))
+    if existing is not None:
+        props.remove(existing)
+    borders = tag(props, "tcBorders")
+    for edge in ("top", "left", "bottom", "right"):
+        if edges.get(edge) == "nil":
+            tag(borders, edge, val="nil")
+        else:
+            tag(borders, edge, val="single", sz=4, color="000000")
+
+
 def cell(c, value, align=LEFT, size=8.5, bold=False, background=None, keep=False):
     c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
     p = c.paragraphs[0]
@@ -166,6 +180,21 @@ def amount(value):
     return f"{Decimal(value):,.{max(2, len(value.partition('.')[2]))}f}"
 
 
+def unit(value):
+    return str(value or "").strip().upper()
+
+
+def currency_sign(moneda):
+    text = unicodedata.normalize("NFD", moneda or "").encode("ascii", "ignore").decode().upper()
+    if "DOLAR" in text or "USD" in text or text.strip() in {"$", "US$"}:
+        return "US$"
+    return "S/"
+
+
+def money(value, moneda):
+    return f"{currency_sign(moneda)} {amount(value)}"
+
+
 def pricing(doc, data):
     t = table(doc, [36, 245, 34.5, 37.5, 61.5, 67.5], padding=3.5, vertical=0, indent=7.2)
     for c, label in zip(row(t, 15.25, True), ("ITEM", "DESCRIPCIÓN", "UND", "CANT", "P UNIT", "TOTAL")):
@@ -185,7 +214,7 @@ def pricing(doc, data):
                     cell(c, "", background="ECECEC", keep=True)
         cells = row(t, 13.9)
         for j, key in enumerate(("item", "descripcion", "um", "cantidad", "precio", "subtotal")):
-            value = item[key] if j < 3 else amount(item[key])
+            value = unit(item[key]) if key == "um" else item[key] if j < 3 else amount(item[key])
             # Evitar una única partida aislada al inicio de la página del resumen.
             cell(cells[j], value, (CENTER, LEFT, CENTER, CENTER, RIGHT, RIGHT)[j],
                  keep=indice == len(data["partidas"]) - 2)
@@ -209,18 +238,13 @@ def pricing(doc, data):
         cells = row(t, 14.4 if last else 15.15)
         lead, title = cells[0].merge(cells[1]), cells[2].merge(cells[4])
         if key in rates:
-            suffix = "%" if key in ("gastos", "igv") else " %"
-            label += f" ({rates[key]}{suffix})"
-        if not last:
-            borders = tag(lead._tc.get_or_add_tcPr(), "tcBorders")
-            tag(borders, "left", val="nil")
-            if key in ("gastos", "utilidad", "descuento"):
-                tag(borders, "bottom", val="nil")
-            if key in ("utilidad", "descuento"):
-                tag(borders, "top", val="nil")
+            label += f" ({rates[key]} %)" if key != "igv" else f" ({rates[key]}%)"
+        cell_borders(lead)
+        cell_borders(title)
+        cell_borders(cells[-1])
         cell(lead, legend if last else "", LEFT, 9, True, DARK if last else None, True)
         cell(title, label, CENTER, 9, True, "F2F2F2" if last else None, True)
-        cell(cells[-1], amount(totals[key]), RIGHT, 8.5, True, "FFF2CC" if last else None, True)
+        cell(cells[-1], money(totals[key], data["moneda"]), RIGHT, 8.5, True, "FFF2CC" if last else None, True)
     if data["letras"]:
         cells = row(t, 13.9)
         cell(cells[0].merge(cells[-1]), data["letras"], LEFT, 8.5, True, DARK, True)
@@ -236,21 +260,23 @@ def write_document(data, dest):
     letterhead(doc)
     doc.core_properties.title = f"Cotización {data['codigo']}"
     title = f["cotizacion"] or data["codigo"]
-    heading = para(doc, 0, 5, CENTER, True)
-    heading.paragraph_format.line_spacing = Pt(23)
+    heading = para(doc, 2, 8, CENTER, True)
+    heading.paragraph_format.line_spacing = Pt(22)
     text(heading, "COTIZACIÓN N° " + title, 16, True, True, underline=True)
-    p = para(doc, after=7.4, keep=True)
+    p = para(doc, after=10, keep=True)
     text(p, "Fecha: ", 11, True, True)
     text(p, f["fecha"], 11, italic=True, underline=True)
-    box = row(table(doc, [482], padding=6, vertical=3.6, indent=12.3))[0]
+    box = row(table(doc, [482], padding=8, vertical=4.2, indent=12.3))[0]
     for i, (key, label) in enumerate((("cliente", "CLIENTE"), ("ruc", "RUC"), ("direccion", "DIRECCIÓN"),
                                      ("solicitante", "ATENCIÓN"), ("descripcion", "ASUNTO"), ("codigo", "CAIM"))):
         p = box.add_paragraph() if i else box.paragraphs[0]
-        p.paragraph_format.line_spacing = Pt(14.4)
-        text(p, label + ": ", 11, True, True)
-        text(p, data["codigo"] if key == "codigo" else f[key] or "—", 11, italic=True)
-    text(para(doc, 25, 25.4, keep=True), "De nuestra consideración,")
-    p = para(doc, after=4, keep=True)
+        p.paragraph_format.line_spacing = Pt(15.2)
+        p.paragraph_format.space_after = Pt(1.4)
+        p.paragraph_format.tab_stops.add_tab_stop(Pt(78), WD_TAB_ALIGNMENT.LEFT)
+        text(p, label + ":", 11, True, True)
+        text(p, "\t" + (data["codigo"] if key == "codigo" else f[key] or "—"), 11, italic=True)
+    text(para(doc, 16, 8, keep=True), "De nuestra consideración,")
+    p = para(doc, after=12, keep=True)
     intro = "Le hacemos llegar nuestra cotización " + ("por el " if f["descripcion"].upper().startswith("SERVICIO ") else "para ")
     text(p, intro)
     text(p, f["descripcion"], italic=True)
@@ -258,45 +284,46 @@ def write_document(data, dest):
 
     def bullets(label, value, under=False, first=False):
         if under:
-            before, after = 19.5, 17.4
+            before, after = 14, 8
         elif first:
-            before, after = 27.3, 7
+            before, after = 16, 8
         else:
-            before, after = 23.5, 4
+            before, after = 14, 6
         text(para(doc, before, after, keep=True), label + ":", bold=True, underline=under)
         for line in (s.strip() for s in (value or "—").splitlines() if s.strip()):
-            p = para(doc, after=3.5)
+            p = para(doc, after=2.4)
             fmt = p.paragraph_format
-            fmt.left_indent = Pt(23)
-            fmt.first_line_indent = Pt(-13)
+            fmt.left_indent = Pt(22)
+            fmt.first_line_indent = Pt(-12)
             if value:
                 fmt.keep_together = True
                 p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-                fmt.tab_stops.add_tab_stop(Pt(23))
+                fmt.tab_stops.add_tab_stop(Pt(22))
                 text(p, "-", size=10).font.name = "Times New Roman"
                 text(p, "\t" + line.lstrip("•-– "))
             else:
                 text(p, "—")
 
     bullets("ALCANCE", f["alcance"] or f["descripcion"], True)
-    text(para(doc, 20, 17, keep=True), "PROPUESTA ECONÓMICA:", bold=True, underline=True)
-    text(para(doc, after=18, keep=True), "El presupuesto se contempla a suma alzada, según las siguientes partidas:")
+    text(para(doc, 16, 8, keep=True), "PROPUESTA ECONÓMICA:", bold=True, underline=True)
+    text(para(doc, after=10), "El presupuesto se contempla a suma alzada, según las siguientes partidas:")
     pricing(doc, data)
     for key, heading in (("incluye", "Arco Iris Maquiservicios EIRL proporcionará"),
                          ("aporta", "El cliente proporcionará"), ("consideraciones", "EXCLUSIONES")):
         bullets(heading, f[key], first=key == "incluye")
+    para(doc, before=8)
     bar = row(table(doc, [482], False, 4.25, 1), 16)[0]
     cell(bar, "Condiciones Comerciales:", LEFT, 11, True, "000000", True)
     for n, (key, label) in enumerate((("pago", "Forma de Pago"), ("validez", "Validez de la oferta"),
                                     ("inicio", "Inicio de obra"), ("entrega", "Tiempo de ejecución")), 1):
-        p = para(doc, 5.5 if n == 1 else 3.5, keep=True)
+        p = para(doc, 6 if n == 1 else 3.2, keep=True)
         p.paragraph_format.left_indent = Pt(5)
         text(p, f"{n}. {label}: ", bold=True)
         text(p, f[key] or "—")
     cierre = [line.strip() for line in f["cierre"].splitlines() if line.strip()]
     for i, line in enumerate(cierre):
         firma = i == len(cierre) - 1
-        text(para(doc, before=54 if i == 0 else 56.9 if firma else 3.5,
+        text(para(doc, before=22 if i == 0 else 16 if firma else 3.5,
                   align=CENTER if firma else LEFT, keep=True), line)
-    colocar_svg(para(doc, before=3, align=CENTER), FIRMA_SVG, 165)
+    colocar_svg(para(doc, before=4, align=CENTER), FIRMA_SVG, 165)
     doc.save(dest)

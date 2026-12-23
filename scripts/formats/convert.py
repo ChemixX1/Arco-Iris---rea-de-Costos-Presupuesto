@@ -136,9 +136,22 @@ def read_erp(source):
         })
 
 
+def uppercase_units(data):
+    for row in data.get("partidas") or []:
+        if row.get("um"):
+            row["um"] = str(row["um"]).strip().upper()
+    unidades = data.get("unidades")
+    if unidades:
+        for change in unidades.get("cambios") or []:
+            for key in ("erp", "original"):
+                if change.get(key):
+                    change[key] = str(change[key]).strip().upper()
+    return data
+
+
 def read_sources(source, original_path=None, report=None):
     if not original_path:
-        return read_erp(source)
+        return uppercase_units(read_erp(source))
     from original_units import apply_original, read_original
     original = read_original(original_path)
     if report:
@@ -146,7 +159,7 @@ def read_sources(source, original_path=None, report=None):
     data = read_erp(source)
     if report:
         report("units")
-    return apply_original(original, data)
+    return uppercase_units(apply_original(original, data))
 
 
 def export_pair(directory, data):

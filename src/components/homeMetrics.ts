@@ -30,7 +30,13 @@ export function parseReports(rows: QuoteReport[]): Report[] {
     }
     const amount = typeof r.amount === 'number' && Number.isFinite(r.amount) ? r.amount : null;
     const amountUsd = typeof r.amountUsd === 'number' && Number.isFinite(r.amountUsd) ? r.amountUsd : null;
-    return { ...r, amount, amountUsd, state: r.state.trim().toUpperCase(), dateKey, monthKey: monthKey(y, m - 1) };
+    const overhead = r.overheadPct ?? r.CostoIndirecto;
+    const profit = r.profitPct ?? r.Utilidad;
+    return {
+      ...r, amount, amountUsd, state: r.state.trim().toUpperCase(), dateKey, monthKey: monthKey(y, m - 1),
+      overheadPct: overhead == null || overhead === '' ? r.overheadPct : String(overhead),
+      profitPct: profit == null || profit === '' ? r.profitPct : String(profit),
+    };
   });
 }
 

@@ -145,9 +145,11 @@ class FormatTest(unittest.TestCase):
             self.assertEqual(len(table.columns), 6)
             self.assertIsNotNone(table.rows[0]._tr.trPr.find(qn('w:tblHeader')))
             self.assertEqual(table.rows[2].cells[-1].text, '1,000.00')
-            self.assertEqual(table.rows[-1].cells[-1].text, '1,125.00')
+            self.assertNotIn('S/', table.rows[2].cells[-1].text)
+            self.assertEqual(table.rows[-1].cells[-1].text, 'S/ 1,125.00')
             self.assertIn('Descuento', table.rows[-2].cells[-2].text)
             self.assertIn('SOLES', table.rows[-1].cells[0].text)
+            self.assertEqual(table.rows[2].cells[2].text, 'M2')
             self.assertIn('Más IGV 18%', [p.text for p in doc.paragraphs])
 
     def test_mismo_diseno_con_igv_y_cierre_editable(self):
@@ -172,10 +174,10 @@ class FormatTest(unittest.TestCase):
                 self.assertEqual(parrafos[-3:-1], ["Gracias por su atención.", "Saludos,"])
                 self.assertNotIn("Más IGV 18%", parrafos)
                 tabla = doc.tables[1]
-                self.assertEqual(tabla.rows[-4].cells[-1].text, "1,125.00")
+                self.assertEqual(tabla.rows[-4].cells[-1].text, "S/ 1,125.00")
                 self.assertEqual(tabla.rows[-3].cells[-2].text, "I.G.V. (18.00%)")
-                self.assertEqual(tabla.rows[-3].cells[-1].text, "202.50")
-                self.assertEqual(tabla.rows[-2].cells[-1].text, "1,327.50")
+                self.assertEqual(tabla.rows[-3].cells[-1].text, "S/ 202.50")
+                self.assertEqual(tabla.rows[-2].cells[-1].text, "S/ 1,327.50")
                 self.assertEqual(tabla.rows[-1].cells[0].text, data["letras"])
                 with ZipFile(path) as archivo:
                     xml = archivo.read("word/document.xml").replace(cliente.encode(), b"Cliente", 1)
@@ -196,6 +198,7 @@ class FormatTest(unittest.TestCase):
         tabla = Document(path).tables[1]
         self.assertEqual([r.cells[0].text for r in tabla.rows[1:3]], ["1", "2"])
         self.assertEqual(tabla.rows[3].cells[-2].text, "Costo Directo")
+        self.assertEqual(tabla.rows[3].cells[-1].text, "US$ 1,000.00")
         self.assertIn("DÓLARES", tabla.rows[-1].cells[0].text)
 
     def test_gloria_detection_assets_and_amount_in_words(self):

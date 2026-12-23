@@ -166,7 +166,6 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   aspect-ratio: 142 / 145;
   flex: none;
-  transform: translateZ(0);
 }
 
 .fm-company-logo {
@@ -179,6 +178,12 @@
   border: 0;
   background: #ffffff;
   box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.25);
+  transform: translateZ(0) scale(1);
+  transform-origin: center center;
+  backface-visibility: hidden;
+  will-change: transform;
+  isolation: isolate;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fm-company-logo img {
@@ -186,9 +191,10 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transform: scale(1);
-  transform-origin: center;
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  image-rendering: auto;
 }
 
 .fm-logos .fm-company-logo[data-fallback="true"] img,
@@ -238,12 +244,12 @@
   line-height: 1.2;
 }
 
-.fm-logos button:enabled:hover .fm-company-logo img {
-  transform: scale(1.04);
+.fm-logos button:enabled:hover .fm-company-logo {
+  transform: translateZ(0) scale(1.04);
 }
 
-.fm-logos button:enabled:active .fm-company-logo img {
-  transform: scale(0.985);
+.fm-logos button:enabled:active .fm-company-logo {
+  transform: translateZ(0) scale(0.985);
   transition-duration: 140ms;
 }
 
@@ -293,5 +299,5 @@
   .fm-logos { scroll-behavior: auto; }
   .fm-logo-slot, .fm-company-logo, .fm-arrow svg, .fm-profiles .fm-arrow { transition: none; }
   .fm-logo-ring circle { animation: none; }
-  .fm-logos button:enabled:is(:hover, :active) .fm-company-logo img { transform: none; }
+  .fm-logos button:enabled:is(:hover, :active) .fm-company-logo { transform: none; }
 }

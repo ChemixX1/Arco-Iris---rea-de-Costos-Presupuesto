@@ -50,6 +50,10 @@ export interface QuoteReport {
   area?: string | null;
   requester?: string | null;
   payment?: string | null;
+  overheadPct?: string | number | null;
+  profitPct?: string | number | null;
+  CostoIndirecto?: string | number | null;
+  Utilidad?: string | number | null;
   lines?: QuoteReportLine[];
 }
 
@@ -170,6 +174,7 @@ export interface QuotesAPI {
   onStage: (callback: (stage: QuoteProgressEvent) => void) => () => void;
   prepare: (file: File, options: QuoteOptions) => Promise<QuotePreparation>;
   send: (token: string, rates: Rates) => Promise<QuoteReceipt>;
+  lookup: (code: string) => Promise<QuoteReport | null>;
   detail: (code: string) => Promise<QuoteReport | null>;
   history(scope: 'dashboard'): Promise<QuoteReport[]>;
   history(scope?: 'recent'): Promise<QuoteReport[] | null>;

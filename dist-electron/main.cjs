@@ -211,7 +211,7 @@ async function run(request, report) {
         if (/ModuleNotFoundError|ImportError/.test(stderr)) {
           return reject(new Error("Faltan componentes de Python. Revisa las dependencias de Script Cotizaciones."));
         }
-        return reject(new Error(request.action === "send" ? "No se pudo confirmar el env\xEDo. Revisa la ficha en el ERP antes de reintentar." : "No se pudo ejecutar Cotizaciones. Revisa la instalaci\xF3n."));
+        return reject(new Error(request.action === "send" ? "No se pudo subir la cotizaci\xF3n al ERP." : "No se pudo ejecutar Cotizaciones. Revisa la instalaci\xF3n."));
       }
       try {
         const result = JSON.parse(out);
@@ -219,7 +219,7 @@ async function run(request, report) {
         if (!result.data) throw new Error();
         resolve(result.data);
       } catch {
-        reject(new Error(request.action === "send" ? "No se pudo confirmar el env\xEDo. Revisa la ficha en el ERP antes de reintentar." : "La respuesta de Cotizaciones no es v\xE1lida."));
+        reject(new Error(request.action === "send" ? "No se pudo subir la cotizaci\xF3n al ERP." : "La respuesta de Cotizaciones no es v\xE1lida."));
       }
     });
     if (report && child.stderr) {
@@ -369,6 +369,21 @@ function registerQuotes(getWindow) {
     checkSender(event);
     recent = { frame: event.senderFrame, rows };
     return rows;
+  });
+  import_electron2.ipcMain.handle("quotes:lookup", async (event, code) => {
+    checkSender(event);
+    if (typeof code !== "string" || !code.trim() || !(0, import_node_fs.existsSync)(connector)) return null;
+    const needle = code.trim().toUpperCase();
+    const rows = await run({ action: "history", scope: "dashboard", code: needle }).catch(() => []);
+    checkSender(event);
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const digits = needle.replace(/^CS-\d+-/, "").replace(/^0+/, "") || "0";
+    const matches = rows.filter((row) => {
+      const value = String(row.code ?? "").trim().toUpperCase();
+      const rowDigits = value.replace(/^CS-\d+-/, "").replace(/^0+/, "") || "0";
+      return value === needle || rowDigits === digits;
+    });
+    return matches.length === 1 ? matches[0] : matches[0] ?? null;
   });
   import_electron2.ipcMain.handle("quotes:detail", async (event, code) => {
     checkSender(event);
@@ -868,23 +883,45 @@ function findFormatPartner(name, ruc) {
 }
 
 // electron/formatArchive.ts
+var LEGAL_SUFFIX = /(SACA|SAA|SAC|SRL|EIRL|SA|SCRL)$/;
 function companyName(value) {
   const name = value.replace(/[<>:"/\\|?*\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 110).replace(/[ .]+$/g, "");
   if (!normalize(name) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
     throw new Error("No se identific\xF3 la empresa. Selecci\xF3nala antes de generar la cotizaci\xF3n.");
   return name.toUpperCase();
 }
+function stem(value) {
+  return normalize(value).replace(LEGAL_SUFFIX, "");
+}
+function uniqueMatch(entries, predicate, label) {
+  const matches = entries.filter(predicate);
+  if (matches.length > 1) throw new Error("Hay varias carpetas para " + label + " en 1 PROFORMAS.");
+  return matches[0];
+}
 async function companyFolder(root2, fields) {
-  const partner = findFormatPartner(fields.cliente, fields.ruc);
-  const preferred = companyName(partner?.label || fields.cliente);
+  const partner = findFormatPartner(fields.name || fields.cliente, fields.ruc) ?? findFormatPartner(fields.label || "", fields.ruc);
+  const preferred = companyName(fields.label || partner?.label || fields.cliente);
   const entries = (await (0, import_promises4.readdir)(root2, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-  const shortName = fields.cliente.replace(/\s+(?:S\.?\s*A(?:\.?\s*C|\.?\s*A)?|S\.?R\.?L|E\.?I\.?R\.?L)\.?$/i, "");
-  for (const value of [preferred, fields.cliente, partner?.name, shortName]) {
-    if (!value) continue;
+  const names = [fields.label, partner?.label, fields.name, partner?.name, fields.cliente, preferred].filter((value) => !!value?.trim());
+  for (const value of names) {
     const key = normalize(value);
-    const matches = entries.filter((name) => normalize(name) === key);
-    if (matches.length > 1) throw new Error("Hay varias carpetas para " + value + " en 1 PROFORMAS.");
-    if (matches.length) return matches[0];
+    const found = uniqueMatch(entries, (name) => normalize(name) === key, value);
+    if (found) return found;
+  }
+  for (const value of names) {
+    const key = stem(value);
+    if (key.length < 4) continue;
+    const found = uniqueMatch(entries, (name) => stem(name) === key, value);
+    if (found) return found;
+  }
+  for (const value of [fields.label, partner?.label, fields.name, partner?.name]) {
+    const key = normalize(value || "");
+    if (key.length < 5) continue;
+    const found = uniqueMatch(entries, (name) => {
+      const folder = normalize(name);
+      return folder === key || folder.includes(key) || stem(name).includes(stem(value || ""));
+    }, value);
+    if (found) return found;
   }
   return preferred;
 }
@@ -898,11 +935,15 @@ async function ensureFolder(folder) {
     return false;
   }
 }
-async function archiveQuote(root2, code, fields, temp, original) {
-  const match = /^CS-\d+-0*([1-9]\d*)$/i.exec(code);
+function quoteFolderName(code) {
+  const match = /^CS-\d+-0*([1-9]\d*)$/i.exec(code.trim());
   if (!match) throw new Error("No se pudo identificar el c\xF3digo CS del ERP.");
+  return code.trim().toUpperCase();
+}
+async function archiveQuote(root2, code, fields, temp, original, erpPdf) {
+  const folderName = quoteFolderName(code);
   const company = import_node_path4.default.join(root2, await companyFolder(root2, fields));
-  const folder = import_node_path4.default.join(company, match[1]);
+  const folder = import_node_path4.default.join(company, folderName);
   const created = [];
   const written = [];
   try {
@@ -911,16 +952,20 @@ async function archiveQuote(root2, code, fields, temp, original) {
     }
     const names = new Set((await (0, import_promises4.readdir)(folder)).map((name) => name.toLowerCase()));
     const book = original ? import_node_path4.default.parse(original) : void 0;
-    const sameFile = book && import_node_path4.default.relative(folder, book.dir) === "";
+    const erp = erpPdf ? import_node_path4.default.parse(erpPdf) : void 0;
+    const sameExcel = book && import_node_path4.default.relative(folder, book.dir) === "";
+    const samePdf = erp && import_node_path4.default.relative(folder, erp.dir) === "";
     for (let version = 1; version <= 999; version++) {
       const suffix = version === 1 ? "" : " (" + version + ")";
       const name = "COT " + code.toUpperCase() + suffix;
-      const excel = book && !sameFile && names.has(book.base.toLowerCase()) ? book.name + suffix + book.ext : book?.base;
+      const excel = book && !sameExcel && names.has(book.base.toLowerCase()) ? book.name + suffix + book.ext : book?.base;
+      const sourcePdf = erp && !samePdf && names.has(erp.base.toLowerCase()) ? erp.name + suffix + erp.ext : erp?.base;
       const files = [
         { src: import_node_path4.default.join(temp, "documento.docx"), dest: name + ".docx" },
         { src: import_node_path4.default.join(temp, "documento.pdf"), dest: name + ".pdf" }
       ];
-      if (original && excel && !sameFile) files.push({ src: original, dest: excel });
+      if (original && excel && !sameExcel) files.push({ src: original, dest: excel });
+      if (erpPdf && sourcePdf && !samePdf) files.push({ src: erpPdf, dest: sourcePdf });
       if (files.some((file) => names.has(file.dest.toLowerCase()))) continue;
       for (const file of files) {
         const dest = import_node_path4.default.join(folder, file.dest);
@@ -1165,6 +1210,9 @@ function registerFormats(getWindow) {
     }
     if (!fields.cliente || !fields.descripcion || !fields.fecha) throw new Error("Revisa que el PDF contenga el cliente, la fecha y el asunto del servicio.");
     if (fields.ruc && !/^\d{11}$/.test(fields.ruc)) throw new Error("El RUC debe tener 11 d\xEDgitos.");
+    const company = request.company;
+    if (!company || typeof company !== "object" || typeof company.ruc !== "string" || typeof company.label !== "string" || typeof company.name !== "string" || !company.label.trim() || company.label.length > 200 || company.name.length > 200 || company.ruc && !/^\d{11}$/.test(company.ruc))
+      throw new Error("Selecciona la empresa en los contenedores antes de generar la cotizaci\xF3n.");
     busy2 = true;
     try {
       if (!(await (0, import_promises5.lstat)(root2).catch(() => null))?.isDirectory())
@@ -1182,7 +1230,14 @@ function registerFormats(getWindow) {
         if (current !== draft || win.isDestroyed()) throw new Error("Sesi\xF3n finalizada.");
         win.webContents.send("formats:stage", "save");
         const original = draft.files.find((file) => file.kind === "Excel");
-        const result = await archiveQuote(root2, draft.data.codigo, fields, temp, original?.source);
+        const erpPdf = draft.files.find((file) => file.kind === "PDF");
+        const selected = request.company;
+        const result = await archiveQuote(root2, draft.data.codigo, {
+          cliente: fields.cliente,
+          ruc: selected?.ruc || fields.ruc,
+          label: selected?.label,
+          name: selected?.name
+        }, temp, original?.source, erpPdf?.source);
         const record = splitEntry(buildHistoryEntry(draft.data, fields, draft.files, result));
         let historyWarning;
         try {

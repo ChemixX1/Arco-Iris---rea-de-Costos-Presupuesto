@@ -47,7 +47,7 @@ function Lines({ lines = [], pending }: { lines?: QuoteReportLine[]; pending: bo
                 <td>{line.item || i + 1}</td>
                 <td>{line.codigo || '—'}</td>
                 <td>{line.descripcion}</td>
-                <td>{line.um}</td>
+                <td>{line.um.toLocaleUpperCase('es-PE')}</td>
                 <td>{formatNumber(line.cantidad, quantity)}</td>
                 <td>{formatNumber(line.precio, price)}</td>
                 <td>{line.subtotal != null ? formatNumber(line.subtotal, amount) : computed}</td>

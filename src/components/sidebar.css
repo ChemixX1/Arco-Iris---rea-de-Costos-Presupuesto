@@ -109,7 +109,10 @@
   height: 100%;
   pointer-events: none;
 }
-.sidebar-ring circle {
+.sidebar-curve button:not([aria-current]) .sidebar-ring {
+  display: none;
+}
+.sidebar-curve button[aria-current] .sidebar-ring circle {
   stroke-dasharray: 100;
   animation: ring-trace 680ms cubic-bezier(.35, .04, .2, 1) both;
 }
@@ -191,7 +194,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .home-sidebar, .sidebar-options, .home-sidebar button, .sidebar-brand, .sidebar-brand > svg { transition: none; }
-  .sidebar-ring circle { animation: none; }
+  .sidebar-curve button[aria-current] .sidebar-ring circle { animation: none; }
   .home-sidebar .sidebar-curve > *, .home-sidebar .sidebar-links button {
     transition: none;
     transform: none;

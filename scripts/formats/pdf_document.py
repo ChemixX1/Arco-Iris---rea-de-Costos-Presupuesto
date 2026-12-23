@@ -14,7 +14,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
 
-from document import amount
+from document import amount, money, unit
 from gloria_format import LOGO_SVG, FIRMA_SVG
 
 
@@ -105,27 +105,31 @@ def write_pdf(data, dest):
 
     f = data["fields"]
     story = [p("COTIZACIÓN N° " + (f["cotizacion"] or data["codigo"]), 16, True, True, TA_CENTER, underline=True),
-             gap(6), p("Fecha: " + f["fecha"], 11, italic=True), gap(9)]
+             gap(8), p("Fecha: " + f["fecha"], 11, italic=True), gap(10)]
     labels = (("cliente", "CLIENTE"), ("ruc", "RUC"), ("direccion", "DIRECCIÓN"),
               ("solicitante", "ATENCIÓN"), ("descripcion", "ASUNTO"), ("codigo", "CAIM"))
     box = []
     for key, label in labels:
         val = data["codigo"] if key == "codigo" else f[key] or "—"
-        box.append([p(label + ": " + val, italic=True)])
-    story += [grid(box, [482], [("BOX", (0, 0), (-1, -1), 0.6, colors.black),
-                                ("LEFTPADDING", (0, 0), (-1, -1), 6)]), gap(25),
-              p("De nuestra consideración,"), gap(15),
-              p("Le hacemos llegar nuestra cotización para " + f["descripcion"] + ", según el siguiente detalle:"), gap(18),
-              p("ALCANCE:", bold=True, underline=True), gap(10)]
+        box.append([p(label + ":", bold=True), p(val, italic=True)])
+    story += [grid(box, [78, 404], [("BOX", (0, 0), (-1, -1), 0.6, colors.black),
+                                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]), gap(16),
+              p("De nuestra consideración,"), gap(8),
+              p("Le hacemos llegar nuestra cotización para " + f["descripcion"] + ", según el siguiente detalle:"), gap(12),
+              p("ALCANCE:", bold=True, underline=True), gap(8)]
 
     def bullets(value):
         for line in (value or "—").splitlines():
             if line.strip():
-                story.extend([p("•  " + line.lstrip("•-– "), 11), gap(4)])
+                story.extend([p("-  " + line.lstrip("•-– "), 11), gap(2.4)])
 
     bullets(f["alcance"] or f["descripcion"])
-    story += [gap(16), p("PROPUESTA ECONÓMICA:", bold=True, underline=True), gap(9),
-              p("El presupuesto se contempla a suma alzada, según las siguientes partidas:"), gap(12)]
+    story += [gap(16), p("PROPUESTA ECONÓMICA:", bold=True, underline=True), gap(8),
+              p("El presupuesto se contempla a suma alzada, según las siguientes partidas:"), gap(10)]
     rows = [[p(s, 9, True, align=TA_CENTER, color="#FFFFFF") for s in
              ("ITEM", "DESCRIPCIÓN", "UND", "CANT", "P UNIT", "TOTAL")]]
     styles = [("GRID", (0, 0), (-1, -1), 0.4, colors.black),
@@ -139,7 +143,7 @@ def write_pdf(data, dest):
             rows.append([p(code, 8.5, True, align=TA_CENTER), p(item["agrupador"], 8.5, True), "", "", "", ""])
             styles.extend([("SPAN", (1, idx), (5, idx)), ("BACKGROUND", (0, idx), (-1, idx), colors.HexColor("#ECECEC"))])
         rows.append([p(item["item"], 8.5, align=TA_CENTER), p(item["descripcion"], 8.5),
-                     p(item["um"], 8.5, align=TA_CENTER),
+                     p(unit(item["um"]), 8.5, align=TA_CENTER),
                      *[numeric(amount(item[k]), width) for k, width in
                        zip(("cantidad", "precio", "subtotal"), (37.5, 61.5, 67.5))]])
     totals = data["totales"]
@@ -155,9 +159,9 @@ def write_pdf(data, dest):
         idx = len(rows)
         rate = data.get("porcentajes", {}).get(key)
         if rate:
-            label += " (" + rate + "%)"
+            label += " (" + rate + " %)" if key != "igv" else " (" + rate + "%)"
         rows.append(["", "", p(label, 9, True, align=TA_CENTER), "", "",
-                     p(amount(totals[key]), 8.5, True, align=TA_RIGHT)])
+                     p(money(totals[key], data.get("moneda", "")), 8.5, True, align=TA_RIGHT)])
         styles.extend([("SPAN", (0, idx), (1, idx)), ("SPAN", (2, idx), (4, idx))])
         if key == lines[-1][0]:
             styles.append(("BACKGROUND", (2, idx), (4, idx), colors.HexColor("#F2F2F2")))
@@ -178,15 +182,15 @@ def write_pdf(data, dest):
         story += [gap(7), p("Más IGV " + data.get("porcentajes", {}).get("igv", "18") + "%", 13, True, align=TA_CENTER)]
     for key, label in (("incluye", "Arco Iris Maquiservicios EIRL proporcionará:"),
                        ("aporta", "El cliente proporcionará:"), ("consideraciones", "EXCLUSIONES:")):
-        story += [gap(20), p(label, bold=True), gap(6)]
+        story += [gap(14), p(label, bold=True), gap(6)]
         bullets(f[key])
     story += [gap(12), grid([[p("Condiciones Comerciales:", 11, True, color="#FFFFFF")]], [482],
-                             [("BACKGROUND", (0, 0), (-1, -1), colors.black)]), gap(6)]
+                             [("BACKGROUND", (0, 0), (-1, -1), colors.black)]), gap(8)]
     for n, (key, label) in enumerate((("pago", "Forma de Pago"), ("validez", "Validez de la oferta"),
                                       ("inicio", "Inicio de obra"), ("entrega", "Tiempo de ejecución")), 1):
-        story += [p(f"{n}. {label}: " + (f[key] or "—")), gap(3)]
-    for line in f["cierre"].splitlines():
-        story += [gap(15), p(line)]
+        story += [p(f"{n}. {label}: " + (f[key] or "—")), gap(3.2)]
+    for i, line in enumerate(f["cierre"].splitlines()):
+        story += [gap(22 if i == 0 else 16), p(line, align=TA_CENTER if i else TA_LEFT)]
     iw, ih = ImageReader(signature).getSize()
     signature.seek(0)
     from reportlab.platypus import Image

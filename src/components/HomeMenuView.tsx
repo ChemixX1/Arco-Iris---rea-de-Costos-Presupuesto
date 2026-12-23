@@ -7,6 +7,8 @@ import invoiceIcon from '@iconify-icons/hugeicons/invoice-03';
 import clipboardIcon from '@iconify-icons/hugeicons/clipboard-check';
 import folderIcon from '@iconify-icons/hugeicons/folder-kanban';
 import fileEditIcon from '@iconify-icons/hugeicons/file-edit';
+import warehouseIcon from '@iconify-icons/hugeicons/warehouse';
+import shelfDocument from '../../shelf-ui/index.html?raw';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/500.css';
 import '@fontsource/outfit/600.css';
@@ -42,9 +44,9 @@ function initialDarkMode() {
     return false;
   }
 }
-const EMPTY_AREA_SLOTS = 4;
+const AREA_SLOTS = 5;
 
-const NAV_MODULES = [
+const COST_MODULES = [
   { id: 'dashboard', label: 'Inicio', icon: homeIcon },
   { id: 'quotes', label: 'Cotizaciones', icon: invoiceIcon },
   { id: 'orders', label: 'Órdenes', icon: clipboardIcon },
@@ -52,8 +54,17 @@ const NAV_MODULES = [
   { id: 'formats', label: 'Formato', icon: fileEditIcon },
 ] as const;
 
+const LOGISTICS_MODULES = [
+  { id: 'warehouse', label: 'Almacén', icon: warehouseIcon },
+] as const;
+
 export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
   const [activeNav, setActiveNav] = useState<SidebarSectionId>('dashboard');
+  const areas = [
+    { title: user.area, color: '#005bff', entry: 'quotes', modules: COST_MODULES },
+    { title: 'Área de Logística', color: '#00e762', entry: 'warehouse', modules: LOGISTICS_MODULES },
+  ] as const;
+  const activeArea = activeNav === 'warehouse' ? areas[1] : areas[0];
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const toggleLabel = isSidebarCollapsed ? 'Mostrar panel de opciones' : 'Ocultar panel de opciones';
   const [dark, setDark] = useState(initialDarkMode);
@@ -110,25 +121,28 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
             <div className="flex min-h-0 flex-1 overflow-hidden">
               <nav className="sidebar-rail" aria-label="Áreas">
                 <div className="sidebar-curve">
-                  <button
-                    type="button"
-                    title={user.area}
-                    aria-label={user.area}
-                    aria-controls="explora-menu"
-                    aria-expanded={!isSidebarCollapsed}
-                    aria-current="true"
-                    onClick={() => {
-                      setIsSidebarCollapsed(false);
-                      selectSection('quotes');
-                    }}
-                  >
-                    <svg key={selection} className="sidebar-ring" viewBox="0 0 52 52" aria-hidden="true">
-                      <circle cx="26" cy="26" r="24" fill="none" stroke="#005bff"
-                        strokeWidth="3.8" strokeLinecap="round" pathLength="100" />
-                    </svg>
-                    <ArcoIrisLogo className="sidebar-rainbow" />
-                  </button>
-                  {Array.from({ length: EMPTY_AREA_SLOTS }, (_, index) => (
+                  {areas.map(area => (
+                    <button
+                      key={area.entry}
+                      type="button"
+                      title={area.title}
+                      aria-label={area.title}
+                      aria-controls="explora-menu"
+                      aria-expanded={activeArea === area && !isSidebarCollapsed}
+                      aria-current={activeArea === area ? 'true' : undefined}
+                      onClick={() => {
+                        setIsSidebarCollapsed(false);
+                        selectSection(area.entry);
+                      }}
+                    >
+                      <svg key={activeArea === area ? selection : 'idle'} className="sidebar-ring" viewBox="0 0 52 52" aria-hidden="true">
+                        <circle cx="26" cy="26" r="24" fill="none" stroke={area.color}
+                          strokeWidth="3.8" strokeLinecap="round" pathLength="100" />
+                      </svg>
+                      <ArcoIrisLogo className="sidebar-rainbow" />
+                    </button>
+                  ))}
+                  {Array.from({ length: AREA_SLOTS - areas.length }, (_, index) => (
                     <span key={index} className="sidebar-empty-area" aria-hidden="true">
                       <ArcoIrisLogo className="sidebar-rainbow" />
                     </span>
@@ -137,9 +151,9 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
               </nav>
 
               <div className="sidebar-options" id="explora-menu" inert={isSidebarCollapsed}>
-                <h2 className="sidebar-heading" id="area-title">{user.area}</h2>
+                <h2 className="sidebar-heading" id="area-title">{activeArea.title}</h2>
                 <nav className="dark-scroll sidebar-links" aria-labelledby="area-title">
-                  {NAV_MODULES.map(mod => (
+                  {activeArea.modules.map(mod => (
                     <button
                       key={mod.id}
                       type="button"
@@ -193,6 +207,9 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
               <QuotesView active={activeNav === 'quotes'} />
 
               <FormatsView active={activeNav === 'formats'} />
+              {activeNav === 'warehouse' && (
+                <iframe title="Almacén · Shelf" srcDoc={shelfDocument} className="min-h-0 w-full flex-1 border-0" />
+              )}
             </main>
           </div>
         </div>

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "../shelf-ui";
+@source not "../public/shelf";
 
 @layer base {
   * {

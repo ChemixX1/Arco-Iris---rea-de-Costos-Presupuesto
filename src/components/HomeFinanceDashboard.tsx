@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ListFilter, RefreshCw, Search, WifiOff, X } from 'lucide-react';
+import { normalize } from '../data/partners';
 import { findPartner, isGloria } from '../data/partners';
 import { getCompanyLogo } from './formats/companyLogos';
 import type { QuoteReport } from '../quotes';
@@ -653,6 +654,98 @@ function ErpSetup({ close, connected }: { close: () => void; connected: () => vo
   );
 }
 
+function CompanySearch({
+  companies,
+  selected,
+  onSelect,
+  onClear,
+}: {
+  companies: { id: string; name: string; label: string; ruc?: string }[];
+  selected?: { id: string; label: string };
+  onSelect: (company: { id: string; name: string; label: string; ruc?: string }) => void;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrap = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const expanded = open || !!selected;
+  const term = normalize(query);
+  const matches = companies.filter(company => !term ||
+    [company.label, company.name, company.ruc ?? ''].some(value => normalize(value).includes(term))).slice(0, 8);
+
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  return (
+    <div className="hm-company-search" data-open={expanded} ref={wrap}>
+      {!expanded ? (
+        <button type="button" className="hm-search-toggle" aria-label="Buscar empresa" title="Buscar empresa"
+          onClick={() => setOpen(true)}>
+          <Search size={16} />
+        </button>
+      ) : (
+        <>
+          <Search size={16} aria-hidden="true" />
+          {selected && !open ? (
+            <button type="button" className="hm-search-selected" onClick={() => setOpen(true)}>
+              {selected.label}
+            </button>
+          ) : (
+            <input
+              ref={input}
+              type="search"
+              value={query}
+              placeholder="Buscar empresa"
+              aria-label="Buscar empresa"
+              onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Escape') {
+                  setOpen(false);
+                  setQuery('');
+                }
+                if (event.key === 'Enter' && matches[0]) {
+                  event.preventDefault();
+                  onSelect(matches[0]);
+                  setQuery('');
+                  setOpen(false);
+                }
+              }}
+            />
+          )}
+          <button type="button" className="hm-search-clear" aria-label="Quitar filtro de empresa"
+            onClick={() => { setQuery(''); setOpen(false); onClear(); }}>
+            <X size={15} />
+          </button>
+        </>
+      )}
+      {open && (
+        <ul className="hm-search-menu" role="listbox" aria-label="Empresas">
+          {matches.length ? matches.map(company => (
+            <li key={company.id} role="presentation">
+              <button type="button" role="option" aria-selected={selected?.id === company.id}
+                onClick={() => { onSelect(company); setQuery(''); setOpen(false); }}>
+                <span>{company.label}</span>
+                {company.ruc && <small>{company.ruc}</small>}
+              </button>
+            </li>
+          )) : <li className="hm-search-empty">Sin coincidencias</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
   const { snapshot, error, busy, refresh } = useReports();
   const [period, setPeriod] = useState<Period>('Este año');
@@ -661,11 +754,17 @@ export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
   const [showPortfolio, setShowPortfolio] = useState(false);
   const [showErpSetup, setShowErpSetup] = useState(false);
   const [visibleRows, setVisibleRows] = useState(5);
+  const [company, setCompany] = useState<{ id: string; name: string; label: string; ruc?: string }>();
 
   const portfolio = useMemo(() => buildPortfolio(snapshot?.rows ?? []), [snapshot]);
+  const scopedRows = useMemo(() => {
+    const rows = snapshot?.rows ?? [];
+    if (!company) return rows;
+    return rows.filter(row => portfolio.ids.get(row) === company.id);
+  }, [snapshot, portfolio, company]);
   const data = useMemo(
-    () => snapshot && summarize(snapshot.rows, period, snapshot.at, stateFilter),
-    [snapshot, period, stateFilter],
+    () => snapshot && summarize(scopedRows, period, snapshot.at, stateFilter),
+    [snapshot, scopedRows, period, stateFilter],
   );
   const loadingAmounts = !!data?.pending;
   const activeYear = (snapshot?.at ?? new Date()).getFullYear();
@@ -697,7 +796,7 @@ export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
     },
     {
       title: 'Cartera de clientes',
-      value: formatCount(portfolio.entries.length),
+      value: formatCount(company ? 1 : portfolio.entries.length),
       open: 'portfolio',
     },
   ];
@@ -734,16 +833,12 @@ export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
             onChange={handlePeriodChange}
           />
 
-          <button
-            type="button"
-            className="hm-refresh"
-            onClick={() => void refresh()}
-            disabled={busy}
-            aria-label="Actualizar"
-            title="Actualizar"
-          >
-            <RefreshCw size={16} className={busy ? 'animate-spin' : ''} />
-          </button>
+          <CompanySearch
+            companies={portfolio.entries}
+            selected={company}
+            onSelect={next => { setCompany(next); setVisibleRows(5); }}
+            onClear={() => { setCompany(undefined); setVisibleRows(5); }}
+          />
         </div>
       </div>
 

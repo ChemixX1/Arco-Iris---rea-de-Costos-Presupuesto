@@ -9,7 +9,7 @@ const steps: Record<Step, [string, string]> = {
   structure: ['Estructura', 'Revisa los encabezados de las partidas y comprueba que cada concepto tenga cantidad, unidad y precio unitario.'],
   validate: ['Validación', 'Compara cantidad por precio unitario con el parcial de cada partida. Revisa los redondeos y los totales.'],
   erp: ['Preparación del envío', 'Comprueba el acceso al ERP y verifica que la cotización de destino corresponda al cliente.'],
-  send: ['Envío', 'Antes de reintentar, actualiza el historial y comprueba en el ERP si la cotización ya se registró para evitar duplicados.'],
+  send: ['Envío', 'Si la subida no terminó, revisa la conexión y vuelve a preparar el envío.'],
 };
 
 // Solo las categorías y recomendaciones predefinidas salen del equipo.
@@ -47,7 +47,7 @@ const cases: [RegExp, string, string][] = [
   [/diferencias entre los importes|importes no cuadran|descuadre|totales|subtotal no coincide/i, 'Diferencia de importes', steps.validate[1]],
   [/red de la empresa|acceso al ERP|ERP rechazó|ERP respondió/i, 'Conexión con el ERP',
     'Comprueba la red de la empresa y actualiza el historial para verificar el acceso antes de preparar otra vez.'],
-  [/sin confirmar|pendiente de verificar|antes de reintentar|confirmar el envío/i, 'Envío pendiente de verificación', steps.send[1]],
+  [/no se pudo subir|sin confirmar|confirmar el envío/i, 'Envío no completado', steps.send[1]],
   [/hoja|pestaña/i, 'Hoja de Excel',
     'Verifica el nombre de la hoja que contiene las partidas y que sea visible en el libro.'],
   [/celda|cantidad|precio unitario|valor inválido/i, 'Datos numéricos o formato',
@@ -71,9 +71,7 @@ function describe(step: Step, error: string, file?: File) {
 export function useQuoteHelp(step: Step, error?: string, file?: File) {
   const issue = error ? describe(step, error, file) : null;
   // Solo se pide orientación si el problema sigue presente después de intentar la reparación.
-  // Un envío incierto siempre muestra la indicación local de verificar antes de reintentar.
-  const question = step === 'send' || /sin confirmar|pendiente de verificar|antes de reintentar/i.test(error ?? '')
-    ? undefined : issue?.question;
+  const question = issue?.question;
   const [result, setResult] = useState<{ question: string; answer?: string }>();
 
   useEffect(() => {

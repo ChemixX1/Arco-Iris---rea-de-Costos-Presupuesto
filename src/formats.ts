@@ -48,6 +48,7 @@ export interface FormatRequest {
   id: string;
   fields: Fields;
   conservarImportes?: boolean;
+  company?: { ruc: string; label: string; name: string };
 }
 
 export interface FormatFieldChange {

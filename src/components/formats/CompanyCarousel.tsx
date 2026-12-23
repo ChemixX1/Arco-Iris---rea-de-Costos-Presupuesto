@@ -269,7 +269,7 @@ const CompanyOptions = memo(function CompanyOptions({ matches, selected }: {
         <span className="fm-logo-slot" aria-hidden="true">
           <span className="fm-company-logo" data-company={company.slug} data-fallback={!logoUrl}>
             <img src={logoUrl || arcoirisLogo} alt="" width={124} height={124} loading={index < 10 ? 'eager' : 'lazy'}
-              decoding="async" draggable={false} />
+              decoding="sync" draggable={false} />
           </span>
           {isSelected && (
             <svg className="fm-logo-ring" viewBox="0 0 100 100">
