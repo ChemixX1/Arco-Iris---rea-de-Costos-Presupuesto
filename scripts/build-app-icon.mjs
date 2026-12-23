@@ -27,22 +27,16 @@ function buildIconSvg(logo) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="72" ry="72" fill="#000000"/>
-  <svg x="36" y="118" width="440" height="215" viewBox="${logo.viewBox}" preserveAspectRatio="xMidYMid meet">
+  <svg x="10" y="128" width="492" height="148" viewBox="112 90 400 100" preserveAspectRatio="xMidYMid meet">
     <defs>
       <clipPath id="rainbow-clip"><path d="${logo.rainbowClipD}"/></clipPath>
       ${gradients}
     </defs>
-    <g>
+    <g transform="translate(176 154) scale(1.72) translate(-176 -154)">
       ${logo.greyBars.map((bar, index) => `<path d="${bar.d}" fill="${onDarkBars[index]}"/>`).join('\n      ')}
     </g>
     <g clip-path="url(#rainbow-clip)">
       ${logo.rainbowBands.map((band) => `<path d="${band.d}" fill="url(#${band.id})"/>`).join('\n      ')}
-    </g>
-    <g fill="#FFFFFF">
-      ${logo.arcoIrisLetters.map((letter) => `<path d="${letter.d}"/>`).join('\n      ')}
-    </g>
-    <g fill="#CBD5E1">
-      ${logo.maquiserviciosLetters.map((letter) => `<path d="${letter.d}"/>`).join('\n      ')}
     </g>
   </svg>
 </svg>

@@ -9,6 +9,11 @@ function appIconPath() {
   return appIconCandidates().find(candidate => existsSync(candidate));
 }
 
+app.setName('Arco Iris');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('pe.arcoiris.costos');
+}
+
 // Garantiza reproducción automática del sonido de intro sin bloqueo de gesto de usuario en Chromium
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -72,6 +77,7 @@ function createSplashWindow() {
     alwaysOnTop: true,
     backgroundColor: '#000000',
     autoHideMenuBar: true,
+    title: 'Arco Iris',
     icon: appIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -113,6 +119,7 @@ function createMainWindow() {
     frame: false,
     backgroundColor: '#000000',
     autoHideMenuBar: true,
+    title: 'Arco Iris',
     icon: appIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

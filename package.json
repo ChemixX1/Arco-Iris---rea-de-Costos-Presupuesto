@@ -2,7 +2,7 @@
   "name": "arco-iris-plataforma",
   "private": true,
   "version": "1.0.0",
-  "description": "Plataforma de Automatización Documental - Arco Iris Maquiservicios",
+  "description": "Arco Iris",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "build:shelf": "node shelf-ui/build.mjs",
@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "pe.arcoiris.costos",
-    "productName": "Arco Iris Costos",
+    "productName": "Arco Iris",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -73,10 +73,10 @@
           ]
         }
       ],
-      "artifactName": "ArcoIris-Costos.exe"
+      "artifactName": "ArcoIris.exe"
     },
     "portable": {
-      "artifactName": "ArcoIris-Costos.exe"
+      "artifactName": "ArcoIris.exe"
     }
   },
   "dependencies": {
