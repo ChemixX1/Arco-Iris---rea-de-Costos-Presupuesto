@@ -4,6 +4,27 @@ interface Window {
   electronAPI?: {
     formats: import('./formats').FormatsAPI;
     quotes: import('./quotes').QuotesAPI;
+    updates: {
+      status: () => Promise<{
+        state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+        version?: string;
+        percent?: number;
+        message?: string;
+      }>;
+      check: () => Promise<{
+        state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+        version?: string;
+        percent?: number;
+        message?: string;
+      }>;
+      install: () => Promise<void>;
+      onStatus: (callback: (status: {
+        state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+        version?: string;
+        percent?: number;
+        message?: string;
+      }) => void) => () => void;
+    };
     platform: string;
     isSplash: boolean;
     finishSplash: () => Promise<void>;

@@ -91,6 +91,11 @@ function useReports() {
     try {
       const api = window.electronAPI?.quotes;
       if (!api) throw new Error('Abre la aplicación de escritorio para consultar el ERP.');
+      const status = await api.status();
+      if (!status.python) throw new Error('No se encontró Python 3.12 para conectar con el ERP.');
+      if (!status.connector) throw new Error('El conector del ERP no está instalado. Falta envio_directo.py.');
+      if (!status.erpReachable) throw new Error('No se pudo alcanzar el ERP en la red de la empresa.');
+      if (!status.credentials) throw new Error('Falta configurar el acceso al ERP para este usuario de Windows.');
       const rawRows = await api.history('dashboard');
       const rows = parseReports(rawRows);
       const at = new Date();
@@ -753,6 +758,9 @@ export function HomeFinanceDashboard({ firstName }: { firstName: string }) {
   const [detail, setDetail] = useState<Detail>();
   const [showPortfolio, setShowPortfolio] = useState(false);
   const [showErpSetup, setShowErpSetup] = useState(false);
+  useEffect(() => {
+    if (error.includes('Falta configurar el acceso al ERP')) setShowErpSetup(true);
+  }, [error]);
   const [visibleRows, setVisibleRows] = useState(5);
   const [company, setCompany] = useState<{ id: string; name: string; label: string; ruc?: string }>();
 

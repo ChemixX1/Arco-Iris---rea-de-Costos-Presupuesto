@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { registerQuotes } from './quotes';
 import { registerFormats } from './formats';
+import { registerUpdates } from './updates';
+import { migrateGeminiKey, runGeminiMigrateHelper } from './quoteAssistant';
 import { appIconCandidates, uiIndexPath } from './paths';
 
 function appIconPath() {
@@ -12,6 +14,10 @@ function appIconPath() {
 app.setName('Arco Iris');
 if (process.platform === 'win32') {
   app.setAppUserModelId('pe.arcoiris.costos');
+}
+
+if (process.argv.includes('--arco-migrate-gemini')) {
+  void runGeminiMigrateHelper();
 }
 
 // Garantiza reproducción automática del sonido de intro sin bloqueo de gesto de usuario en Chromium
@@ -200,9 +206,12 @@ ipcMain.handle('splash:finished', (event) => {
   }
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  if (process.argv.includes('--arco-migrate-gemini')) return;
+  await migrateGeminiKey().catch(() => {});
   registerQuotes(() => mainWindow);
   registerFormats(() => mainWindow);
+  registerUpdates(() => mainWindow);
   startLaunch();
 
   app.on('activate', () => {

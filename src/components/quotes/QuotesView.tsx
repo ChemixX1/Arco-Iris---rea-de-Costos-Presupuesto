@@ -12,8 +12,8 @@ import { useQuoteHelp } from './quoteHelp';
 import { LocalSummary, QuoteActivity, RepairSummary, useQuoteActivity } from './QuoteActivity';
 import { QuoteUpload, type UploadPhase } from './QuoteUpload';
 import { QuoteProgress } from './QuoteProgress';
-import { QuoteFlowDialog } from './QuoteFlowDialog';
-import type { QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteReview, QuoteResolution, QuoteModalOptions } from '../../quotes';
+import { QuoteCompleteDialog, QuoteFlowDialog } from './QuoteFlowDialog';
+import type { QuoteOptions, QuotePreview, Rates, RequiredQuoteOptions, QuoteResolution, QuoteModalOptions, LineChoice } from '../../quotes';
 import { activeEntry, addEntry, emptyDestination, validRate, type Entry } from './quoteQueue';
 import { excelExtensions, isExcel, isMissingConnector } from '../../quotes';
 import { FileArt } from './FileArt';
@@ -81,11 +81,9 @@ function QuotesPanel({ active }: { active: boolean }) {
   const activity = useQuoteActivity();
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [previewNames, setPreviewNames] = useState({ pdf: '', excel: '' });
-  const [flow, setFlow] = useState<(Attempt & {
-    required?: RequiredQuoteOptions;
-    review?: QuoteReview;
-    preview?: QuotePreview;
-  }) | null>(null);
+  const [flow, setFlow] = useState<(Attempt & { required: RequiredQuoteOptions }) | null>(null);
+  const [askComplete, setAskComplete] = useState(false);
+  const completeChoice = useRef<LineChoice>('replace');
   const [working, setWorking] = useState(false);
   const [upload, setUpload] = useState<UploadPhase>();
   const running = working || !!upload;
@@ -177,9 +175,41 @@ function QuotesPanel({ active }: { active: boolean }) {
     return isMissingConnector(text) ? 'El envío al ERP no está disponible. No se envió la cotización.' : text;
   }
 
+  function destinationReady() {
+    if (mode==='completar' && erpCode.trim() && !validErpCode(erpCode)) {
+      warn('Revisa el código ERP.');
+      codeInputRef.current?.focus({ preventScroll: true });
+      return false;
+    }
+    if (inDollars && !validRate(rate)) {
+      notify(rate.trim() ? 'El tipo de cambio debe estar entre 0,10 y 10, con hasta 10 decimales.' : 'Indica cuántos soles equivalen a un dólar.');
+      rateInputRef.current?.focus();
+      return false;
+    }
+    if (!validPercent(overheadPct) || !validPercent(profitPct)) {
+      warn('Gastos generales y utilidad deben ser porcentajes entre 0 y 100.');
+      return false;
+    }
+    return true;
+  }
+
   function startPreparation() {
     notify('');
-    if (next) void prepare(next.file);
+    if (!next || running || flow || askComplete) return;
+    if (!destinationReady()) return;
+    if (mode === 'completar') {
+      setAskComplete(true);
+      return;
+    }
+    completeChoice.current = 'replace';
+    void prepare(next.file);
+  }
+
+  function chooseComplete(choice: LineChoice) {
+    if (!next || (choice !== 'replace' && choice !== 'keep')) return;
+    completeChoice.current = choice;
+    setAskComplete(false);
+    void prepare(next.file);
   }
 
   function applyErpRates(report: {
@@ -223,20 +253,7 @@ function QuotesPanel({ active }: { active: boolean }) {
     if (!api) return warn(desktopMessage);
     if (running || (!keepFlow && flow) || next?.file !== file) return;
     setSelectedFile(file);
-    if (mode==='completar' && erpCode.trim() && !validErpCode(erpCode)) {
-      warn('Revisa el código ERP.');
-      codeInputRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    if (inDollars && !validRate(rate)) {
-      notify(rate.trim() ? 'El tipo de cambio debe estar entre 0,10 y 10, con hasta 10 decimales.' : 'Indica cuántos soles equivalen a un dólar.');
-      rateInputRef.current?.focus();
-      return;
-    }
-    if (!validPercent(overheadPct) || !validPercent(profitPct)) {
-      warn('Gastos generales y utilidad deben ser porcentajes entre 0 y 100.');
-      return;
-    }
+    if (!destinationReady()) return;
     const options:QuoteOptions={
       ...settings,resolution,mode,erpCode:mode==='completar'?erpCode.trim():'', ruc:'',
       ...(mode === 'crear' && { company: company.trim() }),
@@ -249,8 +266,19 @@ function QuotesPanel({ active }: { active: boolean }) {
     activity.start(file);
     update(file,'reading');
     try {
-      const data=await api.prepare(file,options);
+      let data=await api.prepare(file,options);
       activity.setRepair(data.repair);
+      if ('review' in data) {
+        const choice = completeChoice.current === 'keep' ? 'keep' : 'replace';
+        resolution = {
+          key: data.review.key,
+          choices: data.review.conflicts.map(() => choice),
+        };
+        options.resolution = resolution;
+        activity.advance('erp', 'active', choice === 'keep' ? 'Completando partidas faltantes' : 'Reemplazando partidas');
+        data = await api.prepare(file, options);
+        activity.setRepair(data.repair);
+      }
       if ('local' in data) {
         activity.setLocal(data.local);
         activity.advance('erp', 'unavailable', 'Falta el conector del ERP');
@@ -271,14 +299,11 @@ function QuotesPanel({ active }: { active: boolean }) {
         return;
       }
       if ('review' in data) {
-        activity.advance('erp', 'paused', 'Revisar coincidencias con el ERP');
-        update(file,'pending');
-        setFlow({ file, settings, resolution, review: data.review });
-        return;
+        throw new Error('No se pudieron aplicar las partidas pendientes.');
       }
       if (inDollars && (Number(data.conversionRate) !== Number(options.rate)
           || (data.previous < data.count && data.conversion?.lines.length !== data.count - data.previous))) {
-        throw new Error('No se pudo confirmar la conversión a soles. Revisa el tipo de cambio y vuelve a preparar el envío.');
+        throw new Error('No se pudo confirmar la conversión a soles. Revisa el tipo de cambio y vuelve a subir la cotización.');
       }
       if (mode === 'completar' && data.erpRates?.length >= 2) {
         applyErpRates({ overheadPct: data.erpRates[0], profitPct: data.erpRates[1] });
@@ -287,25 +312,29 @@ function QuotesPanel({ active }: { active: boolean }) {
         activity.advance('erp', 'skipped', 'Cotización ya registrada');
         update(file, data.kept ? 'kept' : 'done', data.code);
         setDraft(emptyDestination(mode));
-      } else {
-        activity.advance('erp', 'paused');
-        update(file, 'pending');
+        setWorking(false);
+        return;
       }
-      setFlow({ file, settings, resolution, preview: data });
+      activity.advance('erp', 'done');
+      setUpload('sending');
+      setWorking(false);
+      await uploadQuote(file, data);
+      return;
     } catch(err) {
       const reason = detail(err);
       activity.fail(reason);
       notify(reason);
       update(file,'error');
       setFlow(null);
+      setUpload(undefined);
     } finally {setWorking(false);}
   }
 
-  async function send(rates:Rates) {
+  async function uploadQuote(file: File, data: QuotePreview) {
     const api=window.electronAPI?.quotes;
-    if(!api || !flow?.preview || running) return;
-    const {file, preview: data}=flow;
-    setFlow(null);
+    if(!api) return warn(desktopMessage);
+    const same = data.erpRates.every((value, index) => value === data.fileRates[index]);
+    const rates: Rates = same || completeChoice.current === 'keep' ? 'erp' : 'file';
     activity.advance('send');
     setUpload('sending');
     setWorking(true);
@@ -335,8 +364,13 @@ function QuotesPanel({ active }: { active: boolean }) {
     if(!active && !working) {
       setUpload(undefined);
       setFlow(null);
+      setAskComplete(false);
     }
   },[active,working]);
+
+  useEffect(() => {
+    if (mode !== 'completar') setAskComplete(false);
+  }, [mode]);
 
   if (!active) return null;
   return (
@@ -513,8 +547,8 @@ function QuotesPanel({ active }: { active: boolean }) {
                 {state === 'kept' && <span className="qt-size">Sin cambios</span>}
                 {state === 'local' && <span className="qt-size" title="Validado localmente, sin enviar al ERP">Validado</span>}
                 {(state === 'pending' || state === 'error' || state === 'local') && count > 1 && <button className="qt-icon" disabled={running}
-                  aria-label={file === next?.file ? 'Preparar envío' : 'Editar destino de ' + file.name}
-                  title={file === next?.file ? 'Preparar envío' : 'Editar destino'}
+                  aria-label={file === next?.file ? 'Subir cotización' : 'Editar destino de ' + file.name}
+                  title={file === next?.file ? 'Subir cotización' : 'Editar destino'}
                   onClick={() => file === next?.file ? startPreparation() : focusFile(file)}>
                   {file === next?.file ? <CloudUpload size={18}/> : <SquarePen size={18}/>}</button>}
                 {(count > 1 || state !== 'reading') && <button className="qt-icon qt-remove" disabled={running} aria-label={`Quitar ${file.name}`}
@@ -541,7 +575,7 @@ function QuotesPanel({ active }: { active: boolean }) {
           }}>
             Nueva carga <Plus size={17}/></button> :
             <button className="qt-primary" disabled={!next || running} onClick={startPreparation}>
-              {running ? 'Preparando…' : retrying ? 'Reintentar' : 'Preparar envío'}
+              {running ? 'Subiendo…' : 'Subir cotización'}
               {!running && retrying && <RotateCw size={17}/>}
             </button>}
         </div>
@@ -554,22 +588,18 @@ function QuotesPanel({ active }: { active: boolean }) {
       {previews.map(file => file && (
         <QuoteFilePreview key={file.name} file={file} open={previewFile === file} close={() => setPreviewFile(null)} />
       ))}
+      {askComplete && <QuoteCompleteDialog
+        close={() => setAskComplete(false)}
+        choose={chooseComplete}
+      />}
       {flow && <QuoteFlowDialog
-        fileName={flow.file.name}
-        inDollars={inDollars}
         settings={flow.settings}
         required={flow.required}
-        review={flow.review}
-        preview={flow.preview}
         busy={working}
         close={() => { if (!working) setFlow(null); }}
         saveSettings={nextOptions => {
           void prepare(flow.file, nextOptions, flow.resolution, true);
         }}
-        confirmReview={resolution => {
-          void prepare(flow.file, flow.settings, resolution, true);
-        }}
-        send={send}
       />}
     </div>
   );

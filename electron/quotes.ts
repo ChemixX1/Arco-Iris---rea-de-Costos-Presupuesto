@@ -6,7 +6,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { askAssistant, chooseExcelRepairs, confirmDocumentDate } from './quoteAssistant';
-import { quotesRoot, resolvePython, scriptsRoot, uiIndexPath } from './paths';
+import { quotesRoot, pythonEnv, resolvePython, scriptsRoot, uiIndexPath } from './paths';
+import { createConnection } from 'node:net';
 import { isExcel, type ExcelRepair, type QuoteOptions, type QuotePreparation, type QuotePreview, type QuoteProgressEvent,
   type QuoteReceipt, type QuoteReport, type QuoteReportLine, type QuoteStage, type Rates, type RepairCounts, type RepairTool } from '../src/quotes';
 
@@ -37,14 +38,16 @@ async function run<T>(request: Operation, report?: (stage: QuoteStage) => void):
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
     const child = execFile(python,['-B','-X','utf8','-u',script],{
-      cwd:root, windowsHide:true, encoding:'utf8',
+      cwd:root, windowsHide:true, encoding:'utf8', env: pythonEnv(),
       maxBuffer: request.action === 'history' && request.scope === 'dashboard' ? 32*1024*1024 : 4*1024*1024,
     }, (err,out,stderr) => {
       if (err) {
-        if (err.code === 'ENOENT') return reject(new Error('No se encontró Python o la carpeta Script Cotizaciones.'));
+        if (err.code === 'ENOENT') return reject(new Error('No se encontró Python 3.12 para conectar con el ERP.'));
         if (/ModuleNotFoundError|ImportError/.test(stderr)) {
           return reject(new Error('Faltan componentes de Python. Revisa las dependencias de Script Cotizaciones.'));
         }
+        const detail = `${stderr || ''}\n${out || ''}`.split(/\r?\n/).map(line => line.trim()).filter(Boolean).at(-1);
+        if (detail && !/^QT_STAGE:/.test(detail) && detail.length < 300) return reject(new Error(detail));
         return reject(new Error(request.action === 'send'
           ? 'No se pudo subir la cotización al ERP.'
           : 'No se pudo ejecutar Cotizaciones. Revisa la instalación.'));
@@ -203,6 +206,29 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     if (!copy || name !== copy.name) throw new Error('Vuelve a preparar el archivo para localizar la copia.');
     await validFile(copy.path);
     shell.showItemInFolder(copy.path);
+  });
+  ipcMain.handle('quotes:status', async (event) => {
+    checkSender(event);
+    const credentials = existsSync(path.join(process.env.LOCALAPPDATA || '', 'ArcoIris', 'Cotizaciones', 'acceso.bin'));
+    const erpReachable = await new Promise<boolean>(resolve => {
+      const socket = createConnection({ host: '192.168.1.253', port: 80 });
+      const finish = (ok: boolean) => {
+        socket.removeAllListeners();
+        socket.destroy();
+        resolve(ok);
+      };
+      socket.setTimeout(2500);
+      socket.once('connect', () => finish(true));
+      socket.once('timeout', () => finish(false));
+      socket.once('error', () => finish(false));
+    });
+    let python = true;
+    try {
+      await pythonPath();
+    } catch {
+      python = false;
+    }
+    return { credentials, erpReachable, python, connector: existsSync(connectorPath()) };
   });
   ipcMain.handle('quotes:configure', async (event, user: string, password: string) => {
     checkSender(event);

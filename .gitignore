@@ -3,5 +3,6 @@ tmp/
 dist/
 dist-electron/
 release/
+vendor/
 *.exe
 *.log

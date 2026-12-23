@@ -3,10 +3,14 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 
+function currentProfile(app) {
+  return path.join(app.getPath('appData'), 'Arco Iris');
+}
+
 async function configure() {
   const { app, safeStorage } = require('electron');
-  const name = require('../../package.json').name;
-  const profile = path.join(app.getPath('appData'), name);
+  app.setName('Arco Iris');
+  const profile = currentProfile(app);
   app.disableHardwareAcceleration();
   require('node:fs').mkdirSync(profile, { recursive: true });
   app.setPath('userData', profile);
@@ -34,7 +38,33 @@ async function configure() {
   const available = models.filter(m => m.supportedGenerationMethods?.includes('generateContent'))
     .map(m => m.name).filter(name => /helium|flash/.test(name));
   console.log('Acceso a Gemini verificado.', available.slice(0, 12).join(' '));
+  if (check) {
+    const probe = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: '{"headers":1,"normalize":1}' }] }],
+        tools: [{ functionDeclarations: [{
+          name: 'repair_excel',
+          parameters: { type: 'OBJECT', required: ['tools'], properties: {
+            tools: { type: 'ARRAY', items: { type: 'STRING', enum: ['headers', 'normalize'] } },
+          } },
+        }] }],
+        toolConfig: { functionCallingConfig: { mode: 'ANY' } },
+        generationConfig: { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: 'LOW' } },
+      }),
+    });
+    const result = await probe.json().catch(() => null);
+    const call = result?.candidates?.[0]?.content?.parts?.find(part => part?.functionCall)?.functionCall;
+    if (!probe.ok || call?.name !== 'repair_excel' || !Array.isArray(call.args?.tools)) {
+      console.error('Gemini no pudo seleccionar correcciones. HTTP', probe.status);
+      app.exit(1);
+      return;
+    }
+    console.log('Corrección de cotizaciones con Gemini verificada.');
+  }
   if (!check) {
+    app.setPath('userData', profile);
     const encrypted = safeStorage.encryptString(key);
     if (safeStorage.decryptString(encrypted) !== key) throw Error('No se pudo comprobar el cifrado.');
     const temp = target + '.' + process.pid + '.tmp';

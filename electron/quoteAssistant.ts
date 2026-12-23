@@ -1,5 +1,6 @@
 import { app, safeStorage } from 'electron';
-import { readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { AssistantTurn, RepairCounts, RepairTool } from '../src/quotes';
 
@@ -10,12 +11,80 @@ Para calcular, muestra las operaciones y pregunta por datos o unidades que falte
 En la aplicación se puede crear una cotización o completar una existente, cargar PDF o Excel, pulsar su nombre para verlo y preparar el envío.
 Solo recibes el texto del chat. No puedes ver archivos ni consultar, cambiar o enviar datos al ERP. No pidas credenciales ni información confidencial.`;
 
+const keyPattern = /^[A-Za-z0-9._-]{20,256}$/;
+let migrating: Promise<void> | undefined;
+
+function currentKeyFile() {
+  return path.join(app.getPath('userData'), 'gemini.bin');
+}
+
+function legacyKeyDir() {
+  return path.join(app.getPath('appData'), 'arco-iris-plataforma');
+}
+
+export async function runGeminiMigrateHelper() {
+  // El cifrado de Electron queda ligado al perfil. Hay que abrir el perfil antiguo para leer la clave.
+  app.setPath('userData', legacyKeyDir());
+  await app.whenReady();
+  try {
+    const key = safeStorage.decryptString(await readFile(path.join(legacyKeyDir(), 'gemini.bin')));
+    if (keyPattern.test(key)) {
+      process.stdout.write('ARCO_GEMINI:' + key, () => app.exit(0));
+      return;
+    }
+    process.exitCode = 1;
+  } catch {
+    process.exitCode = 1;
+  }
+  app.exit(process.exitCode ?? 0);
+}
+
+function readLegacyKey() {
+  return new Promise<string>(resolve => {
+    const args = process.defaultApp
+      ? [path.resolve(process.argv[1] ?? '.'), '--arco-migrate-gemini']
+      : ['--arco-migrate-gemini'];
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const child = spawn(process.execPath, args, {
+      stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, env,
+    });
+    let output = '';
+    const timer = setTimeout(() => { child.kill(); resolve(''); }, 8000);
+    child.stdout.on('data', chunk => { output += chunk; });
+    child.on('exit', () => {
+      clearTimeout(timer);
+      resolve(output.match(/ARCO_GEMINI:([A-Za-z0-9._-]{20,256})/)?.[1] ?? '');
+    });
+    child.on('error', () => { clearTimeout(timer); resolve(''); });
+  });
+}
+
+export function migrateGeminiKey() {
+  migrating ??= (async () => {
+    try {
+      await readFile(currentKeyFile());
+      return;
+    } catch {}
+    try {
+      await readFile(path.join(legacyKeyDir(), 'gemini.bin'));
+    } catch {
+      return;
+    }
+    if (!safeStorage.isEncryptionAvailable()) return;
+    const key = await readLegacyKey();
+    if (!key) return;
+    await writeFile(currentKeyFile(), safeStorage.encryptString(key));
+  })().finally(() => { migrating = undefined; });
+  return migrating;
+}
+
 async function getKey() {
   const env = process.env.GEMINI_API_KEY?.trim();
   if (env) return env;
+  await migrateGeminiKey();
   try {
-    const encrypted = await readFile(path.join(app.getPath('userData'), 'gemini.bin'));
-    return safeStorage.decryptString(encrypted);
+    return safeStorage.decryptString(await readFile(currentKeyFile()));
   } catch {
     throw new Error('Configura la clave de Gemini en este equipo.');
   }
@@ -23,15 +92,21 @@ async function getKey() {
 
 export async function generateGemini(body: object, timeout: number) {
   const key = await getKey();
-  const signal = AbortSignal.timeout(timeout);
+  let network = false;
   for (const model of models) {
     const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
-    const response = await fetch(endpoint, {
-      method: 'POST', redirect: 'error', signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body),
-    }).catch(() => { throw new Error('No se pudo conectar con Gemini. Revisa tu conexión.'); });
-    // No repetir consultas rechazadas por permisos o cuota. El plazo es compartido.
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeout),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      network = true;
+      continue;
+    }
+    // No repetir consultas rechazadas por permisos o cuota.
     if (response.status === 429) throw new Error('Se alcanzó el límite de Gemini. Inténtalo más tarde.');
     if ([400, 401, 403].includes(response.status)) throw new Error('Gemini rechazó la consulta. Revisa la clave y sus permisos.');
     if (response.status === 404 || response.status >= 500) {
@@ -42,6 +117,7 @@ export async function generateGemini(body: object, timeout: number) {
     const result = await response.json().catch(() => null);
     return result?.candidates?.[0];
   }
+  if (network) throw new Error('No se pudo conectar con Gemini. Revisa tu conexión.');
   throw new Error('Gemini no está disponible en este momento.');
 }
 
@@ -60,7 +136,7 @@ export async function confirmDocumentDate(labels: string[]): Promise<boolean> {
     }] }],
     toolConfig: { functionCallingConfig: { mode: 'ANY' } },
     generationConfig: { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: 'LOW' } },
-  }, 10000);
+  }, 20000);
   const parts = candidate?.content?.parts;
   const calls = Array.isArray(parts) ? parts.filter(part => part?.functionCall) : [];
   const call = calls[0]?.functionCall;
@@ -108,7 +184,7 @@ export async function chooseExcelRepairs(candidates: RepairCounts, words?: strin
     }] }],
     toolConfig: { functionCallingConfig: { mode: 'ANY' } },
     generationConfig: { maxOutputTokens: 512, thinkingConfig: { thinkingLevel: 'LOW' } },
-  }, 16000);
+  }, 30000);
 
   const parts = candidate?.content?.parts;
   const calls = Array.isArray(parts) ? parts.filter(part => part?.functionCall) : [];

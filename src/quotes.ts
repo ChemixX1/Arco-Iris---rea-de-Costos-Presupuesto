@@ -167,7 +167,14 @@ export type AssistantPatch = Partial<Pick<QuoteOptions,
 export type AssistantReply = { text: string; patch?: AssistantPatch };
 export type QuoteStage = 'read' | 'structure' | 'validate' | 'erp' | 'send';
 export type QuoteProgressEvent = QuoteStage | 'repair';
+export type QuoteErpStatus = {
+  credentials: boolean;
+  erpReachable: boolean;
+  python: boolean;
+  connector: boolean;
+};
 export interface QuotesAPI {
+  status: () => Promise<QuoteErpStatus>;
   configure: (user: string, password: string) => Promise<boolean>;
   ask: (turns: AssistantTurn[], allowActions?: boolean) => Promise<AssistantReply>;
   revealRepair: (name: string) => Promise<void>;

@@ -366,6 +366,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
+  overflow: hidden;
   padding: 14px 16px;
   border-radius: 15px;
   background: #005bff;
@@ -373,7 +375,7 @@
 }
 /* Seis poses por fila: reposo, salto, laptop, pasos a la derecha y a la izquierda. */
 .qt-mascot {
-  --travel: min(80px, 25cqw);
+  --travel: min(36px, 16cqw);
   --cycle: 9.6s;
   --sprite: url('../../assets/codex-mascot.webp');
   align-self: center;
@@ -752,7 +754,10 @@
   aspect-ratio: 1;
 }
 .qt-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.qt-wheel-spark, .qt-wheel-inner, .qt-wheel-outer { transform-origin: center; }
+.qt-wheel-spark, .qt-wheel-inner, .qt-wheel-outer {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+}
 .qt-wheel-spark { animation: qt-spin 1.15s linear infinite, qt-pulse .34s ease-in-out infinite; }
 .qt-wheel-inner { animation: qt-spin 2.25s linear infinite reverse; }
 .qt-wheel-outer { animation: qt-spin 4.4s linear infinite; }
@@ -1015,9 +1020,33 @@
   .qt *, .qt *::before, .qt *::after { transition: none !important; animation: none !important; }
   .qt button, .qt button svg, .qt-picker-face, .qt-art { transform: none !important; }
 }
-.qt-confirm { width: min(535px, 92vw); font-size: 14px; padding-bottom: 36px; max-height: 92vh; overflow-y: auto; }
-.qt-confirm.qt-review { width: min(780px, 94vw); }
-.qt-confirm:has(.qt-money) { width: min(620px, 94vw); }
+.qt-complete {
+  position: relative;
+  width: min(340px, 92vw);
+  padding: 42px 22px 22px;
+}
+.qt-complete-close { position: absolute; top: 10px; right: 10px; }
+.qt-complete-actions { display: grid; gap: 12px; }
+.qt-complete-actions button {
+  width: 100%;
+  min-height: 56px;
+  justify-content: center;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.qt-complete-actions .qt-keep {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--subtle);
+  color: inherit;
+}
+.qt-complete-actions .qt-keep:hover { background: var(--edge); }
+.qt-confirm { width: min(420px, 92vw); font-size: 14px; padding-bottom: 28px; max-height: 92vh; overflow-y: auto; }
+.qt-confirm-client { margin: 10px 0 0; text-align: center; font-weight: 600; overflow-wrap: anywhere; }
+.qt-confirm .qt-figures { gap: 8px; margin: 14px 0 16px; }
+.qt-confirm .qt-figures div { padding: 9px 10px; border-radius: 10px; font-size: 11px; }
+.qt-confirm .qt-figures b { font-size: 18px; margin-top: 2px; }
 .qt-money {
   padding: 12px 16px;
   border: 1px solid var(--edge);
@@ -1123,8 +1152,8 @@
 .qt-review-totals { gap: 20px; margin-top: 14px; color: var(--muted); }
 .qt-review-totals b { margin-left: 3px; color: #151619; }
 .qt-review .qt-dialog-actions { margin-top: 12px; padding-top: 12px; }
-.qt-figures.qt-with-updates { grid-template-columns: repeat(4, 1fr); }
-.qt-with-updates div { padding-inline: 9px; }
+.qt-figures.qt-with-updates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qt-with-updates div { padding-inline: 8px; }
 
 /* El aro, el check y el progreso de la cola comparten el mismo espacio. */
 .qt-state > .qt-ring, .qt-upload { animation: qt-enter .4s var(--ease); }

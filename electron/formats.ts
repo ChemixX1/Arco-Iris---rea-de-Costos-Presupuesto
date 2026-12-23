@@ -22,7 +22,7 @@ import { pythonPath } from './quotes';
 import { formatHistory, splitEntry } from './formatHistory';
 import { archiveQuote } from './formatArchive';
 import { completeTerms } from './formatAssistant';
-import { scriptsRoot, uiIndexPath } from './paths';
+import { pythonEnv, scriptsRoot, uiIndexPath } from './paths';
 
 const converter = () => path.join(scriptsRoot(), 'formats', 'convert.py');
 
@@ -35,7 +35,7 @@ async function run(target: string, operation: Operation) {
   if (operation.action === 'read' && operation.original) args.push(operation.original);
   return new Promise<string>((resolve, reject) => {
     const child = execFile(python, args,
-      { encoding: 'utf8', windowsHide: true, timeout: 125000, maxBuffer: 12 * 1024 * 1024 },
+      { encoding: 'utf8', windowsHide: true, timeout: 125000, maxBuffer: 12 * 1024 * 1024, env: pythonEnv() },
       (err, out, stderr) => {
         if (!err) return resolve(out);
         const reason = stderr.match(/FORMATO: (.+)/)?.[1];

@@ -62,11 +62,14 @@ export function QuoteProgress({ value, smooth = true }: { value: number; smooth?
           strokeWidth="3.1" strokeDasharray={circumference} style={{ strokeDashoffset: offset }}
           transform="rotate(-90 60 60)" filter={`url(#${id}-electric)`} />
         <circle className="qt-wheel-spark" cx="60" cy="60" r={radius} stroke="#76c8ff"
-          strokeWidth="3.4" strokeDasharray="18 284" filter={`url(#${id}-electric)`} />
+          strokeWidth="3.4" strokeDasharray="18 284" filter={`url(#${id}-electric)`}
+          style={{ transformBox: 'view-box', transformOrigin: '60px 60px' }} />
         <circle className="qt-wheel-inner" cx="60" cy="60" r="39.5" stroke={`url(#${id}-sky)`}
-          strokeWidth="3.2" strokeDasharray="54 19 10 31 37 97" filter={`url(#${id}-glow)`} />
+          strokeWidth="3.2" strokeDasharray="54 19 10 31 37 97" filter={`url(#${id}-glow)`}
+          style={{ transformBox: 'view-box', transformOrigin: '60px 60px' }} />
         <circle className="qt-wheel-outer" cx="60" cy="60" r="54" stroke="var(--qt-blue)"
-          strokeWidth="1" strokeDasharray="2 9 16 12 3 15" opacity=".42" />
+          strokeWidth="1" strokeDasharray="2 9 16 12 3 15" opacity=".42"
+          style={{ transformBox: 'view-box', transformOrigin: '60px 60px' }} />
       </svg>
       <span className="qt-counter"><motion.span>{digits}</motion.span><span>%</span></span>
     </div>

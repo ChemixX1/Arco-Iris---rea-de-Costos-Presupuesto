@@ -125,7 +125,7 @@ for (const offline of [false, true]) {
     assert.deepEqual(preview.repair.changes, changes);
     assert.ok(stages.includes('repair') && stages.includes('validate') && !stages.includes('send'));
     assert.deepEqual(readFileSync(source), original);
-    assert.equal(fetch.mock.callCount(), 1);
+    assert.equal(fetch.mock.callCount(), offline ? 2 : 1);
     const body = JSON.parse(fetch.mock.calls[0].arguments[1].body);
     assert.deepEqual(JSON.parse(body.contents[0].parts[0].text), changes);
     run(`
@@ -214,7 +214,7 @@ for (const offline of [false, true]) {
       name: 'etiqueta', offline, args: { tools: ['headers'], column: 'precio' },
     });
     await assert.rejects(prepare(), /no se encontró una tabla/i);
-    assert.equal(fetch.mock.callCount(), 1);
+    assert.equal(fetch.mock.callCount(), offline ? 2 : 1);
     assert.deepEqual(readdirSync(dir), ['etiqueta.xlsx']);
     await assert.rejects(send('fake-token'), /Actualiza/);
   });

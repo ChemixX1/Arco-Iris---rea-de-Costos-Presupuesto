@@ -27,6 +27,7 @@ const formats: FormatsAPI = {
 };
 
 const quotes: QuotesAPI = {
+  status: () => ipcRenderer.invoke('quotes:status'),
   configure: (user, password) => ipcRenderer.invoke('quotes:configure', user, password),
   ask: (turns, allowActions) => ipcRenderer.invoke('quotes:ask', turns, allowActions),
   revealRepair: name => ipcRenderer.invoke('quotes:reveal-repair', name),
@@ -42,9 +43,31 @@ const quotes: QuotesAPI = {
   detail: code => ipcRenderer.invoke('quotes:detail', code),
 };
 
+const updates = {
+  status: () => ipcRenderer.invoke('updates:status'),
+  check: () => ipcRenderer.invoke('updates:check'),
+  install: () => ipcRenderer.invoke('updates:install'),
+  onStatus: (callback: (status: {
+    state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+    version?: string;
+    percent?: number;
+    message?: string;
+  }) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: {
+      state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+      version?: string;
+      percent?: number;
+      message?: string;
+    }) => callback(status);
+    ipcRenderer.on('updates:status', handler);
+    return () => { ipcRenderer.removeListener('updates:status', handler); };
+  },
+};
+
 contextBridge.exposeInMainWorld('electronAPI', {
   formats,
   quotes,
+  updates,
   platform: process.platform,
   isSplash: process.argv.includes('--arco-splash'),
   finishSplash: () => ipcRenderer.invoke('splash:finished') as Promise<void>,

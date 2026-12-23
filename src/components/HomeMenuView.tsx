@@ -20,6 +20,7 @@ import './sidebar.css';
 import './homeTheme.css';
 import './sectionsDark.css';
 import { ProfileMenu } from './ProfileMenu';
+import { UpdateBanner } from './UpdateBanner';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
 import { HomeFinanceDashboard } from './HomeFinanceDashboard';
@@ -204,6 +205,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
             <ProfileMenu user={user} dark={dark} onToggleTheme={() => setDark(value => !value)} onLogout={onLogout} />
             <WindowControls tone={dark ? 'login' : 'light'} tall />
           </header>
+          <UpdateBanner />
 
           <div className="flex min-h-0 flex-1 p-[9px] lg:p-[11px]">
             <main data-section={activeNav} className="app-no-drag light-scroll flex h-full min-w-0 flex-1 flex-col overflow-y-auto rounded-[15px] border border-[#E0E5EF] bg-[#FFFFFF] px-5 py-4 shadow-[0_3px_16px_rgba(15,23,42,0.03)] lg:px-7 lg:py-5">
