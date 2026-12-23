@@ -17,7 +17,8 @@ html[data-theme="dark"] {
   --app-accent: #81b4ff;
 }
 .home-shell { background: var(--app-bg); color: var(--app-text); }
-.home-workspace main[data-section="warehouse"] { padding: 0; overflow: hidden; }
+[data-theme="dark"] .pending-section-title { color: var(--app-text); }
+[data-theme="dark"] .pending-section-copy { color: var(--app-muted); }
 .home-workspace > header {
   background: var(--app-surface);
   color: var(--app-text);

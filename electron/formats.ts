@@ -22,15 +22,16 @@ import { pythonPath } from './quotes';
 import { formatHistory, splitEntry } from './formatHistory';
 import { archiveQuote } from './formatArchive';
 import { completeTerms } from './formatAssistant';
+import { scriptsRoot, uiIndexPath } from './paths';
 
-const converter = path.resolve(__dirname, '../scripts/formats/convert.py');
+const converter = () => path.join(scriptsRoot(), 'formats', 'convert.py');
 
 type Operation = { action: 'read'; original?: string; report: (stage: FormatStage) => void }
   | { action: 'export'; input: unknown };
 
 async function run(target: string, operation: Operation) {
   const python = await pythonPath(true);
-  const args = ['-B', '-X', 'utf8', converter, operation.action, target];
+  const args = ['-B', '-X', 'utf8', converter(), operation.action, target];
   if (operation.action === 'read' && operation.original) args.push(operation.original);
   return new Promise<string>((resolve, reject) => {
     const child = execFile(python, args,
@@ -153,7 +154,7 @@ export function registerFormats(getWindow: () => BrowserWindow | null) {
 
   function check(event: IpcMainInvokeEvent) {
     const win = getWindow();
-    const url = process.env.VITE_DEV_SERVER_URL || pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
+    const url = process.env.VITE_DEV_SERVER_URL || pathToFileURL(uiIndexPath()).href;
     if (!win || event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== url)
       throw new Error('Acceso no autorizado.');
     return win;

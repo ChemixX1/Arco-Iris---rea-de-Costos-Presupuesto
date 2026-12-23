@@ -9,7 +9,75 @@
     "configurar:gemini": "node scripts/quotes/configure-gemini.cjs",
     "dev": "node scripts/dev.mjs",
     "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build && node scripts/build-electron.mjs",
-    "start": "node scripts/start.mjs"
+    "start": "node scripts/start.mjs",
+    "pack": "npm run build && electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "pe.arcoiris.costos",
+    "productName": "Arco Iris Costos",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/shelf/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "scripts",
+        "to": "scripts",
+        "filter": [
+          "**/*",
+          "!**/*.md",
+          "!**/test_*",
+          "!**/test.*"
+        ]
+      },
+      {
+        "from": "src/components/Script Cotizaciones",
+        "to": "src/components/Script Cotizaciones",
+        "filter": [
+          "**/*",
+          "!**/.git/**",
+          "!**/.git",
+          "!**/*.zip",
+          "!**/act/**",
+          "!**/Revision/**",
+          "!**/tmp/**",
+          "!**/tests/**",
+          "!**/__pycache__/**",
+          "!**/*.pdf",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "public/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ArcoIris-Costos.exe"
+    },
+    "portable": {
+      "artifactName": "ArcoIris-Costos.exe"
+    }
   },
   "dependencies": {
     "@fontsource/anta": "^5.3.1",
@@ -34,6 +102,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
     "electron": "^41.2.1",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.2",

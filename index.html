@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; frame-src 'self' blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' ws: wss: http: https:;"
+    />
+    <title>Arco Iris Maquiservicios</title>
+    <link rel="icon" href="./icon.png" />
+    <style>html,body,#root{background-color:#fff;width:100%;height:100%;margin:0;padding:0;overflow:hidden}</style>
+    <script>
+      if (new URLSearchParams(location.search).get('splash') === '1') {
+        document.documentElement.style.backgroundColor = '#000';
+        document.addEventListener('DOMContentLoaded', () => {
+          document.body.style.backgroundColor = '#000';
+          const root = document.getElementById('root');
+          if (root) root.style.backgroundColor = '#000';
+        });
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

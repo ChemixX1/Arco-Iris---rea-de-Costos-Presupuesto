@@ -15,7 +15,6 @@ import '@fontsource/montserrat/700-italic.css';
 import '../assets/fonts/dela-gothic-one/dela-gothic-one.css';
 import { ArcoIrisLogo } from './ArcoIrisLogo';
 import { WindowControls } from './WindowControls';
-import { playIntroSound } from '../utils/introAudio';
 import loginBg from '../assets/login-costa-bg.webp';
 
 const BACKGROUND_STYLE = {
@@ -61,12 +60,34 @@ const STORAGE_KEY = 'arco_iris_remembered_credentials_v1';
 const LoginLogo = memo(ArcoIrisLogo);
 const NAME_TRANSITION = { duration: 0.26, ease: 'easeOut' } as const;
 
-const VALID_USER = '77101000';
-const VALID_PASS = 'Djose.2021!!';
+interface AppUserAccount {
+  username: string;
+  password: string;
+  displayName: string;
+  role: string;
+  area: string;
+}
 
-const USER_DISPLAY_NAMES: Record<string, string> = {
-  [VALID_USER]: 'Jose Manuel Mejia Medina',
-};
+const APP_USERS: AppUserAccount[] = [
+  {
+    username: '77101000',
+    password: 'Djose.2021!!',
+    displayName: 'Jose Manuel Mejia Medina',
+    role: 'Digitador',
+    area: 'Área de Costos y Presupuestos',
+  },
+  {
+    username: 'costos',
+    password: 'costos',
+    displayName: 'Costos',
+    role: 'Digitador',
+    area: 'Área de Costos y Presupuestos',
+  },
+];
+
+const USER_DISPLAY_NAMES: Record<string, string> = Object.fromEntries(
+  APP_USERS.map(user => [user.username, user.displayName]),
+);
 
 export interface AuthenticatedUser {
   username: string;
@@ -76,12 +97,10 @@ export interface AuthenticatedUser {
 }
 
 interface LoginViewProps {
-  skipIntro?: boolean;
   onLoginSuccess: (user: AuthenticatedUser) => void;
 }
 
-export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps) {
-  const [stage, setStage] = useState<'intro' | 'login'>(skipIntro ? 'login' : 'intro');
+export function LoginView({ onLoginSuccess }: LoginViewProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -90,7 +109,6 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
 
-  const isLogin = stage === 'login';
   const recognizedName = USER_DISPLAY_NAMES[email.trim()]?.split(' ').slice(0, 3).join(' ') ?? null;
 
   const nameOffset = recognizedName ? 18 : 0;
@@ -111,49 +129,19 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
   }, []);
 
   useEffect(() => {
-    if (skipIntro) {
-      setStage('login');
-      window.electronAPI?.setTitleBar({
-        color: '#00000000',
-        symbolColor: '#FFFFFF',
-      });
-      return;
-    }
-
-    // Durante la intro, barra superior integrada en blanco puro (#FFFFFF)
     window.electronAPI?.setTitleBar({
-      color: '#FFFFFF',
-      symbolColor: '#CBD5E1',
+      color: '#00000000',
+      symbolColor: '#FFFFFF',
     });
-
-    const stopSound = playIntroSound();
-
-    // Inicia la transición continua de la Intro hacia el Login a los 3.15s
-    const morphTimer = window.setTimeout(() => {
-      setStage('login');
-    }, 3150);
-
-    // Sincroniza los íconos de ventana de Windows cuando se descubre el océano
-    const titleBarTimer = window.setTimeout(() => {
-      window.electronAPI?.setTitleBar({
-        color: '#00000000',
-        symbolColor: '#FFFFFF',
-      });
-    }, 3500);
-
-    return () => {
-      window.clearTimeout(morphTimer);
-      window.clearTimeout(titleBarTimer);
-      stopSound();
-    };
-  }, [skipIntro]);
+  }, []);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const cleanUser = email.trim();
     if (!cleanUser || !password) return;
 
-    if (cleanUser === VALID_USER && password === VALID_PASS) {
+    const account = APP_USERS.find(user => user.username === cleanUser && user.password === password);
+    if (account) {
       setErrorMessage(null);
       try {
         if (remember) {
@@ -169,10 +157,10 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
       }
 
       onLoginSuccess({
-        username: VALID_USER,
-        displayName: USER_DISPLAY_NAMES[VALID_USER],
-        role: 'Digitador',
-        area: 'Área de Costos y Presupuestos',
+        username: account.username,
+        displayName: account.displayName,
+        role: account.role,
+        area: account.area,
       });
       return;
     }
@@ -186,31 +174,12 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
       style={BACKGROUND_STYLE}
     >
       {/* Controles de ventana personalizados sin sombreado de fondo al pasar el cursor */}
-      <WindowControls tone={isLogin ? 'login' : 'intro'} />
+      <WindowControls tone="login" />
       {/* Capa de negro puro al 5% sobre la fotografía */}
       <div className="pointer-events-none absolute inset-0 bg-black/5" />
 
-      {/* Velo blanco exterior: mantiene el marco 100% #FFFFFF puro durante la intro y descubre suavemente el océano */}
-      <motion.div
-        className="pointer-events-none absolute inset-0 z-10 bg-[#FFFFFF]"
-        initial={{ opacity: 1 }}
-        animate={{ opacity: isLogin ? 0 : 1 }}
-        transition={{ duration: 1.1, ease: EASE_SILK }}
-      />
-
-      {/* Contenedor principal ampliado; su sombra negra X:0 Y:2 emerge suavemente al pasar al Login */}
-      <motion.div
-        className="relative z-20 h-[92%] max-h-[960px] min-h-[580px] w-[96%] max-w-[1640px] overflow-hidden"
-        initial={{
-          boxShadow: '0px 2px 26px rgba(0, 0, 0, 0), 0px 2px 6px rgba(0, 0, 0, 0)',
-        }}
-        animate={{
-          boxShadow: isLogin
-            ? '0px 2px 26px rgba(0, 0, 0, 0.76), 0px 2px 6px rgba(0, 0, 0, 0.58)'
-            : '0px 2px 26px rgba(0, 0, 0, 0), 0px 2px 6px rgba(0, 0, 0, 0)',
-        }}
-        transition={{ duration: 1.15, ease: EASE_SILK }}
-      >
+      {/* Contenedor principal ampliado */}
+      <div className="relative z-20 h-[92%] max-h-[960px] min-h-[580px] w-[96%] max-w-[1640px] overflow-hidden">
         {/* Capa fotográfica interior alineada con el fondo exterior (predecodificada desde el inicio sin parpadeo) */}
         <div className="absolute inset-0" style={BACKGROUND_STYLE} />
 
@@ -221,56 +190,31 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
         <motion.div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 bg-white"
-          initial={{
-            x: '0%',
-            filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
-          }}
+          initial={false}
           animate={{
-            x: isLogin ? '65.5%' : '0%',
-            filter: isLogin
-              ? 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.48))'
-              : 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0))',
-          }}
-          transition={{
-            x: { duration: 1.25, ease: EASE_SILK },
-            filter: { duration: 0.9, delay: isLogin ? 0.12 : 0, ease: EASE_SILK },
+            x: '65.5%',
+            filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.48))',
           }}
         />
 
-        <AnimatePresence>
-          {!isLogin && (
-            <motion.div
-              key="intro-logo"
-              className="pointer-events-none absolute left-1/2 top-1/2 z-30 w-[min(72vw,520px)] -translate-x-1/2 -translate-y-1/2"
-              exit={{ opacity: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.18 }}
-            >
-              <ArcoIrisLogo animated={!reduceMotion} className="block h-auto w-full" />
-            </motion.div>
-          )}
-        </AnimatePresence>
-        {isLogin && (
-          <div
-            className="absolute bottom-[3.5%] left-[12.5%] translate-x-[6px] z-30 w-[min(31.5vw,470px)]"
-            style={{ filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))' }}
-          >
-            <LoginLogo sidebarAnimated={!reduceMotion} variant="onDark" className="block h-auto w-full" />
-          </div>
-        )}
+        <div
+          className="absolute bottom-[3.5%] left-[12.5%] translate-x-[6px] z-30 w-[min(31.5vw,470px)]"
+          style={{ filter: 'drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.85))' }}
+        >
+          <LoginLogo sidebarAnimated={!reduceMotion} variant="onDark" className="block h-auto w-full" />
+        </div>
 
         {/* LADO DERECHO: Columna centrada del formulario con entrada escalonada suave */}
         <motion.div
-          className={`relative z-[25] ml-auto flex h-full w-[34.5%] min-w-[330px] flex-col items-center justify-center px-8 ${
-            isLogin ? 'pointer-events-auto' : 'pointer-events-none'
-          }`}
+          className="relative z-[25] ml-auto flex h-full w-[34.5%] min-w-[330px] flex-col items-center justify-center px-8 pointer-events-auto"
           initial={{ opacity: 0 }}
-          animate={{ opacity: isLogin ? 1 : 0 }}
-          transition={{ duration: 0.4, delay: isLogin ? 0.36 : 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4, delay: 0.36 }}
         >
           <motion.div
             className="mb-8 flex flex-col items-center text-center"
             initial={{ opacity: 0, y: 16 }}
-            animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.42, ease: EASE_SILK }}
           >
             <motion.div
@@ -321,7 +265,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             <motion.div
               className="w-full"
               initial={{ opacity: 0, y: 15 }}
-              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.50, ease: EASE_SILK }}
             >
               <div className="input-pill-zoom relative flex h-[59px] w-full items-center rounded-full bg-white">
@@ -349,7 +293,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             <motion.div
               className="w-full"
               initial={{ opacity: 0, y: 15 }}
-              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.58, ease: EASE_SILK }}
             >
               <div className="input-pill-zoom relative flex h-[59px] w-full items-center rounded-full bg-white">
@@ -392,7 +336,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             <motion.div
               className="flex w-full items-center justify-start pl-1.5 pt-0.5"
               initial={{ opacity: 0, y: 12 }}
-              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.66, ease: EASE_SILK }}
             >
               <button
@@ -424,7 +368,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             <motion.div
               className="flex w-full justify-center pt-2.5"
               initial={{ opacity: 0, y: 14 }}
-              animate={isLogin ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.74, ease: EASE_SILK }}
             >
               <button
@@ -446,7 +390,7 @@ export function LoginView({ skipIntro = false, onLoginSuccess }: LoginViewProps)
             )}
           </motion.form>
         </motion.div>
-      </motion.div>
+      </div>
     </div>
   );
 }

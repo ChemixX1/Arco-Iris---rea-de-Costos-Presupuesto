@@ -1,28 +1,21 @@
-import { app, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { askAssistant, chooseExcelRepairs, confirmDocumentDate } from './quoteAssistant';
+import { quotesRoot, resolvePython, scriptsRoot, uiIndexPath } from './paths';
 import { isExcel, type ExcelRepair, type QuoteOptions, type QuotePreparation, type QuotePreview, type QuoteProgressEvent,
   type QuoteReceipt, type QuoteReport, type QuoteReportLine, type QuoteStage, type Rates, type RepairCounts, type RepairTool } from '../src/quotes';
 
-const root = path.join(__dirname, '..', 'src', 'components', 'Script Cotizaciones');
-const connector = path.join(root, 'envio_directo.py');
-
 export async function pythonPath(preferRuntime = false) {
-  // Mismo orden de búsqueda que Revisar.cmd.
-  const venv = path.join(root, '.venv', 'Scripts', 'python.exe');
-  if (!preferRuntime && existsSync(venv)) return venv;
-  const runtime = path.join(app.getPath('home'), '.cache', 'codex-runtimes', 'codex-primary-runtime', 'selected-framework');
-  if (existsSync(runtime)) {
-    const prefix = (await readFile(runtime, 'utf8')).trim();
-    const python = path.join(prefix, 'dependencies', 'python', 'python.exe');
-    if (existsSync(python)) return python;
-  }
-  return existsSync(venv) ? venv : 'python';
+  return resolvePython(preferRuntime);
+}
+
+function connectorPath() {
+  return path.join(quotesRoot(), 'envio_directo.py');
 }
 
 type Operation = {action:'history'; scope:'recent'|'dashboard'; code?:string; includeLines?:boolean}
@@ -32,13 +25,15 @@ type Operation = {action:'history'; scope:'recent'|'dashboard'; code?:string; in
 type Inspection = { counts: RepairCounts; hint: { words:string[]; field:string } | null };
 
 async function run<T>(request: Operation, report?: (stage: QuoteStage) => void): Promise<T> {
+  const root = quotesRoot();
+  const connector = connectorPath();
   const direct = existsSync(connector);
   if (!direct && (request.action === 'send' || request.action === 'history' || request.action === 'configure')) {
     throw new Error('El conector del ERP no está instalado. Falta envio_directo.py.');
   }
   const script = request.action === 'inspect' || request.action === 'repair'
-    ? path.resolve(__dirname, '../scripts/quotes/repair_excel.py')
-    : direct && request.action !== 'snapshot' ? connector : path.resolve(__dirname, '../scripts/quotes/local_review.py');
+    ? path.join(scriptsRoot(), 'quotes', 'repair_excel.py')
+    : direct && request.action !== 'snapshot' ? connector : path.join(scriptsRoot(), 'quotes', 'local_review.py');
   const python = await pythonPath();
   return new Promise<T>((resolve,reject) => {
     const child = execFile(python,['-B','-X','utf8','-u',script],{
@@ -128,7 +123,7 @@ async function prepareFile(source: string, stamp: string, options: PlanOptions, 
       throw new Error('No se pudo confirmar la copia corregida.');
     }
     const repair = { ...copy, withAI: !!complete || !!scan.hint };
-    if (!existsSync(connector)) {
+    if (!existsSync(connectorPath())) {
       report('erp');
       return { preview: { repair, local: {count:repair.count} }, source, stamp };
     }
@@ -175,7 +170,7 @@ async function sentLines(receipt: QuoteReceipt, preview: QuotePreview, source:st
 }
 
 export function registerQuotes(getWindow: () => BrowserWindow | null) {
-  const url = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
+  const url = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(uiIndexPath()).href;
   function checkSender(event: IpcMainInvokeEvent) {
     const frame = getWindow()?.webContents.mainFrame;
     if (!frame || event.senderFrame !== frame || frame.url !== url) throw new Error('Acceso no autorizado.');
@@ -220,7 +215,7 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
     if (scope === 'dashboard') return run<QuoteReport[]>({action:'history', scope});
     // El historial de Cotizaciones distingue la ausencia del archivo de una lista vacía.
     recent = undefined;
-    if (!existsSync(connector)) return null;
+    if (!existsSync(connectorPath())) return null;
     const rows = await run<QuoteReport[]>({action:'history', scope:'recent'});
     checkSender(event);
     recent = { frame:event.senderFrame, rows };
@@ -228,7 +223,7 @@ export function registerQuotes(getWindow: () => BrowserWindow | null) {
   });
   ipcMain.handle('quotes:lookup', async (event, code:string):Promise<QuoteReport | null> => {
     checkSender(event);
-    if (typeof code !== 'string' || !code.trim() || !existsSync(connector)) return null;
+    if (typeof code !== 'string' || !code.trim() || !existsSync(connectorPath())) return null;
     const needle = code.trim().toUpperCase();
     const rows = await run<QuoteReport[]>({action:'history', scope:'dashboard', code: needle}).catch(() => []);
     checkSender(event);

@@ -7,8 +7,6 @@ import invoiceIcon from '@iconify-icons/hugeicons/invoice-03';
 import clipboardIcon from '@iconify-icons/hugeicons/clipboard-check';
 import folderIcon from '@iconify-icons/hugeicons/folder-kanban';
 import fileEditIcon from '@iconify-icons/hugeicons/file-edit';
-import warehouseIcon from '@iconify-icons/hugeicons/warehouse';
-import shelfDocument from '../../shelf-ui/index.html?raw';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/500.css';
 import '@fontsource/outfit/600.css';
@@ -54,17 +52,23 @@ const COST_MODULES = [
   { id: 'formats', label: 'Formato', icon: fileEditIcon },
 ] as const;
 
-const LOGISTICS_MODULES = [
-  { id: 'warehouse', label: 'Almacén', icon: warehouseIcon },
-] as const;
+function PendingSection({ title }: { title: string }) {
+  return (
+    <section className="flex min-h-0 flex-1 flex-col gap-2">
+      <h1 className="pending-section-title text-[22px] font-semibold text-[#111111]">{title}</h1>
+      <p className="pending-section-copy max-w-[42rem] text-[14px] leading-6 text-[#5b6472]">
+        Este apartado ya está conectado. Todavía no hay registros para mostrar.
+      </p>
+    </section>
+  );
+}
 
 export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
   const [activeNav, setActiveNav] = useState<SidebarSectionId>('dashboard');
   const areas = [
     { title: user.area, color: '#005bff', entry: 'quotes', modules: COST_MODULES },
-    { title: 'Área de Logística', color: '#00e762', entry: 'warehouse', modules: LOGISTICS_MODULES },
   ] as const;
-  const activeArea = activeNav === 'warehouse' ? areas[1] : areas[0];
+  const activeArea = areas[0];
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const toggleLabel = isSidebarCollapsed ? 'Mostrar panel de opciones' : 'Ocultar panel de opciones';
   const [dark, setDark] = useState(initialDarkMode);
@@ -205,11 +209,9 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
             <main data-section={activeNav} className="app-no-drag light-scroll flex h-full min-w-0 flex-1 flex-col overflow-y-auto rounded-[15px] border border-[#E0E5EF] bg-[#FFFFFF] px-5 py-4 shadow-[0_3px_16px_rgba(15,23,42,0.03)] lg:px-7 lg:py-5">
               {activeNav === 'dashboard' && <HomeFinanceDashboard firstName={user.displayName.trim().split(/\s+/)[0]} />}
               <QuotesView active={activeNav === 'quotes'} />
-
+              {activeNav === 'orders' && <PendingSection title="Órdenes" />}
+              {activeNav === 'projects' && <PendingSection title="Proyectos" />}
               <FormatsView active={activeNav === 'formats'} />
-              {activeNav === 'warehouse' && (
-                <iframe title="Almacén · Shelf" srcDoc={shelfDocument} className="min-h-0 w-full flex-1 border-0" />
-              )}
             </main>
           </div>
         </div>

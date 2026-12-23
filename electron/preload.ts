@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   formats,
   quotes,
   platform: process.platform,
+  isSplash: process.argv.includes('--arco-splash'),
+  finishSplash: () => ipcRenderer.invoke('splash:finished') as Promise<void>,
   minimize: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize') as Promise<boolean>,
   isMaximized: () => ipcRenderer.invoke('window:is-maximized') as Promise<boolean>,

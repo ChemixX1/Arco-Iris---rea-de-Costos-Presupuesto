@@ -1,0 +1,8 @@
+# GitHub Linguist: el código fuente es TypeScript/Electron. dist, tmp y el visor de Almacén no definen el lenguaje.
+dist/** linguist-generated=true
+dist-electron/** linguist-generated=true
+tmp/** linguist-generated=true
+release/** linguist-generated=true
+public/shelf/** linguist-vendored=true
+shelf-ui/** linguist-vendored=true
+*.html linguist-documentation=false

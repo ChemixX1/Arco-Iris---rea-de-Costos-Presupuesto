@@ -1,3 +1,7 @@
 node_modules/
-tmp/formato-demo/
+tmp/
+dist/
+dist-electron/
+release/
 *.exe
+*.log

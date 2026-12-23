@@ -1,6 +1,6 @@
 import type { IllustrationKey } from '../components/DashboardIllustrations';
 
-export type SidebarSectionId = 'dashboard' | 'quotes' | 'orders' | 'projects' | 'formats' | 'warehouse';
+export type SidebarSectionId = 'dashboard' | 'quotes' | 'orders' | 'projects' | 'formats';
 
 export interface CategoryOption {
   id: string;
