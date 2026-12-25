@@ -1,0 +1,69 @@
+.update-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.update-modal {
+  position: relative;
+  width: min(420px, calc(100vw - 40px));
+  padding: 58px 28px 26px;
+  border-radius: 18px;
+  background: #000;
+  color: #fff;
+  text-align: center;
+  font-family: 'Anta', sans-serif;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.update-modal-logo {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  width: 92px;
+  height: auto;
+}
+.update-modal h2 {
+  margin: 0;
+  color: #fff;
+  font: 400 28px/1.15 'Anta', sans-serif;
+  text-align: center;
+}
+.update-modal-progress {
+  height: 12px;
+  margin: 28px 0 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #2a2a2a;
+}
+.update-modal-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #005bff;
+  transition: width 180ms ease;
+}
+.update-modal-count {
+  margin: 0;
+  color: #fff;
+  font: 400 18px/1 'Anta', sans-serif;
+}
+.update-modal-action {
+  display: block;
+  min-width: 168px;
+  margin: 22px auto 0;
+  padding: 11px 22px;
+  border: 0;
+  border-radius: 8px;
+  background: #005bff;
+  color: #fff;
+  font: 400 16px/1 'Anta', sans-serif;
+  cursor: pointer;
+}
+.update-modal-action:disabled {
+  cursor: default;
+  opacity: 0.72;
+}

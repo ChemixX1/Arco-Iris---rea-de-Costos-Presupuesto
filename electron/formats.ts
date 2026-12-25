@@ -35,7 +35,7 @@ async function run(target: string, operation: Operation) {
   if (operation.action === 'read' && operation.original) args.push(operation.original);
   return new Promise<string>((resolve, reject) => {
     const child = execFile(python, args,
-      { encoding: 'utf8', windowsHide: true, timeout: 125000, maxBuffer: 12 * 1024 * 1024, env: pythonEnv() },
+      { encoding: 'utf8', windowsHide: true, timeout: 125000, maxBuffer: 12 * 1024 * 1024, cwd: path.dirname(converter()), env: pythonEnv() },
       (err, out, stderr) => {
         if (!err) return resolve(out);
         const reason = stderr.match(/FORMATO: (.+)/)?.[1];

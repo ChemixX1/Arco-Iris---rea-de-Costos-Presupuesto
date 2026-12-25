@@ -7,11 +7,14 @@ import sys
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
+# El Python embebido ignora la carpeta del script. Hay que añadirla antes de importar.
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+COTIZA = ROOT / "src/components/Script Cotizaciones"
+sys.path[:0] = [str(HERE), str(COTIZA), str(COTIZA / ".deps")]
+
 import pdfplumber
 
-ROOT = Path(__file__).resolve().parents[2]
-COTIZA = ROOT / "src/components/Script Cotizaciones"
-sys.path[:0] = [str(COTIZA), str(COTIZA / ".deps")]
 from cotiza.pdf_erp import _buscar, _fecha, _partidas, _resumen
 from cotiza.descripciones import preparar_descripciones
 from kallpa_format import leer_propuesta, preparar_textos

@@ -10,6 +10,11 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from zipfile import ZipFile
 
+# El Python embebido no incluye la carpeta del script en sys.path.
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
 from local_review import validate_file  # Configura la ruta del lector de Cotizaciones.
 from cotiza import excel
 from excel_cells import cell_repairs

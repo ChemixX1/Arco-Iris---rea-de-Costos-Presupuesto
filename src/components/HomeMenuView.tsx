@@ -57,9 +57,6 @@ function PendingSection({ title }: { title: string }) {
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-2">
       <h1 className="pending-section-title text-[22px] font-semibold text-[#111111]">{title}</h1>
-      <p className="pending-section-copy max-w-[42rem] text-[14px] leading-6 text-[#5b6472]">
-        Este apartado ya está conectado. Todavía no hay registros para mostrar.
-      </p>
     </section>
   );
 }
@@ -140,9 +137,9 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                         selectSection(area.entry);
                       }}
                     >
-                      <svg key={activeArea === area ? selection : 'idle'} className="sidebar-ring" viewBox="0 0 52 52" aria-hidden="true">
-                        <circle cx="26" cy="26" r="24" fill="none" stroke={area.color}
-                          strokeWidth="3.8" strokeLinecap="round" pathLength="100" />
+                      <svg key={activeArea === area ? selection : 'idle'} className="sidebar-ring" viewBox="0 0 52 52" overflow="visible" aria-hidden="true">
+                        <circle cx="26" cy="26" r="24.15" fill="none" stroke={area.color}
+                          strokeWidth="3.7" strokeLinecap="round" pathLength="100" />
                       </svg>
                       <ArcoIrisLogo className="sidebar-rainbow" />
                     </button>
@@ -168,7 +165,7 @@ export function HomeMenuView({ user, onLogout }: HomeMenuViewProps) {
                       {activeNav === mod.id && (
                         <motion.span
                           layoutId="explora-row-highlight"
-                          className="absolute inset-0 -z-10 rounded-[8px] bg-[#005bff]"
+                          className="absolute inset-0 -z-10 rounded-[4px] bg-[#005bff]"
                           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                         />
                       )}

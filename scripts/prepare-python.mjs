@@ -20,6 +20,10 @@ function writePathFile() {
     '../src/components/Script Cotizaciones/.deps',
     '../../src/components/Script Cotizaciones',
     '../../src/components/Script Cotizaciones/.deps',
+    '../scripts/formats',
+    '../scripts/quotes',
+    '../../scripts/formats',
+    '../../scripts/quotes',
     'import site',
     '',
   ].join('\n'));

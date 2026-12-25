@@ -46,6 +46,7 @@ const quotes: QuotesAPI = {
 const updates = {
   status: () => ipcRenderer.invoke('updates:status'),
   check: () => ipcRenderer.invoke('updates:check'),
+  download: () => ipcRenderer.invoke('updates:download'),
   install: () => ipcRenderer.invoke('updates:install'),
   onStatus: (callback: (status: {
     state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';

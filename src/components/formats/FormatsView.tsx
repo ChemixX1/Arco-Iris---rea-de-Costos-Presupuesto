@@ -344,8 +344,9 @@ function FormatsPanel({ active }: { active: boolean }) {
       currentStep = 'validate';
       setRows(buildFormatRows('validate', 'active', { hasExcel }));
       setProgress(72);
+      const completion = await api.complete(parsed.id).catch(() => null);
 
-      const fields = { ...parsed.fields, ...customer(parsed.fields, selected) };
+      const fields = { ...parsed.fields, ...(completion?.fields ?? {}), ...customer(parsed.fields, selected) };
       const differs =
         normalize(fields.cliente) !== normalize(parsed.fields.cliente) ||
         (parsed.fields.ruc && fields.ruc !== parsed.fields.ruc);

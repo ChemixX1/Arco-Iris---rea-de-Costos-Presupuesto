@@ -25,8 +25,8 @@ export function registerUpdates(getWindow: () => BrowserWindow | null) {
     if (win && !win.isDestroyed()) win.webContents.send('updates:status', status);
   }
 
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowDowngrade = false;
 
   autoUpdater.on('checking-for-update', () => send({ state: 'checking' }));
@@ -34,9 +34,13 @@ export function registerUpdates(getWindow: () => BrowserWindow | null) {
   autoUpdater.on('update-not-available', () => send({ state: 'none' }));
   autoUpdater.on('download-progress', progress => send({
     state: 'downloading',
+    version: lastStatus.version,
     percent: Math.max(0, Math.min(100, Math.round(progress.percent))),
   }));
-  autoUpdater.on('update-downloaded', info => send({ state: 'ready', version: info.version }));
+  autoUpdater.on('update-downloaded', info => {
+    send({ state: 'ready', version: info.version, percent: 100 });
+    setTimeout(() => autoUpdater.quitAndInstall(false, true), 700);
+  });
   autoUpdater.on('error', error => send({
     state: 'error',
     message: error instanceof Error ? error.message : 'No se pudo buscar la actualización.',
@@ -58,6 +62,30 @@ export function registerUpdates(getWindow: () => BrowserWindow | null) {
       send({
         state: 'error',
         message: error instanceof Error ? error.message : 'No se pudo buscar la actualización.',
+      });
+    }
+    return lastStatus;
+  });
+  ipcMain.handle('updates:download', async event => {
+    checkSender(event);
+    if (!app.isPackaged) {
+      send({ state: 'none' });
+      return lastStatus;
+    }
+    if (lastStatus.state === 'ready') {
+      autoUpdater.quitAndInstall(false, true);
+      return lastStatus;
+    }
+    if (lastStatus.state !== 'available' && lastStatus.state !== 'downloading') {
+      throw new Error('No hay una actualización pendiente.');
+    }
+    send({ state: 'downloading', version: lastStatus.version, percent: lastStatus.percent ?? 0 });
+    try {
+      await autoUpdater.downloadUpdate();
+    } catch (error) {
+      send({
+        state: 'error',
+        message: error instanceof Error ? error.message : 'No se pudo descargar la actualización.',
       });
     }
     return lastStatus;

@@ -16,7 +16,15 @@ const headings: FormatTerms = {
 // Una misma plantilla se completa una vez por sesión y se reutiliza entre clientes.
 let cached: { key: string; value: Promise<FormatCompletion> } | undefined;
 
+function sameText(left: string, right: string) {
+  const clean = (value: string) => value.replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean).join('\n');
+  return clean(left) === clean(right);
+}
+
 export function completeTerms(template: FormatTerms): Promise<FormatCompletion> {
+  if (!template || termNames.some(name => typeof template[name] !== 'string')) {
+    return Promise.resolve({ source: 'local', fields: template });
+  }
   const key = termNames.map(name => headings[name] + ':\n' + template[name]).join('\n\n');
   if (cached?.key === key) return cached.value;
   const value = structureTerms(key, template).catch((): FormatCompletion => {
@@ -45,12 +53,12 @@ async function structureTerms(text: string, template: FormatTerms): Promise<Form
     }] }],
     toolConfig: { functionCallingConfig: { mode: 'ANY' } },
     generationConfig: { maxOutputTokens: 1800, thinkingConfig: { thinkingLevel: 'LOW' } },
-  }, 22000);
+  }, 30000);
 
   const parts = candidate?.content?.parts;
   const calls = Array.isArray(parts) ? parts.filter(p => p?.functionCall) : [];
   const call = calls[0]?.functionCall;
-  if (candidate?.finishReason !== 'STOP' || calls.length !== 1 || call.name !== 'completar_condiciones' ||
+  if (!candidate || calls.length !== 1 || call.name !== 'completar_condiciones' ||
       Object.keys(call.args ?? {}).length !== termNames.length) throw new Error('Respuesta incompleta.');
 
   const fields = {} as FormatTerms;
@@ -59,8 +67,8 @@ async function structureTerms(text: string, template: FormatTerms): Promise<Form
     if (!Array.isArray(lines) || !lines.every(line => typeof line === 'string')) throw new Error('Campo inválido.');
     const value = lines.map(line => line.trim().replace(/^[-•–]\s+/, '')).join('\n');
     // No aceptar cambios de plazos, compromisos, orden ni contenido.
-    if (value !== template[name]) throw new Error('El contenido difiere del modelo.');
-    fields[name] = value;
+    if (!sameText(value, template[name])) throw new Error('El contenido difiere del modelo.');
+    fields[name] = template[name];
   }
   return { source: 'gemini', fields };
 }

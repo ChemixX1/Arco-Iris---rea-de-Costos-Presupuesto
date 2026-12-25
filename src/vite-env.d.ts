@@ -17,6 +17,12 @@ interface Window {
         percent?: number;
         message?: string;
       }>;
+      download: () => Promise<{
+        state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+        version?: string;
+        percent?: number;
+        message?: string;
+      }>;
       install: () => Promise<void>;
       onStatus: (callback: (status: {
         state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';

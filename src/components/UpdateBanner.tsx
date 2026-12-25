@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import '@fontsource/anta/400.css';
+import { ArcoIrisLogo } from './ArcoIrisLogo';
+import './updateModal.css';
 
 type UpdateStatus = {
   state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
@@ -9,6 +12,9 @@ type UpdateStatus = {
 
 export function UpdateBanner() {
   const [status, setStatus] = useState<UpdateStatus>({ state: 'idle' });
+  const visible = status.state === 'available' || status.state === 'downloading' || status.state === 'ready';
+  const percent = status.state === 'ready' ? 100 : Math.max(0, Math.min(100, status.percent ?? 0));
+  const version = status.version ? ` V${status.version}` : '';
 
   useEffect(() => {
     const api = window.electronAPI?.updates;
@@ -17,46 +23,26 @@ export function UpdateBanner() {
     return api.onStatus(setStatus);
   }, []);
 
-  if (status.state === 'idle' || status.state === 'checking' || status.state === 'none') return null;
-  if (status.state === 'error') return null;
-
-  const label = status.state === 'ready'
-    ? `Actualización ${status.version ?? ''} lista`.trim()
-    : status.state === 'downloading'
-      ? `Descargando actualización ${status.percent ?? 0}%`
-      : `Hay una actualización ${status.version ?? ''}`.trim();
+  if (!visible) return null;
 
   return (
-    <div className="app-no-drag" role="status" style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-      margin: '0 11px',
-      padding: '8px 12px',
-      borderRadius: 10,
-      background: '#0f3f9e',
-      color: '#ffffff',
-      fontSize: 13,
-    }}>
-      <span>{label}</span>
-      {status.state === 'ready' && (
+    <div className="update-modal-backdrop app-no-drag" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+      <div className="update-modal">
+        <ArcoIrisLogo compact variant="onDark" className="update-modal-logo" />
+        <h2 id="update-modal-title">Actualización{version}</h2>
+        <div className="update-modal-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+          <span style={{ width: `${percent}%` }} />
+        </div>
+        <p className="update-modal-count">{percent}%</p>
         <button
           type="button"
-          onClick={() => { void window.electronAPI?.updates.install(); }}
-          style={{
-            border: 0,
-            borderRadius: 8,
-            padding: '6px 10px',
-            background: '#ffffff',
-            color: '#0f3f9e',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          className="update-modal-action"
+          disabled={status.state !== 'available'}
+          onClick={() => { void window.electronAPI?.updates.download(); }}
         >
-          Reiniciar y actualizar
+          Actualizar
         </button>
-      )}
+      </div>
     </div>
   );
 }
